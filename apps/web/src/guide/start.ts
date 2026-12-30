@@ -2,6 +2,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { type GuidePage, n, p, pct, see, storyLink, table, ul } from "./util.js";
 import { FLEET_START_EXTRA_FD } from "../game.js";
 import { standInsSaid } from "../copy.js";
+import { WIKI_SERVER } from "../copy-server.js";
 
 const S = "Getting started";
 
@@ -52,7 +53,7 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "The live world and test worlds",
       html:
-        p(`<b>The live world</b> is shared by every player and runs on the real clock. A game day takes ${realDay} real hours, and a game year takes about ${Math.round((cfg.time.daysPerSeason * realDay) / 24)} real days. It never pauses, nothing resets, and every order stands. Your orders reach everyone and take effect about half a real minute later, at the same moment on every screen.`) +
+        p(`<b>The live world</b> is shared by every player and runs on the real clock. A game day takes ${realDay} real hours, and a game year takes about ${Math.round((cfg.time.daysPerSeason * realDay) / 24)} real days. ${globalThis.__LANES_SERVER__ ? "It keeps running while you're away, and every order stands." : "It never pauses, nothing resets, and every order stands."} ${globalThis.__LANES_SERVER__ ? WIKI_SERVER.guide : "Your orders reach everyone and take effect about half a real minute later, at the same moment on every screen."}`) +
         p(`<b>A test world</b> is a private copy of the rules with only you and ${humansOnly(cfg) ? `${standInsSaid(cfg, "one-truck carriers the game runs in it")}, standing in for other players` : "the AI in it"}. You can pause it and run it up to a game day every two seconds. On the public test site your test world is kept in your browser. Starting a new one replaces it, and a test world from older rules can't be replayed.`) +
         p(`<b>Starts:</b> the live world only offers the owner-operator start. A test world also offers a small fleet: two used trucks and ${n(cfg.company.startingGrantFd + FLEET_START_EXTRA_FD - cfg.permits.carrierAuthorityFd)} FD.`) +
         p(`Every time your world loads, the game works it out again from the orders given in it. That's why it always comes out the same.`),

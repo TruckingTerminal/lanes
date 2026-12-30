@@ -4,6 +4,7 @@ import { tokenLive } from "@lanes/engine";
 import { FEES } from "../../copy-fees.js";
 import { weekdayDate } from "../../format.js";
 import { perFd, SALE } from "../../copy-sale.js";
+import { PLAY } from "../../copy-server.js";
 import { aheadOff, airdropSpendOnly, backPay, backWait, billCovered, cantPay, closeVetDays, coverWords, creditReach, fdc, fdLater, fdPay, feeRules, feeView, filingEnds, fromCash, launchEnds, needsMoney, oldSafetyDays, PAY, payWays, pctOf, prepayPrice, usdc, type FeeView } from "../../feeview.js";
 import { help } from "../../helplines.js";
 import { S, useData } from "../../state.js";
@@ -70,12 +71,12 @@ export function FeesPage(): JSX.Element {
   );
 }
 
-/** What a week costs, and an aside while nothing is wrong. */
+/** What a week costs, and an aside while nothing is wrong; on the server's page, what fees are paid with there, in the aside's place. */
 function Lead({ aside }: { aside: boolean }): JSX.Element {
   const k = feeRules(S.game!.w);
   return (
     <p class="feelead">
-      {FEES.lead(usdc(k.weekUsd), k.includedTrucks, usdc(k.extraTruckUsd), k.weekDays)} {aside ? <span class="muted">{FEES.aside}</span> : null}
+      {FEES.lead(usdc(k.weekUsd), k.includedTrucks, usdc(k.extraTruckUsd), k.weekDays)} {globalThis.__LANES_SERVER__ ? PLAY.fees : aside ? <span class="muted">{FEES.aside}</span> : null}
     </p>
   );
 }

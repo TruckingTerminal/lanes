@@ -1,3 +1,4 @@
+import { NOTE_SERVER } from "../copy-server.js";
 import { GAME_CONFIG } from "../game.js";
 import { localFreightRuns, opensCityByCity } from "../localfreight.js";
 import type { Tab } from "../tabs.js";
@@ -73,8 +74,8 @@ export const SCREEN_NOTES = {
   },
   watch: {
     name: "Watching the live world",
-    what: "You're watching the live world from the stands. You're not running a company in this tab.",
-    does: "Look around the map and the markets. Sign in to play. If your company is open in another tab, Play here instead moves it here.",
+    what: globalThis.__LANES_SERVER__ ? NOTE_SERVER.what : "You're watching the live world from the stands. You're not running a company in this tab.",
+    does: globalThis.__LANES_SERVER__ ? NOTE_SERVER.does : "Look around the map and the markets. Sign in to play. If your company is open in another tab, Play here instead moves it here.",
     first: "Tap a city on the map to see the freight leaving it.",
   },
 

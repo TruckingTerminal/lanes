@@ -25,6 +25,9 @@ import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
 import { START_MARGIN, deskHaulers, deskMoney, deskFloor, deskResults, deskToday, fallOffOf, freeNear, orderDeclines, ticketOf, vetShutsAll } from "../../brokerdesk.js";
+import { DEVICE } from "../../copy-server.js";
+import { olderThanNotes, partlyCounted, sinceDate } from "../../server/notes.js";
+import { CountedSince } from "../CountedSince.js";
 
 /**
  * A player's brokerage (specs/brokerage-rule.md, brokerage-ux.md draft 2, the writer's brokerage-strings.md), on the
@@ -114,6 +117,7 @@ function OwnedBrokerage({ b }: { b: Company }): JSX.Element {
           </span>
         ))}
       </div>
+      <CountedSince day={partlyCounted(w, b, dayOf(w.t, w.cfg) - 6)} />
       <p class="small muted">{DESK.deskNow(now.held.length, now.onBoard.length + now.tendered.length, now.moving.length)}</p>
       <Btn primary help="broker.frontGo" onClick={() => switchCompany("brokerage")}>
         {DESK.frontGo}
@@ -240,6 +244,7 @@ function StartBrokerage(): JSX.Element {
   const start = async () => {
     setNote(null);
     const r = await order({ type: "form_brokerage", name, capitalFd: capital }, BROKERAGE.switched(name), "carrier");
+    if (!r.ok && r.unsent) return setNote(r.reason);
     if (!r.ok) return setNote(startRefusal(w, r.reason.charAt(0).toLowerCase() + r.reason.slice(1)));
     // formBrokerage sets its first order and vetting from config; the terms are sent, as the brokerage, only if changed.
     if (margin !== k.brokerage.defaultMarginPct || open !== k.brokerage.defaultOpenLoads) await order({ type: "set_standing_orders", orders: [{ kind: "broker", marginPct: margin, maxOpenLoads: open }] }, BROKERAGE.save, "brokerage");
@@ -564,6 +569,7 @@ function DeskHero({ c, counts }: { c: Company; counts: { covered: number; open: 
           </span>
           <span class="small muted">{DESK.todayCount(today.covered, today.lost)}</span>
           <span class={cls("small", week.fd < -0.5 ? "bad" : "muted")}>{DESK.week(profitSigned(week.fd))}</span>
+          <CountedSince day={partlyCounted(w, c, dayOf(w.t, w.cfg) - 6)} />
         </div>
         <dl class="bdcounts">
           <div>
@@ -1048,6 +1054,7 @@ export function Carriers(): JSX.Element {
         {rows.length ? (
           <>
             <p class="small muted">{DESK.callSub}</p>
+            <CountedSince day={olderThanNotes(w, c)} />
             <ol class="bcalls">{rows.slice(0, 8).map((r) => callRow(r))}</ol>
             {rows.length > 8 ? (
               <details class="btfold">
@@ -1057,7 +1064,7 @@ export function Carriers(): JSX.Element {
             ) : null}
           </>
         ) : (
-          <p class="muted small">{DESK.callEmpty}</p>
+          <p class="muted small">{olderThanNotes(w, c) !== null ? DEVICE.callEmpty(sinceDate(olderThanNotes(w, c)!)) : DESK.callEmpty}</p>
         )}
       </Card>
       <details class="mfold">
@@ -1375,8 +1382,9 @@ export function PassToBrokerage({ load }: { load: Load }): JSX.Element | null {
   const send = async () => {
     const r = await order({ type: "pass_tender", loadId: load.id }, BROKERAGE.passButton(b.name), "carrier");
     if (r.ok) return setOpen(false);
+    if (r.unsent) return setNote(r.reason);
     const why = r.reason.toLowerCase();
-    setNote(why.includes("bond cap") ? BROKERAGE.refusePassBond(b.name) : why.includes("window") ? BROKERAGE.refusePassWindow : why.includes("only your direct contract") ? BROKERAGE.refusePassBoard : BROKERAGE.refusePassClosed(b.name, r.reason.toLowerCase()));
+    setNote(why.includes("bond cap") ? BROKERAGE.refusePassBond(b.name) : why.includes("window") ? BROKERAGE.refusePassWindow : why.includes("only your direct contract") ? BROKERAGE.refusePassBoard : BROKERAGE.refusePassClosed(b.name, why.replace(/\.$/, "")));
   };
   if (!open)
     return (

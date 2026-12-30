@@ -1,6 +1,7 @@
 import type { EconomyConfig } from "@lanes/config";
 import { FEES } from "../../../copy-fees.js";
 import { SALE, usdCents } from "../../../copy-sale.js";
+import { WIKI_SERVER } from "../../../copy-server.js";
 import { pctOf } from "../../../feeview.js";
 import { authorityUsd, billDays, feeFd, feeFdSaid, feePriceSaid, feeSaid, noticeDays, weekBillUsd } from "../../feefacts.js";
 import { article, bars, days, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, steps, table, term, timeline } from "../../kit.js";
@@ -98,7 +99,7 @@ export default (cfg: EconomyConfig) => {
       h2("Priced in dollars, paid in FD", "dollars-and-fd"),
       p(`Fees are priced in dollars and ${k.payIn === "fd" ? "paid in FD" : "can be paid in FD"}. The game's screens show both, with the dollars first and the FD next to them, just like this page.`),
       p(`Until the token launches, the game counts one FD at ${feePriceSaid(cfg)} for a fee, so each dollar of a fee is ${feeFdSaid(cfg, 1)}. Every FD figure on this page uses that price. Once the token trades, the game uses that day's price on its own exchange. From then on, a fee stays the same in dollars, but the amount in FD changes. That's why a screen says "about" for a bill that hasn't come yet.`),
-      p(`You can also pay a fee with FD that you're allowed to spend but not sell. In a test world, both the FD and the dollars in your wallet are play money.`),
+      p(`You can also pay a fee with FD that you're allowed to spend but not sell. ${globalThis.__LANES_SERVER__ ? WIKI_SERVER.feeMoney : "In a test world, both the FD and the dollars in your wallet are play money."}`),
 
       h2("How a bill pays itself", "how-a-bill-pays-itself"),
       p(`You don't have to press anything. The bill gets paid at the midnight when its due day begins, after the costs of the day that just ended. Here's the order:`),

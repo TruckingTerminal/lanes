@@ -16,6 +16,8 @@ import { PENDING } from "./copy-pending.js";
 import { firstTruckRoute } from "./finance.js";
 import { worldScope } from "./onboard.js";
 import { fdFull, shortDate, TIER_NAME as TIER_LABEL, TRAILER_NAME as TRAILER_LABEL } from "./format.js";
+import { DEVICE } from "./copy-server.js";
+import { olderThanNotes } from "./server/notes.js";
 
 /** Julia's mood for the step: her face at rest in the live portrait (portrait.ts). */
 export type Mood = "idle" | "wave" | "point" | "laugh";
@@ -461,7 +463,7 @@ export function costsStepDo(w: World, c: Company): string {
   while ((m + 1) % w.cfg.time.daysPerMonth !== 0) m++;
   const when = shortDate(m + 1);
   const last = lastSettled(w, c);
-  if (!last) return PENDING.costsNoLoad(when);
+  if (!last) return olderThanNotes(w, c) !== null ? DEVICE.costsNoLoad(when) : PENDING.costsNoLoad(when);
   const p = costsFigures(last.line, last.fee ?? null);
   const r = fdFull;
   const rest = [PENDING.costsLessor, PENDING.costsUpkeep, PENDING.costsDriver, PENDING.costsTolls, PENDING.costsFee].flatMap((say, i) => (p.rest[i]! >= 0.5 ? [say(r(p.rest[i]!))] : []));

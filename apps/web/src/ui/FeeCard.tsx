@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { FEES } from "../copy-fees.js";
+import { PLAY } from "../copy-server.js";
 import { cls, weekdayDate } from "../format.js";
 import { billCovered, creditReach, fdLater, fdPay, feeView, usdc } from "../feeview.js";
 import { S, useData } from "../state.js";
@@ -35,6 +36,7 @@ export function FeeCard(): JSX.Element | null {
   return (
     <Card class={cls("feecard", feeLook(v))} title={FEES.cardTitle} right={<span class={cls("badge", "feebadge", feeLook(v))}>{FEES.cardState[v.windUp && v.state === "calm" ? "windUp" : v.state] ?? ""}</span>}>
       {line ? <p class="small">{line}</p> : null}
+      {globalThis.__LANES_SERVER__ && line && n && n.usd > 0.005 && v.state !== "closed" ? <p class="small muted">{PLAY.fees}</p> : null}
       <div class="row">
         <Btn sm help="fees.card" onClick={() => openFees(partFor(v))}>
           {FEES.seeFees}

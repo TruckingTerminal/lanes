@@ -38,7 +38,11 @@ import { sampleStarters } from "./hubcard.js";
 import { drawMap, fitMap, flyTo, resetArt, setZoom, zoomIndex } from "./mapview.js";
 import { toggleLens } from "./marketlens.js";
 import { MemoryDb } from "./memdb.js";
-import { bumpData, bumpTick, feed, holdStill, isPhone, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, S, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
+import type { LiveSession } from "./shared/session.js";
+import { bootServed, noticeReset, troubleChanged, wentBack } from "./server/boot.js";
+import type { ServerWorld } from "./server/world.js";
+import { PLAY } from "./copy-server.js";
+import { answered, bumpData, bumpTick, feed, holdStill, isLate, isPhone, isUnsure, joinedNow, lookingFor, orderLost, loadOnboard, onWorldReset, resetWorldState, setOnboard, loadTheme, claimTestLock, markPersisted, persistTest, push, pushKeyed, readTest, refusalWords, S, setTab, SPEEDS, TEST_BUILD, toast, toastHeld, toggleFullscreen, truckNo, truckWords, type PaidCard, type Session, type TitleMenu } from "./state.js";
 import { App } from "./ui/App.js";
 import { askWhatNow } from "./ui/WhatNow.js";
 import { keyOwnedByField } from "./ui/fields.js";
@@ -379,6 +383,7 @@ async function boot(): Promise<void> {
 
 /** Signs in to the store and reads the world; the title's Sign in and Retry run this again. */
 async function connectLive(): Promise<void> {
+  if (globalThis.__LANES_SERVER__) return bootServed({ title: showTitle, enter: enterServed, leave: leaveServed });
   showTitle({ kind: "connecting" });
   S.platform = await connect();
   if (!S.platform.db) return showTitle({ kind: "signin" });
@@ -390,6 +395,26 @@ async function connectLive(): Promise<void> {
   }
   if (!meta) return showTitle(S.platform.owner ? { kind: "openworld" } : { kind: "notopen" });
   await enterLive(meta);
+}
+
+/** The world a server keeps (server/boot.ts), up behind the title. The store's owner tools and test worlds aren't on that page. */
+async function enterServed(lw: ServerWorld): Promise<void> {
+  S.platform = { db: null, uid: lw.me, owner: false, local: false };
+  S.live = lw;
+  brokenShown = false;
+  noticeReset();
+  lw.onTrouble = (t) => troubleChanged(lw, t);
+  lw.onLost = orderLost;
+  lw.onSetBack = (up) => wentBack(lw, up);
+  hearLive(lw);
+  await lw.rebuild((share) => {
+    S.loadShare = share;
+  });
+}
+function leaveServed(): void {
+  S.live?.close();
+  S.live = null;
+  noticeReset();
 }
 
 /** The shared checkpoint's round (keeper.ts), one per live world entered. */
@@ -427,14 +452,29 @@ async function enterLive(meta: WorldMeta): Promise<void> {
       ...(keeper ? { checkpoints: () => keeper.status(), ignore: (uid: string, day?: number) => keeper.ignore(uid, day), bar: (day: number, hash: string) => keeper.bar(day, hash) } : {}),
     };
   }
+  hearLive(lw);
+  await lw.rebuild((share) => {
+    S.loadShare = share;
+  });
+  // Caught up: the title offers Continue (with a company) or Enter the world (without one, the hub is chosen inside).
+  showTitle({ kind: "ready" });
+}
+
+/** What the page does with what a shared world tells it: its events, the answers to this page's orders, and who joined. */
+function hearLive(lw: LiveSession): void {
   lw.onEvent((e) => onEvent(lw, e));
   lw.onReplayed = hearRecords;
   lw.onOwnResult = (r, res) => {
+    if (globalThis.__LANES_SERVER__ && answered(r.s, res)) return;
     const ok = S.okText.get(r.s);
     S.okText.delete(r.s);
+    // One that went through and was given on another page of the player's: the world shows it.
+    if (globalThis.__LANES_SERVER__ && res.ok && ok === undefined) return bumpData();
     if (res.ok) toast(ok ?? "Done");
     // Sent by the page itself once a standing moment has played, so it reads as what the page was doing, not as an order.
     else if (r.a.type === "standing_seen") toast(feeRefusal(res.reason, r.a.type) ?? `Couldn't save that you've seen your new standing: ${datedReason(truckWords(res.reason))}`, true);
+    // On a server's page the reason stands alone: it says what happened.
+    else if (globalThis.__LANES_SERVER__) toast(refusalWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason, r.a.type === "join" ? undefined : r.a.type), true);
     // Page batch P32, item A: pay_off_loan's refusals in a player's words (loanholdui.ts payOffRefusal).
     else toast(feeRefusal(res.reason, r.a.type === "join" ? undefined : r.a.type) ?? `Couldn't ${r.a.type.replace(/_/g, " ")}: ${datedReason(truckWords(r.a.type === "pay_off_loan" ? payOffRefusal(res.reason) : res.reason))}`, true);
     bumpData();
@@ -445,6 +485,7 @@ async function enterLive(meta: WorldMeta): Promise<void> {
     if (w.t % 720 === 360 && w.t >= lw.gameMinute() - 2 * 1440) sampleStarters(w);
   };
   lw.onJoin = (uid, c) => {
+    if (globalThis.__LANES_SERVER__ && uid === S.platform.uid) joinedNow();
     push(lw, uid === S.platform.uid ? `${c.name} is on the road out of ${lw.w.net.hubs[c.homeHub]!.id}. Good luck.` : `${c.name} joined the world, hauling out of ${lw.w.net.hubs[c.homeHub]!.id}`, "good");
     if (uid === S.platform.uid) {
       S.selTruck = lw.w.trucksByCompany.get(c.id)?.[0]?.id ?? null;
@@ -458,11 +499,6 @@ async function enterLive(meta: WorldMeta): Promise<void> {
       bumpData();
     }
   };
-  await lw.rebuild((share) => {
-    S.loadShare = share;
-  });
-  // Caught up: the title offers Continue (with a company) or Enter the world (without one, the hub is chosen inside).
-  showTitle({ kind: "ready" });
 }
 
 /** The test build always opens on the title (Jeff, 2026-11-01); a world saved in this browser gets a Continue button there. */
@@ -694,6 +730,7 @@ function wireHandlers(): void {
   };
   H.takeover = () => {
     void S.live?.retakeLease().then((ok) => {
+      if (globalThis.__LANES_SERVER__) return void toast(ok ? PLAY.hereDone : PLAY.hereFailed, !ok);
       toast(ok ? "This tab now runs your company." : "Your company is still open somewhere else.", !ok);
       bumpData();
     });
@@ -702,9 +739,10 @@ function wireHandlers(): void {
     const lw = S.live!;
     lw.submit({ type: "join", name, hub, look }).then(
       (r) => {
+        if (globalThis.__LANES_SERVER__) return isUnsure(r) ? lookingFor(r) : toast(isLate(r) ? PLAY.saved : PLAY.registering(name));
         toast(`Registering ${name}. Your truck will be ready at ${hhmm(r.at)}, in ${realUntil(lw.msUntil(r.at))}.`);
       },
-      (e: unknown) => toast(`Couldn't join: ${(e as { message?: string })?.message ?? "the database didn't accept it"}`, true),
+      (e: unknown) => toast(globalThis.__LANES_SERVER__ && (e as { whole?: boolean } | null)?.whole ? (e as Error).message : `Couldn't join: ${(e as { message?: string })?.message ?? "the database didn't accept it"}`, true),
     );
   };
 }
@@ -1062,8 +1100,10 @@ function loop(now: number): void {
     }
     if (lw?.broken && !brokenShown) {
       brokenShown = true;
+      // The server's page has a notice for it that stands (ui/App.tsx ServerNotice).
+      if (globalThis.__LANES_SERVER__) bumpData();
       // A page that couldn't read the world's archive (live.ts replayArcs) says so in its own words: a reload may clear it.
-      toast(lw.broken.reload ? PENDING.liveHistoryUnread(lw.broken.reason) : `The live world stopped at ${hhmm(lw.broken.at)}: ${lw.broken.reason}. The game's owner has to repair its log.`, true);
+      else toast(lw.broken.reload ? PENDING.liveHistoryUnread(lw.broken.reason) : `The live world stopped at ${hhmm(lw.broken.at)}: ${lw.broken.reason}. The game's owner has to repair its log.`, true);
     }
   }
   schedule();

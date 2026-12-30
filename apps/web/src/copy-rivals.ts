@@ -3,11 +3,12 @@ import { grouped } from "./format.js";
 /** Intel's rivals and a company's page (ui/panels/Intel.tsx, rivals.ts). Plain, short and dry; every figure is the engine's own. */
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const count = (n: number): string => WORDS[n] ?? grouped(n);
-const Count = (n: number): string => {
-  const s = count(n);
+export const countWord = (n: number): string => WORDS[n] ?? grouped(n);
+export const countWords = (n: number): string => {
+  const s = countWord(n);
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+const [count, Count] = [countWord, countWords];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 /** "on Tuesday" within the last six days, else "on Jan 9". */
 export const onDay = (day: number, today: number, date: string): string => (day === today ? "today" : today - day < 7 ? `on ${DAY_NAMES[day % 7]}` : `on ${date}`);

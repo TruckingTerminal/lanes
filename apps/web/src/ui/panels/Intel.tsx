@@ -4,7 +4,9 @@ import { BROKERAGE } from "../../copy.js";
 import { hasTwo } from "../../companies.js";
 import { hubOpen, partnerOf, VETTING_NAMES, type Company, type World } from "@lanes/engine";
 import { INTEL } from "../../copy.js";
-import { COMPANY, onDay, RIVALS } from "../../copy-rivals.js";
+import { COMPANY, countWord, countWords, onDay, RIVALS } from "../../copy-rivals.js";
+import { DEVICE } from "../../copy-server.js";
+import { sinceDate, weekCountedFrom } from "../../server/notes.js";
 import { cls, fdFull, grouped, pct, shortDate } from "../../format.js";
 import { isHuman } from "../../game.js";
 import { newBrokerLine, posterOf } from "../../board.js";
@@ -96,6 +98,10 @@ function faceUrl(w: World, c: Company): string {
 }
 const truckWord = (n: number): string => (n === 1 ? "1 truck" : `${grouped(n)} trucks`);
 
+/** The closed weeks this page saw whole: its notes may begin in the middle of one. */
+const wholeWeek = (w: World) => (x: { wk: number }): boolean => weekCountedFrom(w, x.wk) === null;
+const pastRace = (w: World, me: Company, c: Company) => pastResults(w, me, c).filter(wholeWeek(w));
+
 /** The week's race against three rivals: one card each, with the week's heading and the colours' key above them. */
 function Rivals(): JSX.Element | null {
   const g = S.game!;
@@ -107,11 +113,15 @@ function Rivals(): JSX.Element | null {
   const ids = rivalsOf(w, me, scope);
   const d = today(w);
   const wk = weekOf(d);
+  const from = weekCountedFrom(w);
   return (
     <section class="duels" aria-label={RIVALS.head}>
       <header class="duelshead">
         <h3>{RIVALS.head}</h3>
-        <p class="small muted">{RIVALS.week(shortDate(wk * 7), 6 - (d % 7))}</p>
+        <p class="small muted">
+          {RIVALS.week(shortDate(wk * 7), 6 - (d % 7))}
+          {from !== null ? <span style={{ display: "block" }}>{DEVICE.race(sinceDate(from))}</span> : null}
+        </p>
         <p class="duelkey small" aria-hidden="true">
           <i class="me" />
           {RIVALS.key.you}
@@ -162,14 +172,22 @@ export function rivalLine(w: World, me: Company, c: Company): string {
     const when = onDay(move.day, d, shortDate(move.day));
     return move.to > move.from ? RIVALS.line.grew(move.to, when) : RIVALS.line.shrank(move.to, when);
   }
-  const run = runOf(pastResults(w, me, c));
+  const run = runOf(pastRace(w, me, c));
   if (run && run.n >= 2 && run.result !== "level") return run.result === "lost" ? RIVALS.line.beatYou(run.n) : RIVALS.line.youBeat(run.n);
   const lane = topLane(w, c);
-  if (lane && lane.n >= 2) return RIVALS.line.lane(w.net.hubs[lane.a]?.name ?? "", w.net.hubs[lane.b]?.name ?? "", lane.n, lane.last);
+  // A week this page saw only a part of is told from the day it began to see it.
+  const from = weekCountedFrom(w);
+  if (from !== null) {
+    const since = sinceDate(from);
+    const [them, mine] = [thisWeek(w, c), thisWeek(w, me)];
+    if (lane && lane.n >= 2 && !lane.last) return DEVICE.lane(w.net.hubs[lane.a]?.name ?? "", w.net.hubs[lane.b]?.name ?? "", lane.n === 2 ? "twice" : `${countWord(lane.n)} times`, since);
+    if (them.loads >= 3 && them.loads - them.onTime >= 2) return DEVICE.late(countWord(them.loads - them.onTime), countWord(them.loads), since);
+    if (them.loads >= 2 && them.loads > mine.loads) return DEVICE.loads(countWords(them.loads), countWord(mine.loads), since);
+  } else if (lane && lane.n >= 2 && (!lane.last || wholeWeek(w)({ wk: weekOf(d) - 1 }))) return RIVALS.line.lane(w.net.hubs[lane.a]?.name ?? "", w.net.hubs[lane.b]?.name ?? "", lane.n, lane.last);
   const them = thisWeek(w, c);
-  if (them.loads >= 3 && them.loads - them.onTime >= 2) return RIVALS.line.late(them.loads - them.onTime, them.loads);
+  if (from === null && them.loads >= 3 && them.loads - them.onTime >= 2) return RIVALS.line.late(them.loads - them.onTime, them.loads);
   const mine = thisWeek(w, me);
-  if (them.loads >= 2 && them.loads > mine.loads) return RIVALS.line.loads(them.loads, mine.loads);
+  if (from === null && them.loads >= 2 && them.loads > mine.loads) return RIVALS.line.loads(them.loads, mine.loads);
   const load = lastLoad(w, c);
   if (load && d - load.day < 3) return RIVALS.line.hauled(w.net.hubs[load.a]?.name ?? "", w.net.hubs[load.b]?.name ?? "", onDay(load.day, d, shortDate(load.day)));
   if (me.milesTotal > 0 && c.milesTotal > 0) {
@@ -177,7 +195,7 @@ export function rivalLine(w: World, me: Company, c: Company): string {
     if (r >= 2) return RIVALS.line.times(Math.floor(r));
     if (r <= 0.5) return RIVALS.line.half;
   }
-  if (them.loads === 0 && d % 7 >= 2) return RIVALS.line.idle;
+  if (them.loads === 0 && d % 7 >= 2) return from !== null ? DEVICE.idle(sinceDate(from)) : RIVALS.line.idle;
   if (c.createdDay > me.createdDay && d - c.createdDay < 14) return RIVALS.line.young(d - c.createdDay);
   const s = spotOf(w, c, "miles");
   const m = spotOf(w, me, "miles");
@@ -186,7 +204,10 @@ export function rivalLine(w: World, me: Company, c: Company): string {
 
 /** What closes the gap this week, from where the two stand. */
 export function gapLine(w: World, me: Company, c: Company, a: Week, b: Week): string {
-  if (a.loads + b.loads + a.miles + b.miles <= 0) return RIVALS.nobodyYet;
+  const none = a.loads + b.loads + a.miles + b.miles <= 0;
+  // Counted from the middle of the week: how it stands here says nothing sure of who wins it.
+  if (weekCountedFrom(w) !== null) return none ? DEVICE.raceNone : "";
+  if (none) return RIVALS.nobodyYet;
   const sunday = today(w) % 7 === 6;
   if (resultOf(a, b) === "won") {
     const k = loadsToWin(b, a, milesPerLoad(w, c));
@@ -211,7 +232,7 @@ function RivalCard({ id, i, ids, swap }: { id: number; i: number; ids: readonly 
   const none = a.loads + b.loads + a.miles + b.miles <= 0;
   const res = none ? "level" : resultOf(a, b);
   const said = res === "won" ? RIVALS.lead : res === "lost" ? RIVALS.behind : RIVALS.level;
-  const past = pastResults(w, me, c);
+  const past = pastRace(w, me, c);
   const d = today(w);
   // The week just closed, said through the new week's first day.
   const last = d % 7 === 0 ? past.find((x) => x.wk === weekOf(d) - 1) : undefined;
@@ -551,6 +572,7 @@ function SideBySide({ me, c, rows }: { me: Company; c: Company; rows: IntelRow[]
   const b = thisWeek(w, c);
   const ra = rows.find((r) => r.c === me);
   const rb = rows.find((r) => r.c === c);
+  const from = weekCountedFrom(w);
   const place = (x: Company) => spotOf(w, x, "miles")?.rank ?? null;
   const onTimeMonth = (x: Company) => (x.lastMonth && x.lastMonth.loads ? x.lastMonth.onTime / x.lastMonth.loads : null);
   type Line = [string, number | null, number | null, (v: number) => string, boolean?];
@@ -558,8 +580,8 @@ function SideBySide({ me, c, rows }: { me: Company; c: Company; rows: IntelRow[]
     [COMPANY.trucks, ra?.trucks ?? 0, rb?.trucks ?? 0, grouped],
     [COMPANY.milesSeason, me.milesTotal, c.milesTotal, (v) => grouped(Math.round(v))],
     [COMPANY.place, place(me), place(c), (v) => `#${grouped(v)}`, true],
-    [COMPANY.weekLoads, a.loads, b.loads, grouped],
-    [COMPANY.weekOnTime, a.onTime, b.onTime, grouped],
+    [from !== null ? DEVICE.weekLoads(sinceDate(from)) : COMPANY.weekLoads, a.loads, b.loads, grouped],
+    [from !== null ? DEVICE.weekOnTime(sinceDate(from)) : COMPANY.weekOnTime, a.onTime, b.onTime, grouped],
     [COMPANY.monthLoads, me.lastMonth?.loads ?? null, c.lastMonth?.loads ?? null, grouped],
     [COMPANY.monthOnTime, onTimeMonth(me), onTimeMonth(c), pct],
   ];
@@ -596,7 +618,7 @@ const BAR_PX = 72;
 /** How a carrier has grown: its loads a week as columns, and its trucks against the first day they were read. */
 function Grown({ c, own }: { c: Company; own: boolean }): JSX.Element {
   const w = S.game!.w;
-  const weeks = [...pastWeeks(w, c)].slice(-8);
+  const weeks = [...pastWeeks(w, c)].filter(wholeWeek(w)).slice(-8);
   const most = Math.max(1, ...weeks.map((x) => x.loads));
   const first = firstSeen(w, c);
   const n = trucksOf(w, c);

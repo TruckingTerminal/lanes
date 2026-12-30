@@ -1,5 +1,6 @@
 import type { EconomyConfig } from "@lanes/config";
 import { standInsSaid } from "../../../copy.js";
+import { WIKI_SERVER } from "../../../copy-server.js";
 import { article, clock, flow, h2, h3, hours, inLanes, julia, link, list, p, term } from "../../kit.js";
 
 /** R10: one shared world, orders and how they land, and rulesets. */
@@ -22,9 +23,9 @@ export default (cfg: EconomyConfig) => {
         `Some rules protect companies run by people, such as the limits on your dispatcher. Wherever one applies, the game tells you so.${fairTurn ? ` Here's one of them: when dispatchers check for Book now loads, people's trucks take turns in one line, and the truck that has waited longest for a load goes first (${link("the-owners-limits")}).` : ""}`,
       ]),
       h2("Orders"),
-      p(`Anything you do that changes the world is an <b>order</b>: a bid, a booking, a hire, a standing order. In the live world, an order doesn't take effect the instant you press the button. The game stamps it with a time a little way ahead, about half a real minute later, so it can reach every player's screen first. Then it takes effect at that game minute, on every screen at the same time. If several orders are stamped with the same minute, they're applied in one agreed order that's the same everywhere.`),
+      p(globalThis.__LANES_SERVER__ ? WIKI_SERVER.orders : `Anything you do that changes the world is an <b>order</b>: a bid, a booking, a hire, a standing order. In the live world, an order doesn't take effect the instant you press the button. The game stamps it with a time a little way ahead, about half a real minute later, so it can reach every player's screen first. Then it takes effect at that game minute, on every screen at the same time. If several orders are stamped with the same minute, they're applied in one agreed order that's the same everywhere.`),
       flow(
-        [
+        globalThis.__LANES_SERVER__ ? WIKI_SERVER.flow.map((x) => ({ ...x })) : [
           { label: "You press", sub: "Bid, Book, Hire…" },
           { label: "Stamped", sub: "a game minute ahead", via: "the order" },
           { label: "Shared", sub: "reaches every screen", via: "sent" },
@@ -32,7 +33,7 @@ export default (cfg: EconomyConfig) => {
         ],
         { caption: "What happens to an order in the live world." },
       ),
-      p(`That short wait only matters when you cut it close. If you place a bid in the last moments before the ${clock(r1)} round, it can arrive after the round and wait for the next one.`),
+      p(globalThis.__LANES_SERVER__ ? WIKI_SERVER.orderWait(clock(r1)) : `That short wait only matters when you cut it close. If you place a bid in the last moments before the ${clock(r1)} round, it can arrive after the round and wait for the next one.`),
       h2("Chance"),
       p(`There's plenty of luck in LANES: breakdowns, inspections, a driver's mood, which loads a shipper posts. But the dice belong to the world, not to your screen. Every screen works out the world from the same orders and the same dice. If your truck breaks down, it breaks down on everyone's screen, and if you reload the page, you get the exact same world back.`),
       julia(`My grandmother said fair doesn't mean everyone gets the same luck. It means everyone rolls the same dice. She was talking about canasta, but it works for freight.`),
@@ -49,11 +50,11 @@ export default (cfg: EconomyConfig) => {
       list([
         `A new version of the rules is a new ruleset.`,
         `A test world from older rules can't be replayed under new ones, so you start a new world.`,
-        `The live world runs on the rules it was opened on. If your page has different rules, it won't run the live world. The title screen says <i>Update in progress</i>, names both rulesets, and asks you to reload in a little while.`,
+        globalThis.__LANES_SERVER__ ? WIKI_SERVER.update : `The live world runs on the rules it was opened on. If your page has different rules, it won't run the live world. The title screen says <i>Update in progress</i>, names both rulesets, and asks you to reload in a little while.`,
       ]),
       p(`Every figure in this wiki comes from the ruleset the game is running, and those are the same figures the game itself uses. When the rules change, the wiki changes with them.`),
       julia(`I like a game where the rulebook and the referee agree. You'd be amazed how rare that is in trucking.`, "proud"),
-      inLanes({ screen: "Title screen", control: "Continue, or Update in progress" }, [
+      inLanes({ screen: "Title screen", control: globalThis.__LANES_SERVER__ ? "Continue" : "Continue, or Update in progress" }, [
         p(`The title screen tells you if the live world can't be reached, or if the page and the world are on different rules. Once you're in, the clock on the top bar is the world's clock, and it's the same on every screen.`),
         p(`<b>Read next:</b> ${link("game-time")}, ${link("worlds")}, ${link("who-else-is-out-there")}.`),
       ]),

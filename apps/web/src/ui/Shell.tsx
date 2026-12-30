@@ -380,8 +380,11 @@ function Toast(): JSX.Element | null {
   );
 }
 
+/** A long toast (state.ts toastLong) shows all its lines where the others are cut to two. */
+const WHOLE = { display: "block" } as const;
+
 function OneToast({ t }: { t: NonNullable<typeof S.toast> }): JSX.Element {
-  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")}>{t.text}</div>;
+  if (!t.badge && !t.sub && !t.say && !t.go) return <div class={cls("toast", t.err && "err")} style={t.long ? WHOLE : undefined}>{t.text}</div>;
   // UX §1.6: a stamp or a standing toast, the badge at 32 and Julia in her 32 px strip; one that taps goes.
   const body = (
     <>

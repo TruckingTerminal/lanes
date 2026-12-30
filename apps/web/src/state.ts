@@ -1,8 +1,14 @@
 import type { Equipment } from "@lanes/config";
 import { useLayoutEffect, useState } from "preact/hooks";
-import { type Action, type Company, type Truck } from "@lanes/engine";
+import { type Action, type ActionResult, type Company, type Truck } from "@lanes/engine";
 import { LEVERS, RULESET, TestGame, type TestLog } from "./game.js";
-import type { DbLike, LiveWorld } from "./live.js";
+import type { DbLike } from "./live.js";
+import type { LiveSession } from "./shared/session.js";
+import type { SignInAnswer } from "./server/link.js";
+import { PLAY as SERVER_PLAY } from "./copy-server.js";
+import { reasonEnd } from "./server/reasons.js";
+import { saying } from "./server/saying.js";
+import type { SentRecord } from "./server/world.js";
 import type { AssetsLike } from "./keeper.js";
 import { fd, grammar, hhmm, realUntil, TIER_NAME, TRAILER_NAME, FAC_NAME, usd } from "./format.js";
 import type { LiveAction } from "./live.js";
@@ -30,7 +36,7 @@ declare const __LANES_TEST__: boolean | undefined;
 /** The test build (the GitHub Pages site) has no shared store: it opens straight into a private test world. */
 export const TEST_BUILD = typeof __LANES_TEST__ !== "undefined" && __LANES_TEST__;
 
-export type Session = LiveWorld | TestGame;
+export type Session = LiveSession | TestGame;
 export type { Tab } from "./tabs.js";
 /** The phone's sheet over the map (specs/first-ten-minutes.md, Layout): a strip with the state line, half, or full. */
 export type SheetStop = "strip" | "half" | "full";
@@ -48,7 +54,13 @@ export type TitleMenu =
   | { kind: "ready" }
   | { kind: "starting" }
   | { kind: "test" }
-  | { kind: "menu" };
+  | { kind: "menu" }
+  // The server's page (server/boot.ts): an invite's code is in the address, and what came of it last; an account that is suspended; a browser that can't open the world.
+  | { kind: "join"; busy: boolean; why: SignInRefusal | null }
+  | { kind: "suspended" }
+  | { kind: "old" };
+/** Why a sign-in didn't go through (server/link.ts). */
+export type SignInRefusal = Extract<SignInAnswer, { ok: false }>["why"];
 export type Screen = { kind: "title"; menu: TitleMenu } | { kind: "loading"; title: string; note: string } | { kind: "game" };
 
 /**
@@ -59,7 +71,7 @@ export type PaidCard = import("./placewords.js").LaneEnds & { from: string; to: 
 
 export const S = {
   platform: { db: null, uid: null, owner: false, local: false } as Platform,
-  live: null as LiveWorld | null,
+  live: null as LiveSession | null,
   test: null as TestGame | null,
   game: null as Session | null,
   screen: { kind: "title", menu: { kind: "connecting" } } as Screen,
@@ -232,6 +244,8 @@ export const S = {
     go?: () => void;
     /** Not pushed out by a later toast while it shows (toastHeld). */
     held?: boolean;
+    /** More than two lines, all of them shown (toastLong). */
+    long?: boolean;
   } | null,
   theme: "sunset",
   /** Success messages for this player's live orders, shown when each takes effect. */
@@ -446,7 +460,10 @@ export const truckWords = (text: string): string => (S.game ? truckWordsIn(S.gam
  * An order's refusal as the page says it: a sentence, each truck by the player's number (page batch P32), a game day as a
  * date (page batch P30, item 4). `type`: the order's kind, where known.
  */
-export const refusalWords = (reason: string, type?: Action["type"]): string => feeRefusal(reason, type) ?? datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
+export const refusalWords = (reason: string, type?: Action["type"]): string => {
+  const said = feeRefusal(reason, type) ?? datedReason(truckWords(reason.charAt(0).toUpperCase() + reason.slice(1)));
+  return globalThis.__LANES_SERVER__ ? reasonEnd(said) : said;
+};
 /** The number the player knows a truck by: given once and never changed (trucknos.ts, client batch 8a items 1 and 19). */
 export function truckNo(id: number): number {
   const g = S.game;
@@ -532,6 +549,10 @@ export function toastRich(t: { text: string; badge?: { tier: number; band: "appr
 }
 export function toast(text: string, err = false): void {
   raiseToast({ text, err, at: Date.now() }, TOAST_MS);
+}
+/** A toast of more than one line that has to be read: it stands about twice as long, and a later one doesn't push it out. */
+export function toastLong(text: string): void {
+  raiseToast({ text, err: false, at: Date.now(), held: true, long: true }, 2 * TOAST_MS + 1000);
 }
 
 /** Updates this browser's onboarding record (onboard.ts) and keeps it. */
@@ -903,6 +924,130 @@ function cueFor(a: Action): void {
   if (cue) play(cue);
 }
 
+/**
+ * On a server's page an order counts as soon as the server has it, so whoever gave it waits for the engine's own answer: by
+ * the order's record (`s`). A waiter returns true when it says the answer itself.
+ */
+const answerWaits = new Map<number, (res: ActionResult) => boolean>();
+onWorldReset(() => answerWaits.clear());
+/** The engine's answer to one of this page's orders, before anything is said of it (main.tsx). True when that is done. */
+export function answered(s: number, res: ActionResult): boolean {
+  newsOf(s);
+  const f = answerWaits.get(s);
+  answerWaits.delete(s);
+  return f?.(res) ?? false;
+}
+/** An answer this late (real ms) has a word first that the order is on its way; a screen that waits for one gives up after the second. */
+const ANSWER_SLOW_MS = 1200;
+const ANSWER_WAIT_MS = 8000;
+
+/** Whether the server has the order and couldn't answer it: it is in, and its result comes once the world is back. */
+export const isLate = (r: SentRecord): boolean => r.late === true;
+/** Whether no answer came to it, and the page is finding out what became of it. */
+export const isUnsure = (r: SentRecord): boolean => r.unsure === true;
+
+/** The orders whose answer is being looked for, and the one notice that says so: it stands until each of them has its news. */
+const looking = new Map<number, LiveAction["type"]>();
+let lookNote: ToastNow | null = null;
+const LOOK_MS = 120_000;
+onWorldReset(() => {
+  looking.clear();
+  lookNote = null;
+});
+/** No answer came to this order: said until `newsOf` it. */
+export function lookingFor(r: SentRecord): void {
+  looking.set(r.s, r.a.type);
+  if (lookNote && toastsShown().list.includes(lookNote)) return;
+  raiseToast((lookNote = { text: SERVER_PLAY.unsure, err: false, at: Date.now(), held: true }), LOOK_MS);
+}
+/** What became of an order is known. The notice goes before the news is said, or with it. */
+export function newsOf(s: number): void {
+  if (!looking.delete(s) || looking.size > 0) return;
+  if (lookNote && toastsShown().list.includes(lookNote)) toastGone(lookNote);
+  lookNote = null;
+}
+/** The player's company is in the world: that is a join's news. */
+export function joinedNow(): void {
+  for (const [s, type] of [...looking]) if (type === "join") newsOf(s);
+}
+/** The order as a sentence names it (server/saying.ts). */
+const sayingOf = (a: LiveAction): string => saying(S.game!.w, a);
+
+/** What became of an order no answer came to (server/world.ts onLost). When it did go through, the engine's answer says so. */
+export function orderLost(r: SentRecord, gone: boolean): void {
+  newsOf(r.s);
+  const own = S.okText.get(r.s) === ""; // one the page sent by itself, which was never spoken of
+  S.okText.delete(r.s);
+  answerWaits.delete(r.s);
+  if (!own) toast(gone ? SERVER_PLAY.gone(sayingOf(r.a)) : SERVER_PLAY.noAnswer, true);
+  bumpData();
+}
+
+function sendFrom(g: LiveSession, a: Action, as: "brokerage" | "carrier" | undefined, ok: string, said: string | undefined): void {
+  g.submit(a, as).then(
+    (r) => {
+      S.okText.set(r.s, ok);
+      const late = isLate(r) || isUnsure(r);
+      if (isUnsure(r)) lookingFor(r);
+      else if (late) toast(SERVER_PLAY.saved);
+      const slow = late ? undefined : setTimeout(() => toast(SERVER_PLAY.sent(sayingOf(a))), ANSWER_SLOW_MS);
+      answerWaits.set(r.s, (res) => {
+        clearTimeout(slow);
+        if (res.ok) {
+          cueFor(a);
+          if (said) saidHook(said);
+        }
+        return false; // the answer is a toast, as every order's
+      });
+      bumpData();
+    },
+    (e: unknown) => toast(notSent(e), true),
+  );
+}
+async function orderFrom(g: LiveSession, a: Action, as: "brokerage" | "carrier" | undefined, ok: string): Promise<OrderResult> {
+  try {
+    const r = await g.submit(a, as);
+    if (isLate(r) || isUnsure(r)) {
+      S.okText.set(r.s, ok);
+      answerWaits.set(r.s, (x) => {
+        if (x.ok) cueFor(a);
+        return x.ok && !ok; // one the page sent by itself
+      });
+      if (isUnsure(r)) {
+        // The notice says it, and goes when the news comes; the screen that asked stays as it is.
+        if (ok) lookingFor(r);
+        bumpData();
+        return { ok: false, reason: "", unsent: true };
+      }
+      // After whatever the screen that asked says of it.
+      if (ok) setTimeout(() => toast(SERVER_PLAY.saved), 0);
+      bumpData();
+      return { ok: true, at: r.at };
+    }
+    const res = await new Promise<ActionResult | null>((done) => {
+      const late = setTimeout(() => {
+        answerWaits.delete(r.s);
+        done(null);
+      }, ANSWER_WAIT_MS);
+      answerWaits.set(r.s, (x) => {
+        clearTimeout(late);
+        done(x);
+        return true;
+      });
+    });
+    // Nothing for that long: the screen says it was sent, and the answer is a toast when it comes.
+    if (!res) S.okText.set(r.s, ok);
+    if (!res || res.ok) cueFor(a);
+    bumpData();
+    if (!res) return { ok: true, at: r.at };
+    return res.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(res.reason, a.type) };
+  } catch (e) {
+    return { ok: false, reason: notSent(e), unsent: true };
+  }
+}
+/** An order that isn't in the world: why, in the words of whoever refused it. One nobody can say that of has whole sentences of its own (server/world.ts NoAnswer). */
+const notSent = (e: unknown): string => (globalThis.__LANES_SERVER__ && (e as { whole?: boolean } | null)?.whole ? (e as Error).message : `Couldn't send that order: ${(e as { message?: string })?.message ?? "the store refused it"}`);
+
 export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "carrier"): void {
   const g = S.game!;
   const as = actsFor(a, as0);
@@ -919,6 +1064,7 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
     bumpData();
     return;
   }
+  if (globalThis.__LANES_SERVER__) return sendFrom(g, a, as, ok, said);
   if (!g.writer) {
     toast(PENDING.liveWatching, true);
     return;
@@ -931,12 +1077,13 @@ export function act(a: Action, ok: string, said?: string, as0?: "brokerage" | "c
       if (said) saidHook(said);
       bumpData();
     },
-    (e: unknown) => toast(`Couldn't send that order: ${(e as { message?: string })?.message ?? "the store refused it"}`, true),
+    (e: unknown) => toast(notSent(e), true),
   );
 }
 
 /** An order's outcome for a screen that shows it in place (S3: "Refused → the reason in red under it; no toast"). */
-export type OrderResult = { ok: true; at: number | null } | { ok: false; reason: string };
+/** `unsent`: the engine never had it, or nobody can say yet, so the reason is the page's own words; empty when a notice says it. */
+export type OrderResult = { ok: true; at: number | null } | { ok: false; reason: string; unsent?: true };
 
 /**
  * Gives an order and answers in place: in a test world, at once; live, once it's in the store (it takes effect at
@@ -955,6 +1102,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
     bumpData();
     return r.ok ? { ok: true, at: null } : { ok: false, reason: refusalWords(r.reason, a.type) };
   }
+  if (globalThis.__LANES_SERVER__) return orderFrom(g, a, as, ok);
   if (!g.writer) return { ok: false, reason: PENDING.liveWatching };
   try {
     const r = await g.submit(a, as);
@@ -963,7 +1111,7 @@ export async function order(a: Action, ok: string, as0?: "brokerage" | "carrier"
     bumpData();
     return { ok: true, at: r.at };
   } catch (e) {
-    return { ok: false, reason: `Couldn't send that order: ${(e as { message?: string })?.message ?? "the store refused it"}` };
+    return { ok: false, reason: notSent(e) };
   }
 }
 

@@ -29,6 +29,7 @@ import { BackButton } from "../Back.js";
 import type { ScreenKey } from "../../help/screens.js";
 import type { TapAsk } from "../../sitsui.js";
 import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
+import { partlyCounted } from "../../server/notes.js";
 
 /** A rate per load, one decimal: "5.9%". */
 const rate1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -73,7 +74,8 @@ function loadsSeen(w: World): { avg: number | null; perMonth: number } {
   const c = me();
   const last = lastLoads(w, c.id, 10);
   const avg = last.length ? last.reduce((s, x) => s + x.grossFd, 0) / last.length : c.delivered > 0 ? c.operating.revenueFd / c.delivered : null;
-  return { avg, perMonth: loadsBetween(w, c.id, today(w) - 27, today(w) + 1).length };
+  // A page that saw only a part of the 28 days has no count of them.
+  return { avg, perMonth: partlyCounted(w, c, today(w) - 27) !== null ? 0 : loadsBetween(w, c.id, today(w) - 27, today(w) + 1).length };
 }
 
 /**

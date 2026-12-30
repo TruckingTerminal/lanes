@@ -32,8 +32,12 @@ import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js"
 import { whenAt } from "../../windowsui.js";
 import { leaseWeekPaid, weekClosesAt } from "../../sitsui.js";
 import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
-import { biggestCost, goalDrift, goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nearerGoal, nextGoal, pace, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
+import { biggestCost, goalDrift, goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nearerGoal, nextGoal, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
 import { Rig } from "../Loop.js";
+import { DEVICE } from "../../copy-server.js";
+import { paceHere, weekMoneyFrom } from "../../server/money.js";
+import { sinceDate } from "../../server/notes.js";
+import { CountedSince } from "../CountedSince.js";
 import { openTruckRow } from "../FirstTruckCard.js";
 import { NearGoals } from "../NearGoals.js";
 import { exchangeWords, FdSale, FeeFileLine, PotLine } from "../FdSale.js";
@@ -152,7 +156,7 @@ export const MONEY_NOW = {
 };
 
 /** This week so far as one bar: what came in against what went out, with both figures under it. */
-function WeekBar({ inFd, outFd }: { inFd: number; outFd: number }): JSX.Element {
+function WeekBar({ inFd, outFd, since }: { inFd: number; outFd: number; since: number | null }): JSX.Element {
   const all = inFd + outFd;
   return (
     <div class="wkbar">
@@ -169,8 +173,9 @@ function WeekBar({ inFd, outFd }: { inFd: number; outFd: number }): JSX.Element 
           </p>
         </>
       ) : (
-        <p class="small muted">{MONEY_NOW.weekNone}</p>
+        <p class="small muted">{since !== null ? DEVICE.weekNone(sinceDate(since)) : MONEY_NOW.weekNone}</p>
       )}
+      {all >= 0.5 ? <CountedSince day={since} /> : null}
     </div>
   );
 }
@@ -215,7 +220,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
   const share = g.ofFd > 0 ? Math.min(1, g.haveFd / g.ofFd) : 1;
   const left = leftOf(g);
   const ready = g.need ? left <= 0 : left <= 0.5;
-  const p = pace(w, c);
+  const { pace: p, since } = paceHere(w, c);
   // What moved the goal since about a month ago, and how fast over the pace's own weeks (nexttruck.ts goalMove, goalDrift).
   const moved = g.kind === "truck" ? goalMove(w, c, g) : null;
   const drift = p && g.kind === "truck" ? goalDrift(w, c, g, p.weeks * 7) : null;
@@ -260,7 +265,9 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
             ? PENDING.soundBuyThin(fdFull(cashNow - (g.ofFd - (g.need?.depositFd ?? 0))), fdFull(hold), w.cfg.guide.gapCushionWeeks, null)
             : MONEY_NOW.goalReady
           : !p
-            ? MONEY_NOW.goalYoung
+            ? since !== null
+              ? DEVICE.paceYoung(sinceDate(since))
+              : MONEY_NOW.goalYoung
             : away
               ? MONEY_NOW.goalAway(fdFull(rising), fdFull(p.perWeekFd), p.weeks)
               : net > 0.5
@@ -270,6 +277,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
                 : MONEY_NOW.goalStuck(fdFull(p.perWeekFd), p.weeks)}
         {big ? ` ${MONEY_NOW.goalBiggest(big.name, fdFull(big.perWeekFd))}` : ""}
       </p>
+      {p && !ready ? <CountedSince day={since} /> : null}
       {nearer ? <p class="small">{MONEY_NOW.goalNearer(`${nearer.name} (${nearer.sub})`, fdUp(nearer.ofFd), fdFull(toGoOf(nearer)))}</p> : null}
       {credit ? <p class="small">{MONEY_NOW.goalCredit(pct(creditShare), credit)}</p> : null}
       <details class="fold">
@@ -478,7 +486,7 @@ export function Money(): JSX.Element {
           </p>
         ) : null}
         <p class="small duenext">{due.fd >= 0.5 ? MONEY_NOW.due(fdFull(due.fd), due.what, weekdayDate(due.day)) : MONEY_NOW.nothingDue(weekdayDate(bills.day))}</p>
-        {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} /> : null}
+        {wk ? <WeekBar inFd={wk.inFd} outFd={wk.outFd} since={weekMoneyFrom(w, c)} /> : null}
         <PotLine c={c} />
         <RankLine />
         {c.liquidatingSince === null && (debtCountdown(w, c).under || c.weeksInDebt > 0) ? (

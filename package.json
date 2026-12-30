@@ -13,7 +13,10 @@
     "sim": "tsx apps/sim/src/run.ts",
     "gate": "tsx apps/sim/src/gate.ts",
     "build": "node apps/web/build.mjs",
-    "build:site": "node apps/web/build.mjs --site"
+    "build:site": "node apps/web/build.mjs --site",
+    "server": "node apps/web/build.mjs --server --if-old && exec node --import tsx apps/server/src/main.ts",
+    "server:admin": "node --import tsx apps/server/src/admin/cli.ts",
+    "server:bundle": "node apps/server/tools/bundle.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

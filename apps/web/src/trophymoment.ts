@@ -35,7 +35,7 @@ export function watchTrophies(free: boolean): void {
   const today = Math.floor(g.w.t / g.w.cfg.time.gameMinutesPerDay);
   const scope = trophyScope(g.w, c);
   const due = trophiesOf(g.w, c)
-    .filter((t) => t.day !== null && today - t.day <= 1 && !trophySeen(scope, t.key))
+    .filter((t) => t.day !== null && !t.before && today - t.day <= 1 && !trophySeen(scope, t.key))
     .sort((a, b) => a.day! - b.day!)[0];
   if (!due) return;
   lastAt = now;

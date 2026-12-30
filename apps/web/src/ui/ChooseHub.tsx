@@ -14,6 +14,7 @@ import { bumpData, clockMin, isPhone, S, TEST_BUILD, useData, type EntryStage } 
 import { Btn, Card } from "./bits.js";
 import { Julia, IuliiaLine, SaidLine } from "./Walkthrough.js";
 import { flyTo } from "../mapview.js";
+import { freeName, NAME_TAKEN, nameTaken } from "../names.js";
 import { ASSETS, hasAsset } from "../mapart.js";
 import { Portrait } from "./Loop.js";
 import { NameField, nameOf } from "./fields.js";
@@ -22,6 +23,7 @@ import { BackRow } from "./Back.js";
 import { ClosedCityLine } from "./CityPane.js";
 import { HelpNote, HelpQ, NoteHead } from "./HelpDoor.js";
 import { help } from "../helplines.js";
+import { mayStart, startWaits } from "../server/boot.js";
 
 /**
  * The first entry (specs/first-ten-minutes.md, S1, draft 4): the world before a home. No company exists yet, so
@@ -34,7 +36,8 @@ export function choosing(): boolean {
   const g = S.game;
   if (!g || g.player) return false;
   if (g.kind === "test") return true;
-  return g.writer && !!S.platform.uid && !g.pending().some((r) => r.a.type === "join");
+  // The server's page keeps the choice while the connection is gone, with what was typed; Start waits (startWaits).
+  return (globalThis.__LANES_SERVER__ ? mayStart() : g.writer) && !!S.platform.uid && !g.pending().some((r) => r.a.type === "join");
 }
 
 /** A starter hub, open or not. */
@@ -54,7 +57,12 @@ export const ringedHubs = (): number[] => {
   return S.entry.rings;
 };
 
+/** The server's page: what is filled in on the name's screen, for when a start that didn't get through brings it back. */
+const EMPTY = { hub: -1, typed: "", look: null as "m" | "f" | null };
+let filled = EMPTY;
+
 function go(stage: EntryStage, hub: number | null = S.entry.hub): void {
+  filled = EMPTY;
   S.entry = { ...S.entry, stage, hub };
   if (hub !== null) S.selHub = hub;
   S.sheet = stage === "card" || stage === "board" || stage === "all" ? "full" : "half";
@@ -326,13 +334,19 @@ function Naming({ hub }: { hub: number }): JSX.Element {
   const h = S.game!.w.net.hubs[hub]!;
   // The player round of 2026-11-24: the box starts empty with the suggestion as its placeholder, so the first key starts the
   // name (typing added to the suggestion, and the browser's limit cut the result unseen).
-  const [typed, setTyped] = useState("");
+  const was = filled.hub === hub ? filled : EMPTY;
+  const [typed, setTyped] = useState(was.typed);
   const [blank, setBlank] = useState(false);
+  /** The name that was another company's when Start was pressed. */
+  const [taken, setTaken] = useState<string | null>(null);
   const [start, setStart] = useState<StartKind>("oo");
   // The owner's look: none picked until the player taps one; without a pick the owner keeps the man's portrait.
-  const [look, setLook] = useState<"m" | "f" | null>(null);
+  const [look, setLook] = useState(was.look);
+  if (globalThis.__LANES_SERVER__) filled = { hub, typed, look };
+  const wait = globalThis.__LANES_SERVER__ ? startWaits() : null;
   // The writer's name for the hub, or "{city} Freight" for a starter the writer hasn't named yet.
-  const suggestion = defaultName(h.id) || `${h.name} Freight`;
+  const first = defaultName(h.id) || `${h.name} Freight`;
+  const suggestion = globalThis.__LANES_SERVER__ ? freeName(S.game!.w, first) : first;
   const field = nameOf(typed, suggestion);
   const submit = (ev: Event) => {
     ev.preventDefault();
@@ -340,6 +354,11 @@ function Naming({ hub }: { hub: number }): JSX.Element {
     if (blankName(typed === "" ? null : typed)) return setBlank(true);
     // Past the limit the count under the box is red, and nothing is cut.
     if (field.over) return;
+    if (globalThis.__LANES_SERVER__) {
+      const is = nameTaken(S.game!.w, field.name);
+      setTaken(is ? field.name : null);
+      if (is) return;
+    }
     H.choose(field.name, h.id, TEST_BUILD ? start : "oo", look ?? "m");
   };
   // One field with her name for the company in it already, the owner's face beside it, and Start under it: nothing has to
@@ -377,10 +396,11 @@ function Naming({ hub }: { hub: number }): JSX.Element {
           </div>
         </div>
         {blank ? <p class="bad small">{PENDING.nameBlank}</p> : null}
+        {globalThis.__LANES_SERVER__ && taken !== null && taken === field.name ? <p class="bad small" role="alert">{NAME_TAKEN}</p> : null}
       </div>
       {/* Start right under the name: one tap, whatever is below left as it is. */}
       <div class="row pinned">
-        <Btn primary type="submit" help="hub.start" helpArg={h.name}>
+        <Btn primary type="submit" help="hub.start" helpArg={h.name} disabled={wait !== null} shut={wait} say>
           {NAMING.start(h.name)}
         </Btn>
       </div>

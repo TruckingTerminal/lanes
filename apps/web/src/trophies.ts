@@ -3,6 +3,8 @@ import { closedMonths, EARNED, monthReport, openMonth, shownReport, SPENT } from
 import { fdFull } from "./format.js";
 import { firstMoodDay } from "./milestones.js";
 import { nextGoal } from "./nexttruck.js";
+import { DEVICE } from "./copy-server.js";
+import { olderThanNotes, sinceDate } from "./server/notes.js";
 import { coastsIn, companyLog, DEAR_RATE, HAUL_MI, MILES_MARK, regionsIn, STREAK_MARK, type CompanyLog } from "./records.js";
 
 /**
@@ -41,6 +43,10 @@ export interface Trophy {
   day: number | null;
   share: number;
   left: string;
+  /** Won, on a day this page can't know: its notes begin after the company did, and `day` is the company's first day. */
+  undated?: true;
+  /** Won before this page's notes began, or perhaps so: it is no news, so it is never marked New and never has its moment. */
+  before?: true;
 }
 
 interface Ctx {
@@ -306,6 +312,37 @@ export const TROPHIES: readonly TrophyDef[] = [
   },
 ];
 
+type Got = { day: number | null; share: number; left: string };
+/** Worked out from the month books, the market's days and the people employed, which every page has from their start. */
+const FROM_WORLD = new Set(["inTheBlack", "cleanMonth", "slump", "firstHire"]);
+/** Counted from the loads delivered. */
+const BY_LOADS = new Set(["firstLoad", "tenOnTime", "regions", "dearMile", "longHaul", "coast", "towns", "hundred", "miles"]);
+
+/**
+ * A trophy as a page can tell it whose notes began on day `from`, after the company did: the ones the world itself dates
+ * keep their day, and so do the rest when nothing they count came before the notes. Any other that is won has no day, and
+ * one that isn't says since when it is counted.
+ */
+function asCounted(key: string, r: Got, x: Ctx, from: number): Pick<Trophy, "day" | "left" | "undated" | "before"> {
+  if (FROM_WORLD.has(key)) {
+    if (r.day !== null) return { day: r.day, left: r.left, ...(r.day <= from ? { before: true as const } : {}) };
+    if (key === "firstHire") return { day: null, left: DEVICE.nobodyHired };
+    return { day: null, left: key === "cleanMonth" && (openMonth(x.w, x.c)?.fromDay ?? from) < from ? DEVICE.left("Nothing late", sinceDate(from)) : r.left };
+  }
+  if (key === "ownTruck") {
+    // The world keeps the day a company first bought a truck.
+    const bought = x.c.firstOwnedTruckDay;
+    if (r.day === null ? bought === null : bought !== null && bought >= from && r.day > from) return { day: r.day, left: r.left };
+  }
+  // No load was delivered before the notes, so what they say of the loads is all there is; and no company without one had run three trucks or had a new one built.
+  const whole = x.L !== null && x.L.total === x.L.n && x.c.milesHistory.length === 0;
+  if (r.day !== null) return whole && (BY_LOADS.has(key) || r.day > from) ? { day: r.day, left: r.left } : { day: x.c.createdDay, left: r.left, undated: true, before: true };
+  // These say how things stand now.
+  if (whole || key === "threeTrucks" || key === "hundred" || key === "firstLoad" || r.left === "Ordered" || r.left === "On order" || r.left.endsWith(" FD")) return { day: null, left: r.left };
+  if (r.left === "Not yet") return { day: null, left: DEVICE.leftNone(sinceDate(from)) };
+  return { day: null, left: DEVICE.left(r.left.replace(/ (yet|so far)$/, ""), sinceDate(from)) };
+}
+
 /** The last answer per company, kept for the game hour it was worked out in. */
 const KEPT = new WeakMap<World, Map<number, { hour: number; list: Trophy[] }>>();
 
@@ -317,14 +354,15 @@ export function trophiesOf(w: World, c: Company): Trophy[] {
   const kept = per.get(c.id);
   if (kept && kept.hour === hour) return kept.list;
   const x: Ctx = { w, c, L: companyLog(w, c), today: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) };
+  const from = olderThanNotes(w, c);
   const list = TROPHIES.map((d) => {
-    let r: { day: number | null; share: number; left: string };
+    let r: Got;
     try {
       r = d.get(x);
     } catch {
       r = { day: null, share: 0, left: "" };
     }
-    return { key: d.key, name: d.name, line: d.line, say: d.say, reach: d.reach, mark: d.mark, day: r.day, share: r.day !== null ? 1 : clamp(r.share), left: r.left };
+    return { key: d.key, name: d.name, line: d.line, say: d.say, reach: d.reach, mark: d.mark, day: r.day, share: r.day !== null ? 1 : clamp(r.share), left: r.left, ...(from !== null ? asCounted(d.key, r, x, from) : {}) };
   });
   per.set(c.id, { hour, list });
   return list;

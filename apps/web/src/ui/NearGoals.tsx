@@ -10,6 +10,9 @@ import { Card } from "./bits.js";
 import { help } from "../helplines.js";
 import { DockClock } from "./DockClock.js";
 import { Stamp } from "./Stamp.js";
+import { DEVICE } from "../copy-server.js";
+import { olderThanNotes, partlyCounted, sinceDate } from "../server/notes.js";
+import { CountedSince } from "./CountedSince.js";
 
 /**
  * This week's three on Money, above the next truck: the week's goals as rows, each a plain bar with its figure, a DONE
@@ -49,6 +52,7 @@ export function NearGoals(): JSX.Element | null {
           return <GoalRowView key={key} r={r} id={`ng:${c.id}:${key}`} open={open === key} toggle={() => setOpen(open === key ? null : key)} />;
         })}
       </ul>
+      <CountedSince day={partlyCounted(w, c, (v.last ? v.week - 1 : v.week) * 7)} />
       {door ? (
         <div class="ngdoor small">
           <p>{door.line}</p>
@@ -62,11 +66,12 @@ export function NearGoals(): JSX.Element | null {
 /** One goal: its words, its figure on the right in mono, a plain bar, and what counts once tapped. */
 function GoalRowView({ r, id, open, toggle }: { r: GoalRow; id: string; open: boolean; toggle: () => void }): JSX.Element {
   const p = r.progress;
+  const from = r.pick.kind === "towns" ? olderThanNotes(S.game!.w, me()) : null;
   const share = Math.max(0, Math.min(1, r.done ? 1 : p.share));
   return (
     <li class={cls("ngrow", r.done && "done")}>
       <button type="button" class="ngtap" aria-expanded={open} onClick={toggle} {...help("goals.row")}>
-        <span class="nglabel">{r.label}</span>
+        <span class="nglabel">{from !== null ? DEVICE.towns(Math.max(1, r.pick.target - r.pick.base), sinceDate(from)) : r.label}</span>
         {r.done ? <Stamp word={GOALS.stampDone} ink="green" kind="result" id={id} size={36} inline /> : null}
         <span class="ngfig">{p.figure}</span>
         {p.flow ? (
@@ -89,8 +94,10 @@ function GoalRowView({ r, id, open, toggle }: { r: GoalRow; id: string; open: bo
 
 /** Company's records: weeks with all three, from one on. */
 export function WeeksAllThree({ c }: { c: Company }): JSX.Element | null {
-  const n = weeksAllThree(S.game!.w, c);
-  return n >= 1 ? <p class="small ngweeks">{GOALS.recordsAll(n)}</p> : null;
+  const w = S.game!.w;
+  const n = weeksAllThree(w, c);
+  const from = olderThanNotes(w, c);
+  return n >= 1 ? <p class="small ngweeks">{from !== null ? DEVICE.allThree(n, sinceDate(from)) : GOALS.recordsAll(n)}</p> : null;
 }
 
 // --- The moment ------------------------------------------------------------------------------------------------------
