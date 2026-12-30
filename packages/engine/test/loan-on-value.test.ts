@@ -381,19 +381,36 @@ describe("equipmentFinance.purchase.loanKeepsLock", () => {
     }
   });
 
-  it("a starter's lease deposit comes back as it was paid in: free, it stays free", () => {
-    const w = world(LOCK);
-    const c = company(w, "Starter", true);
-    const npc = w.trucksByCompany.get(c.id)![0]!;
-    npc.depositFd = 5_000;
-    setCash(w, c, 200_000, 200_000);
-    expect(applyAction(w, c.id, { ...RIG, replaceNpcLease: true, finance: true })).toEqual({ ok: true });
-    expect(npc.depositFd).toBe(0);
-    expect(free(w, c)).toBe(5_000);
-    w.ledger.assertBalanced();
+  /** The purchases that replace a leased truck and count its deposit toward the cash. */
+  const REPLACES: [string, (w: World) => (c: Company) => unknown][] = [
+    ["the game's dealer", (w) => (c) => applyAction(w, c.id, { ...RIG, replaceNpcLease: true, finance: true })],
+    ["the used lot", (w) => {
+      w.usedLot.stock = 5;
+      return (c) => applyAction(w, c.id, { ...RIG, used: true, replaceNpcLease: true, finance: true });
+    }],
+    ["a listing", (w) => {
+      const { l } = listed(w, 1);
+      return (c) => applyAction(w, c.id, { type: "buy_listing", listingId: l.id, finance: true });
+    }],
+  ];
+
+  it.each(REPLACES)("%s: a starter's lease deposit comes back as it was paid in, free or spend-only, and what comes back free stays free", (_name, setUp) => {
+    for (const paidLockedFd of [0, 2_000, 5_000]) {
+      const w = world(LOCK);
+      const buy = setUp(w);
+      const c = company(w, "Starter", true);
+      const npc = w.trucksByCompany.get(c.id)![0]!;
+      npc.depositFd = 5_000;
+      npc.depositLockedFd = paidLockedFd;
+      setCash(w, c, 200_000, 200_000);
+      expect(buy(c)).toEqual({ ok: true });
+      expect(npc.depositFd).toBe(0);
+      expect(free(w, c)).toBe(5_000 - paidLockedFd);
+      w.ledger.assertBalanced();
+    }
   });
 
-  it("a purchase a dealership can't fill leaves the buyer's cash as it was, free and spend-only", () => {
+  it("a purchase a dealership can't fill leaves the buyer's cash as it was, free and spend-only, and opens no loan", () => {
     const w = world(LOCK);
     const b = dealership(w, 1);
     b.stock.tractor.workhorse = 0;
@@ -403,7 +420,7 @@ describe("equipmentFinance.purchase.loanKeepsLock", () => {
       expect(applyAction(w, c.id, { ...RIG, dealershipId: b.id, finance: true })).toEqual({ ok: false, reason: "out of stock" });
       expect([cash(w, c), locked(w, c), free(w, c)]).toEqual([400_000, lockedFd, 400_000 - lockedFd]);
       expect(w.ledger.lockDebt(companyAccount(c.id))).toBe(0);
-      expect(w.purchaseLoans.at(-1)!.status).toBe("closed");
+      expect(w.purchaseLoans).toEqual([]);
       w.ledger.assertBalanced();
     }
   });

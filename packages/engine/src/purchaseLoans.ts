@@ -16,12 +16,12 @@ import { dayOf } from "./clock.js";
 import { clamp, fmtInt } from "./economics.js";
 import { creditScore, recordPayment } from "./credit.js";
 import { orderPrice, ordersOf, trailerValue, truckValue } from "./dealer.js";
-import { companyAccount } from "./ledger.js";
+import { companyAccount, postedFd } from "./ledger.js";
 import { salesTaxOn } from "./salesTax.js";
 import { newEquipmentTaxFd, type NewParts } from "./newEquipmentTax.js";
 import { reopenLoad } from "./safety.js";
 import type { Company, Load, PurchaseLoan, Truck } from "./types.js";
-import { closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanStakeAccount, truckById, type World } from "./world.js";
+import { cashWith, closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanStakeAccount, truckById, type World } from "./world.js";
 import { endPlayerLease } from "./playerLeases.js";
 
 const lerp = (a: number, b: number, s: number) => a + (b - a) * s;
@@ -120,6 +120,13 @@ export function financedBase(w: World, c: Company, priceFd: number, buying?: New
   return lent + (lent < priceFd ? (tax * lent) / priceFd : tax);
 }
 
+/** What a purchase loan at this price adds to its buyer's cash as the ledger posts it: the loan less its stake, each to the cent. */
+export function loanLandsFd(w: World, c: Company, priceFd: number, truck?: Collateral, buying?: NewParts, valueFd?: number): number {
+  const loanFd = financedBase(w, c, priceFd, buying, valueFd) * (1 - purchaseTerms(w, c, truck).downShare);
+  const stakeFd = loanFd * w.cfg.equipmentFinance.purchase.stakeShare;
+  return (Math.round(loanFd * 100) - (stakeFd > 0.005 ? Math.round(stakeFd * 100) : 0)) / 100;
+}
+
 /**
  * Why a purchase loan at this price would be refused, without opening one: the same checks financePurchase makes, with
  * `extraFd` counted as cash (a lease deposit about to be released toward the truck). Null when it would go through.
@@ -133,16 +140,11 @@ export function financeBlock(w: World, c: Company, priceFd: number, extraFd = 0,
   const terms = purchaseTerms(w, c, truck);
   if (terms.declined) return terms.declined;
   if (openPurchaseLoans(w, c.id).length >= terms.maxLoans) return `your credit allows ${terms.maxLoans} open loans at most`;
-  const cashFd = w.ledger.balance(companyAccount(c.id)) + extraFd;
   const needFd = financedCashNeed(w, c, priceFd, truck, buying, valueFd);
-  let short = cashFd < needFd;
-  if (!short && k.loanOnValue === true && valueFd !== undefined) {
-    // To the cent, as the ledger posts the loan and its stake: what is left pays the price and its taxes.
-    const loanFd = financedBase(w, c, priceFd, buying, valueFd) * (1 - terms.downShare);
-    const leftFd = (Math.round(cashFd * 100) + Math.round(loanFd * 100) - Math.round(loanFd * k.stakeShare * 100)) / 100;
-    short = leftFd < priceFd + salesTaxOn(w, priceFd) + newEquipmentTaxFd(w, c, buying);
-  }
-  if (!short) return null;
+  // The price and its taxes are paid in full: the cash has to hold them once the loan has landed, to the cent, as the ledger
+  // posts each.
+  const dueFd = postedFd(priceFd, salesTaxOn(w, priceFd), newEquipmentTaxFd(w, c, buying));
+  if (cashWith(w, c.id, extraFd) >= needFd && cashWith(w, c.id, extraFd + loanLandsFd(w, c, priceFd, truck, buying, valueFd)) >= dueFd) return null;
   return lent < priceFd ? `you need ${fmtInt(Math.ceil(needFd))} FD in cash for this purchase: the loan is written on the truck's value, not its price` : "not enough FD for the down payment and the loan's stake";
 }
 
@@ -189,16 +191,16 @@ export function keepLoanLocked(w: World, companyId: number, freeBeforeFd: number
 }
 
 /**
- * Undoes a loan whose purchase then fell through: the lender's share goes back and the stake is released. With
- * equipmentFinance.purchase.loanKeepsLock on, as much of the buyer's cash is spend-only again as the share took of it, so
- * the cash is as it was before, free and spend-only.
+ * Undoes a loan whose purchase then fell through: the lender's share goes back and the stake is released, and as much of
+ * the buyer's cash is spend-only again as the share took of it. The cash is as it was before the loan landed, free and
+ * spend-only.
  */
 export function cancelPurchaseLoan(w: World, loan: PurchaseLoan): void {
   const acct = companyAccount(loan.borrowerId);
   const stake = w.ledger.balance(loanStakeAccount(loan.id));
   if (stake > 0.005) w.ledger.post(w.t, loanStakeAccount(loan.id), acct, stake, `loan:${loan.id}`);
   const carried = w.ledger.post(w.t, acct, "sink:npc_finance", loan.originalFd, `loan:${loan.id}`);
-  if (w.cfg.equipmentFinance.purchase.loanKeepsLock === true && carried > 0) w.ledger.lockOrOwe(acct, carried);
+  if (carried > 0) w.ledger.lockOrOwe(acct, carried);
   w.purchaseLending.madeFd -= loan.originalFd;
   loan.principalFd = 0;
   loan.status = "closed";

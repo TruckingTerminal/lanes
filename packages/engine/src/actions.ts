@@ -20,13 +20,14 @@ import { dayOf } from "./clock.js";
 import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice, truckValue } from "./dealer.js";
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
-import { dealershipPrice, listPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockParts, tradeIn } from "./dealerships.js";
-import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedBase, financedCashNeed, financePurchase, keepLoanLocked, NEW_TRUCK, payOffLoan, purchaseTerms } from "./purchaseLoans.js";
+import { dealershipPrice, listPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockBlock, stockParts, tradeIn } from "./dealerships.js";
+import { holdCreditScore } from "./credit.js";
+import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financePurchase, keepLoanLocked, loanLandsFd, NEW_TRUCK, payOffLoan } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
 import { borrow, deposit, loanHoldBlock, repayLoan, withdraw } from "./finance.js";
-import { companyAccount } from "./ledger.js";
+import { companyAccount, postedFd } from "./ledger.js";
 import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
 import { centUp, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
@@ -45,7 +46,7 @@ import { cashInvoice, contractOn, endFactoring, setContractTerms, signFactoring 
 import type { Action, Company, Load, RuleScope, Truck } from "./types.js";
 import { AHEAD_STATUSES, canMake, keepLoad, reachRefusal, releaseLoad, windowsOn, type Reach } from "./windows.js";
 import { condition, rebuildable, rebuildCost } from "./wear.js";
-import { availableSupplyFor, companyById, crewed, depositCredit, hubMiles, invalidOrders, knownOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, emptyMiles, placeOfHub, placeLegMiles } from "./world.js";
+import { availableSupplyFor, cashWith, companyById, crewed, depositCredit, hubMiles, invalidOrders, knownOrders, releaseDepositFor, seatDriver, staffById, syncFleet, takeSupplyFor, truckById, unseatDriver, type World, emptyMiles, placeOfHub, placeLegMiles } from "./world.js";
 import type { EconomyConfig } from "@lanes/config";
 import { carryNoLoadClock, limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, ownerActs, reachLimit } from "./dispatcherLimits.js";
 
@@ -312,8 +313,11 @@ export function applyAction(w: World, companyId: number, action: Action): Action
   // dispatcher.limits, rule 5: an accepted act of the owner on a truck or the orders clears the move posted on it; which
   // trucks it touches is read before the act, while they are still the company's.
   const acted = w.cfg.dispatcher.limits.enabled && companyId > 0 && companyId <= w.companies.length ? ownerActs(w, companyById(w, companyId), action) : null;
+  // A truck purchase that is refused leaves the world as it was, the credit scores the order read included.
+  const putScoreBack = action.type === "buy_asset" || action.type === "buy_listing" ? holdCreditScore(w, companyId) : null;
   const r = applyOne(w, companyId, action);
   if (r.ok && acted) acted();
+  if (!r.ok && putScoreBack) putScoreBack();
   return r;
 }
 
@@ -660,12 +664,17 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (action.expedite) return { ok: false, reason: "dealership orders always take a week: there's no early delivery" }; // assets.expedite
         // On a purchase loan: the lender's share lands first, so the dealership is paid in full. With
         // equipmentFinance.purchase.loanOnValue on, the unit is worth the game dealer's list price to the lender.
+        // Every check comes before anything moves, the loan counted as it will land.
+        const [price, parts, worth] = [dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), stockParts(w, b, company.id, kind, action.tier, action.trailer), listPrice(w, kind, action.tier, action.trailer)];
+        const block = (action.finance ? financeBlock(w, company, price, 0, NEW_TRUCK, parts, worth) : null) ?? stockBlock(w, company, b, kind, action.tier, action.trailer, action.finance ? loanLandsFd(w, company, price, NEW_TRUCK, parts, worth) : 0);
+        if (block) return { ok: false, reason: block };
         const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
-        const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK, stockParts(w, b, company.id, kind, action.tier, action.trailer), listPrice(w, kind, action.tier, action.trailer)) : null;
+        const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK, parts, worth) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
         const why = sellFromStock(w, company, b, kind, action.tier, action.trailer);
         const lockedPaid = b.lastSaleLockedFd ?? 0;
         if (why) {
+          // Undoes the loan if the sale refuses after its checks passed. No order reaches it today: every check runs before the loan lands.
           if (loan) cancelPurchaseLoan(w, loan);
           return { ok: false, reason: why };
         }
@@ -689,18 +698,19 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         // Refused before the lease deposit moves (QA's Dealer replay: a refusal had released it, the lease still running).
         // The lender reads the lot rig's age and miles (equipmentFinance.purchase.collateral).
         const lotCol = collateralOf(w, lotSpec(w, action.trailer));
+        const creditFd = replacing ? depositCredit(w, company) : 0;
         if (action.finance) {
-          const why = financeBlock(w, company, price, replacing ? depositCredit(w, company) : 0, lotCol);
+          const why = financeBlock(w, company, price, creditFd, lotCol);
           if (why) return { ok: false, reason: why };
         }
-        if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, lotCol) : price + salesTaxOn(w, price));
+        // Every check comes before anything moves, the deposit and the loan counted as they will land: the cash covers the
+        // price and its sales tax, to the cent, or nothing moves.
+        const landsFd = creditFd + (action.finance ? loanLandsFd(w, company, price, lotCol) : 0);
+        if (cashWith(w, company.id, landsFd) < postedFd(price, salesTaxOn(w, price))) return { ok: false, reason: "not enough FD" };
+        if (replacing) releaseDepositFor(w, company);
         const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
         const loan = action.finance ? financePurchase(w, company, price, lotCol) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
-        if (w.ledger.balance(acct) < price) {
-          if (loan) cancelPurchaseLoan(w, loan);
-          return { ok: false, reason: "not enough FD" };
-        }
         const ref = `buy:used:${company.id}:${action.tier}:${action.trailer}`;
         const lockedPaid = w.ledger.post(w.t, acct, "sink:used_lot", price, ref);
         noteDiscount(w, company, lotSave);
@@ -742,20 +752,21 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       // costs.newEquipmentTax: the tax on the new tractor and trailer, each part its share of the price by list.
       const parts = newPartsOf(w, kind, action.tier, action.trailer, price);
       const newTax = newEquipmentTaxFd(w, company, parts);
+      const creditFd = replacing ? depositCredit(w, company) : 0;
       if (action.finance) {
-        const why = financeBlock(w, company, price, replacing ? depositCredit(w, company) : 0, NEW_TRUCK, parts);
+        const why = financeBlock(w, company, price, creditFd, NEW_TRUCK, parts);
         if (why) return { ok: false, reason: why };
       }
-      if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, NEW_TRUCK, parts) : price + salesTaxOn(w, price) + newTax);
+      // Every check comes before anything moves, the deposit and the loan counted as they will land: the cash covers the price,
+      // its taxes and an early delivery's fee, to the cent, or nothing moves.
+      const landsFd = creditFd + (action.finance ? loanLandsFd(w, company, price, NEW_TRUCK, parts) : 0);
+      if (cashWith(w, company.id, landsFd) < postedFd(price, salesTaxOn(w, price), newTax, earlyFd)) {
+        return { ok: false, reason: early ? "not enough FD for the truck and its early delivery" : "not enough FD" };
+      }
+      if (replacing) releaseDepositFor(w, company);
       const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
       const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK, parts) : null;
       if (typeof loan === "string") return { ok: false, reason: loan };
-      // With the new-equipment tax on, the cash covers the price and both taxes (and an early delivery's fee) or nothing moves.
-      if (w.ledger.balance(acct) < (newEquipmentTaxLive(w) ? price + salesTaxOn(w, price) + newTax + earlyFd : price + (early ? salesTaxOn(w, price) + earlyFd : 0))) {
-        if (loan) cancelPurchaseLoan(w, loan);
-        return { ok: false, reason: early ? "not enough FD for the truck and its early delivery" : "not enough FD" };
-      }
-
       const ref = `buy:${company.id}:${action.tier}:${kind === "tractor" ? "tractor" : action.trailer}`;
       const lockedPaid = w.ledger.post(w.t, acct, "sink:equipment_dealer", price, ref);
       noteDiscount(w, company, dealerSave);
@@ -1018,13 +1029,14 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const worth = action.finance && l && l.truckId > 0 ? truckValue(w, w.trucks[l.truckId - 1]!) : undefined;
       if (action.finance) {
         if (!l || l.status !== "open" || l.trailerId) return { ok: false, reason: "no such truck listing" };
-        const why = financeBlock(w, company, l.askFd, credit, col, undefined, worth) ?? listingBlock(w, company.id, action.listingId, credit + financedBase(w, company, l.askFd, undefined, worth) * (1 - purchaseTerms(w, company, col).downShare));
-        if (why) return { ok: false, reason: why };
-      } else {
-        const why = listingBlock(w, company.id, action.listingId, credit);
+        const why = financeBlock(w, company, l.askFd, credit, col, undefined, worth);
         if (why) return { ok: false, reason: why };
       }
-      if (credit > 0.005) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, l!.askFd, col, undefined, worth) : l!.askFd + salesTaxOn(w, l!.askFd));
+      // Every check comes before anything moves, the deposit and the loan counted as they will land.
+      const landsFd = credit + (action.finance ? loanLandsFd(w, company, l!.askFd, col, undefined, worth) : 0);
+      const block = listingBlock(w, company.id, action.listingId, landsFd);
+      if (block) return { ok: false, reason: block };
+      if (credit > 0) releaseDepositFor(w, company);
       if (!action.finance) return result(buyListing(w, company.id, action.listingId));
       // On a purchase loan: a used truck (not a trailer alone), secured by itself once it's bought.
       if (!l || l.status !== "open" || l.trailerId) return { ok: false, reason: "no such truck listing" };
@@ -1033,6 +1045,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (typeof loan === "string") return { ok: false, reason: loan };
       const why = buyListing(w, company.id, action.listingId, freeBefore);
       if (why) {
+        // Undoes the loan if the sale refuses after its checks passed. No order reaches it today: every check runs before the loan lands.
         cancelPurchaseLoan(w, loan);
         return { ok: false, reason: why };
       }

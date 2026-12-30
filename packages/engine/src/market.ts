@@ -4,7 +4,7 @@ import { econUsedSale } from "./econMonth.js";
 import { chargeSettlement } from "./settlement.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { activeLoanOn, closeLoanFromPoolProceeds, loansOwedOn, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
-import { companyAccount } from "./ledger.js";
+import { companyAccount, postedFd } from "./ledger.js";
 import { feeTruckRefusal, feesOn } from "./fees.js";
 import { keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
@@ -13,7 +13,7 @@ import { dealerPrice } from "./dealer.js";
 import { handBack, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
 import { truckCap } from "./staking.js";
-import { attachTruck, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
+import { attachTruck, cashWith, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
 
 /**
  * The used-truck market. Any owner can list an idle truck; Equipment Finance
@@ -120,7 +120,8 @@ export function withdrawListing(w: World, sellerId: number, listingId: number): 
 
 /**
  * Why buying this truck listing would be refused, without buying: buyListing's checks, with `extraFd` counted as cash (a
- * lease deposit about to be released toward it). A trailer listing goes to its own checks. Null when it would go through.
+ * lease deposit about to be released toward it, a purchase loan about to land). A trailer listing goes to its own checks.
+ * Null when it would go through.
  */
 export function listingBlock(w: World, buyerId: number, listingId: number, extraFd = 0): string | null {
   const l = w.listings[listingId - 1];
@@ -128,7 +129,9 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   if (l.sellerId === buyerId || l.formerOwnerId === buyerId) return "can't buy your own truck";
   const buyer = companyById(w, buyerId);
   if (buyer.role !== "carrier") return "only a carrier can run trucks";
-  if (w.ledger.balance(companyAccount(buyerId)) + extraFd < l.askFd + salesTaxOn(w, l.askFd)) return "not enough FD";
+  // The price in its two parts, the market's fee and what the seller gets, and the sales tax, as buyListing pays them.
+  const feeFd = l.askFd * w.cfg.usedMarket.feePct;
+  if (cashWith(w, buyerId, extraFd) < postedFd(feeFd, l.askFd - feeFd, salesTaxOn(w, l.askFd))) return "not enough FD";
   if (l.trailerId) return null;
   const fleet = w.trucksByCompany.get(buyerId)!;
   const npc = fleet.find((t) => t.lease === "npc");

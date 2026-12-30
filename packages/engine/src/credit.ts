@@ -29,6 +29,19 @@ export function restoreCreditCache(w: World, s: CreditCache | null): void {
   else cache.delete(w);
 }
 
+/**
+ * What puts the round's scores back to what they are now for this company: an order that is refused leaves them, and so the
+ * saved world, as they were before it (actions.ts applyAction).
+ */
+export function holdCreditScore(w: World, companyId: number): () => void {
+  const before = cache.get(w);
+  const scored = before?.scores.has(companyId) === true;
+  return () => {
+    if (cache.get(w) !== before) restoreCreditCache(w, before ?? null);
+    else if (before && !scored) before.scores.delete(companyId);
+  };
+}
+
 function roundCache(w: World) {
   const day = dayOf(w.t, w.cfg);
   let c = cache.get(w);

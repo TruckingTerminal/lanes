@@ -13,12 +13,12 @@ import type { Equipment, TractorTier } from "@lanes/config";
 import { deliveryDays, tractorPrice, trailerPrice, truckValue } from "./dealer.js";
 import { fmtInt } from "./economics.js";
 import { activeLoanOn, loansOwedOn, settleLoanFromSale } from "./finance.js";
-import { companyAccount } from "./ledger.js";
+import { companyAccount, postedFd } from "./ledger.js";
 import { listTruck } from "./market.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { chargeNewEquipmentTax, newEquipmentTaxFd, newPartsOf, type NewParts } from "./newEquipmentTax.js";
 import type { Business, Company, Truck, TruckOrder } from "./types.js";
-import { detachTruck, lenderHoldsOn, type World } from "./world.js";
+import { cashWith, detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
 import { feeIdle } from "./fees.js";
 
@@ -98,19 +98,29 @@ export function bestSource(w: World, buyerId: number, kind: TruckOrder["kind"], 
   return best;
 }
 
-/** Sells a unit out of a dealership's stock: the buyer pays the owner (and the sales tax). Returns a reason it can't, or null. */
-export function sellFromStock(w: World, buyer: Company, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): string | null {
+/**
+ * Why a dealership can't sell this buyer a unit from its stock, without selling: sellFromStock's checks, with `extraFd`
+ * counted as cash (a purchase loan about to land). Null when it would go through.
+ */
+export function stockBlock(w: World, buyer: Company, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment, extraFd = 0): string | null {
   if (b.kind !== "dealership" || b.ownerId === 0) return "no such dealership";
   if (feeIdle(w, b.ownerId, buyer.id)) return "that dealership isn't selling now"; // token.fees: its owner is stopped
   if (!hasStock(b, kind, tier, type)) return "out of stock";
   const price = dealershipPrice(w, b, buyer.id, kind, tier, type);
-  const acct = companyAccount(buyer.id);
   // costs.newEquipmentTax: on each new part, at the dealership's price or, from the owner's own stock, the wholesale price.
+  const due = postedFd(price, salesTaxOn(w, price), newEquipmentTaxFd(w, buyer, stockParts(w, b, buyer.id, kind, tier, type)));
+  return due > 0 && cashWith(w, buyer.id, extraFd) < due ? "not enough FD" : null;
+}
+
+/** Sells a unit out of a dealership's stock: the buyer pays the owner (and the sales tax). Returns a reason it can't, or null. */
+export function sellFromStock(w: World, buyer: Company, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): string | null {
+  const why = stockBlock(w, buyer, b, kind, tier, type);
+  if (why) return why;
+  const price = dealershipPrice(w, b, buyer.id, kind, tier, type);
+  const acct = companyAccount(buyer.id);
   const parts = stockParts(w, b, buyer.id, kind, tier, type);
-  const newTax = newEquipmentTaxFd(w, buyer, parts);
   const ref = `dealership:${b.id}:${buyer.id}`;
   if (price > 0) {
-    if (w.ledger.balance(acct) < price + salesTaxOn(w, price) + newTax) return "not enough FD";
     b.lastSaleLockedFd = w.ledger.post(w.t, acct, companyAccount(b.ownerId), price, ref);
     chargeSalesTax(w, buyer.id, price, ref);
     chargeSettlement(w, b.ownerId, buyer.id, price, ref); // token.settlementFee, from the dealership
@@ -122,10 +132,7 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
       w.ledger.lock(companyAccount(b.ownerId), Math.max(0, Math.min(price, basis) - (b.lastSaleLockedFd ?? 0)));
       b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
     }
-  } else {
-    if (newTax > 0 && w.ledger.balance(acct) < newTax) return "not enough FD";
-    b.lastSaleLockedFd = 0;
-  }
+  } else b.lastSaleLockedFd = 0;
   chargeNewEquipmentTax(w, buyer, parts.tractorFd, parts.trailerFd, ref);
   if (kind !== "trailer") b.stock.tractor[tier]--;
   if (kind !== "tractor") b.stock.trailer[type]--;

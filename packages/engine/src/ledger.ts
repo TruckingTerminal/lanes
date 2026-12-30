@@ -52,6 +52,9 @@ const carriesLock = (acct: string) => acct.startsWith("co:") && !LOCK_FREE.has(a
 /** Cents, so balances are exact integers and replays compare bit-for-bit. */
 const toCents = (fd: number) => Math.round(fd * 100);
 
+/** What charges come to as the ledger posts them, each to the cent on its own. */
+export const postedFd = (...chargesFd: number[]): number => chargesFd.reduce((sum, fd) => sum + toCents(fd), 0) / 100;
+
 /**
  * The circular economy (TOKENOMICS.md, 0.18.0): a capped supply minted once at genesis into the
  * reserve (every NPC counterparty's wallet) and the allocations. Faucets then draw on the reserve

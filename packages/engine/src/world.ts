@@ -947,19 +947,24 @@ export function refundLeaseDeposit(w: World, truck: Truck): void {
   truck.depositLockedFd = 0;
 }
 
-/** The deposit a company's NPC lease holds, when it counts toward the truck that replaces it (freeEntry.leases.byValue.depositToPurchase). */
+/**
+ * The deposit a company's NPC lease holds, when it counts toward the truck that replaces it
+ * (freeEntry.leases.byValue.depositToPurchase): to the cent, as the ledger posts it when it comes back.
+ */
 export function depositCredit(w: World, c: Company): number {
   const k = w.cfg.freeEntry.leases.byValue;
   if (!k.enabled || !k.depositToPurchase) return 0;
-  return (w.trucksByCompany.get(c.id) ?? []).find((t) => t.lease === "npc")?.depositFd ?? 0;
+  const heldFd = (w.trucksByCompany.get(c.id) ?? []).find((t) => t.lease === "npc")?.depositFd ?? 0;
+  return heldFd > 0.005 ? Math.round(heldFd * 100) / 100 : 0;
 }
 
-/** A purchase that replaces the NPC lease and needs `needFd`: when the deposit makes it affordable, the deposit is released first. */
-export function releaseDepositFor(w: World, c: Company, needFd: number): void {
-  const credit = depositCredit(w, c);
-  if (credit <= 0.005 || w.ledger.balance(companyAccount(c.id)) + credit < needFd) return;
-  const npc = w.trucksByCompany.get(c.id)!.find((t) => t.lease === "npc")!;
-  refundLeaseDeposit(w, npc);
+/** What a company's cash would be with `extraFd` more in it, to the cent, as the ledger holds it. */
+export const cashWith = (w: World, companyId: number, extraFd: number): number => Math.round((w.ledger.balance(companyAccount(companyId)) + extraFd) * 100) / 100;
+
+/** A purchase that replaces the NPC lease: the lease's deposit, counted in the cash its checks read (depositCredit), is released ahead of the payments. */
+export function releaseDepositFor(w: World, c: Company): void {
+  if (depositCredit(w, c) === 0) return;
+  refundLeaseDeposit(w, w.trucksByCompany.get(c.id)!.find((t) => t.lease === "npc")!);
 }
 
 /** freeEntry.freePath "spendOnly": the first owned truck makes what the free path earned sellable. */
