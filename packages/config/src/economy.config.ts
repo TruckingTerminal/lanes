@@ -1166,6 +1166,9 @@ export const economyConfig = {
   businesses: {
     enabled: false,
     maxPerCompany: 3,
+    // ownStockBasis (dealerships.ts sellFromStock): a unit an owner takes from its own dealership's stock takes its share of
+    // the stock's spend-only basis with it, by wholesale value. Off, the basis stays with the stock. Optional in the type.
+    ...({ ownStockBasis: false } as { ownStockBasis?: boolean }),
     kinds: {
       // Sized on the v29-a batch (2026-10-30): a shop at an average hub does ~1.1M FD of work a year and
       // a fuel station sees ~4.8M FD of fuel; each pays back in one to two years on its own, and an
@@ -1794,6 +1797,18 @@ export const economyConfig = {
       // each company's own bids; "person": a carrier's bids and its owner's brokerage's together (engine token.ts
       // auctionBidUsd).
       auction: { enabled: false, trancheFd: 20_000_000, capUsd: 1_000, reservePriceUsd: 0, poolShare: 1, ...({ capPer: "company" } as { capPer?: "company" | "person" }) },
+      // What a company holds besides cash on the launch day (betaLocks.ts): spend-only like the working capital it keeps, so
+      // it comes back as FD for the game. Each is its own switch. What a company gets after the launch is untouched, but for a
+      // dealership's stock: it has one basis for all its units, so a unit added later carries a share of it.
+      // `deposits`: a lease's deposit still with its lessor comes back spend-only, however it comes back.
+      // `assets`: a truck, trailer, facility and business a company owns, one it has on order included, gets a spend-only
+      // basis of its value that day (a business: what was paid for it), a dealership's stock one of its wholesale value, and
+      // the stake behind each purchase loan is spend-only. What such a thing then brings (a sale, a trade-in, scrap, an
+      // insurer's payout) is spend-only up to its basis and free over it. A basis it already has is never lowered.
+      // `paper`: an invoice one of the game's own payers owes a company is paid just before the reset, as cash of that day,
+      // and the bond a person's brokerage keeps behind its open paper is spend-only.
+      // Optional in the type, so a config without it reads as off.
+      ...({ betaLocks: { deposits: false, assets: false, paper: false } } as { betaLocks?: { deposits?: boolean; assets?: boolean; paper?: boolean } }),
     },
     // §Points and airdrop: beta Miles convert pro rata; beta FD never does.
     airdrop: {

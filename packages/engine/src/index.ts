@@ -1,6 +1,7 @@
 export * from "./actions.js";
 export * from "./assets.js";
 export * from "./assetSales.js";
+export * from "./betaLocks.js";
 export * from "./board.js";
 export * from "./brokerage.js";
 export * from "./tenderCover.js";

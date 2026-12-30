@@ -1,4 +1,5 @@
 import { doneShares, logbookWeek, milestoneText, openBook, openLogbook } from "./logbook.js";
+import { lockBetaHoldings } from "./betaLocks.js";
 import { launchHold, partnerOf } from "./brokerage.js";
 import { emptyReserve, reserveOn } from "./cashReserve.js";
 import { dpow } from "@lanes/data";
@@ -10,7 +11,7 @@ import { dayOf } from "./clock.js";
 import { facilitiesOf } from "./demand.js";
 import { returnPoolCashToDepositors } from "./finance.js";
 import { companyAccount } from "./ledger.js";
-import { callBond, contractAccount } from "./receivables.js";
+import { callBond, contractAccount, settleWorldPaper } from "./receivables.js";
 import { exitAccount, stakeAccount } from "./staking.js";
 import { workingCapital } from "./solvency.js";
 import type { Airdrop, Company } from "./types.js";
@@ -599,10 +600,12 @@ function payQueuedAirdrop(w: World): void {
  * depositors; each company keeps working capital, locked, and the rest of its beta
  * FD is burned; the airdrop is allocated by lifetime Miles (capped per company,
  * the excess never minted) and its first quarter unlocks; the treasury seeds the
- * exchange pool.
+ * exchange pool. With launch.betaLocks what a company holds besides cash is spend-only
+ * too (betaLocks.ts), and what the game's own payers owe it is paid ahead of the rest.
  */
 export function launchToken(w: World): void {
   const { token: tc } = w.cfg;
+  const paperFd = tc.launch.betaLocks?.paper === true ? settleWorldPaper(w) : 0;
   const supplyBeforeFd = w.ledger.supply();
   returnPoolCashToDepositors(w);
   let resetBurnedFd = 0;
@@ -659,6 +662,8 @@ export function launchToken(w: World): void {
     c.yardBondFd = 0;
     for (const b of w.businesses) if (b.ownerId === c.id) b.bondFd = 0; // the business stays, its bond is gone (businesses.ts)
   }
+  // launch.betaLocks: what the reset left companies holding besides cash becomes spend-only (all off: nothing).
+  const betaLocks = lockBetaHoldings(w, held, paperFd);
 
   // The pot splits by Miles and by beta operating profit (losses count zero), at the configured
   // weights; a company shut down or being wound up at launch forfeits its share (Jeff, 2026-10-29).
@@ -718,7 +723,7 @@ export function launchToken(w: World): void {
   w.token.launchDay = dayOf(w.t, w.cfg);
   w.token.baseCarriers = w.companies.filter((c) => c.role === "carrier").length;
   w.listener?.({ kind: "launched" });
-  w.token.launch = { supplyBeforeFd, resetBurnedFd, lockedFd, airdropAllocatedFd: allocatedFd, unallocatedByCapFd: tc.airdrop.fd - allocatedFd, liquidityFd, floatFd, priceUsd: w.token.launchPriceUsd };
+  w.token.launch = { supplyBeforeFd, resetBurnedFd, lockedFd, airdropAllocatedFd: allocatedFd, unallocatedByCapFd: tc.airdrop.fd - allocatedFd, liquidityFd, floatFd, priceUsd: w.token.launchPriceUsd, ...(betaLocks ? { betaLocks } : {}) };
   startCeiling(w);
   // token.fees: the haul pot crosses the launch spend-only, and what was paid ahead in beta FD ends (off: nothing).
   feesAtLaunch(w);

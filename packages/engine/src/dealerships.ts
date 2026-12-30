@@ -21,6 +21,7 @@ import type { Business, Company, Truck, TruckOrder } from "./types.js";
 import { cashWith, detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
 import { feeIdle } from "./fees.js";
+import { endLaunchBasis, hookedTrailer, rigBasisFd } from "./trailers.js";
 
 const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
@@ -132,13 +133,36 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
       w.ledger.lock(companyAccount(b.ownerId), Math.max(0, Math.min(price, basis) - (b.lastSaleLockedFd ?? 0)));
       b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
     }
-  } else b.lastSaleLockedFd = 0;
+  } else {
+    // The owner's own unit, paid for wholesale. businesses.ownStockBasis: its share of the lot's locked basis goes with it, on
+    // the order it fills.
+    const basis = w.cfg.businesses.ownStockBasis === true ? ownStockBasisFd(w, b, kind, tier, type) : 0;
+    if (basis > 0) b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
+    b.lastSaleLockedFd = basis;
+  }
   chargeNewEquipmentTax(w, buyer, parts.tractorFd, parts.trailerFd, ref);
   if (kind !== "trailer") b.stock.tractor[tier]--;
   if (kind !== "tractor") b.stock.trailer[type]--;
   b.soldMonth++;
   w.metrics.onDealershipSale(price);
   return null;
+}
+
+/** What a dealership's new stock costs wholesale today (as monthlyFactory sells it), 0 for another business. */
+export function stockWholesaleFd(w: World, b: Business): number {
+  if (b.kind !== "dealership") return 0;
+  let fd = 0;
+  for (const tier of TIERS) fd += b.stock.tractor[tier] * tractorPrice(w, tier);
+  for (const type of TYPES) fd += b.stock.trailer[type] * trailerPrice(w, type);
+  return fd * w.cfg.businesses.kinds.dealership.wholesaleShare;
+}
+
+/** businesses.ownStockBasis: the part of its stock's spend-only basis a unit carries (a rig's is its two units'), by wholesale value. */
+function ownStockBasisFd(w: World, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): number {
+  const all = stockWholesaleFd(w, b);
+  if (!(all > 0)) return 0;
+  const { tractorFd, trailerFd } = stockParts(w, b, b.ownerId, kind, tier, type);
+  return (b.stockLockedFd ?? 0) * Math.min(1, (tractorFd + trailerFd) / all);
 }
 
 /** Units in stock across the NPC dealer and the dealerships. */
@@ -254,8 +278,9 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   const ref = `tradein:${b.id}:${truck.id}`;
   const lockedPaid = w.ledger.post(w.t, ownerAcct, sellerAcct, offer, ref);
   chargeSettlement(w, seller.id, b.ownerId, offer, ref); // token.settlementFee, from the truck's owner
-  w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, truck.lockedBasisFd ?? 0) - lockedPaid)); // bought with spend-only FD: traded in for the same
+  w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, rigBasisFd(w, truck)) - lockedPaid)); // bought with spend-only FD: traded in for the same
   truck.lockedBasisFd = lockedPaid;
+  endLaunchBasis(hookedTrailer(w, truck));
   const left = offer - (loan?.principalFd ?? 0); // what the trade-in leaves for the truck's purchase loan (detachTruck)
   if (loan) settleLoanFromSale(w, loan, sellerAcct, offer);
   b.netFd -= offer;

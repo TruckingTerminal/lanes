@@ -10,7 +10,7 @@ import { keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
-import { handBack, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
+import { endLaunchBasis, handBack, hook, hookedTrailer, ownedTrailers, rigBasisFd, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
 import { truckCap } from "./staking.js";
 import { attachTruck, cashWith, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
@@ -182,13 +182,14 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
     sellerBefore = w.ledger.balance(sellerAcct);
     const carried = w.ledger.post(w.t, buyerAcct, sellerAcct, net, ref);
     lockedPaid += carried;
-    w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, basis) - carried)); // locked up to the basis in all, what the payment carried included
+    w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, rigBasisFd(w, truck)) - carried)); // locked up to the basis in all, what the payment carried included
     chargeSettlement(w, l.sellerId, buyerId, net, ref); // token.settlementFee, on the net to the seller
     left = Math.max(0, net - (loanOpen ? loan.principalFd : 0));
     // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the sale's net in it, before any is written off.
     if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, lenderHoldsOn(w, l.sellerId) ? Math.max(net, w.ledger.balance(sellerAcct)) : net);
   }
   truck.lockedBasisFd = lockedPaid;
+  endLaunchBasis(hookedTrailer(w, truck));
   keepLoanLocked(w, buyerId, freeBeforeLoanFd); // before a first truck unlocks what the free path earned (below)
 
   if (l.sellerId !== 0) companyById(w, l.sellerId).usedSold++;
@@ -240,6 +241,7 @@ function buyTrailerListing(w: World, l: Listing, buyerId: number): string | null
   lockedPaid += carried;
   chargeSettlement(w, l.sellerId, buyerId, l.askFd - fee, ref); // token.settlementFee, on the net to the seller
   w.ledger.lock(companyAccount(l.sellerId), Math.max(0, Math.min(l.askFd - fee, tr.lockedBasisFd ?? 0) - carried)); // bought with spend-only FD: sold for the same
+  endLaunchBasis(tr);
   tr.lockedBasisFd = lockedPaid;
   companyById(w, l.sellerId).usedSold++;
   transferTrailer(w, tr, buyer);

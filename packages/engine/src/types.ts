@@ -1082,6 +1082,12 @@ export interface Trailer {
   companyId: number;
   /** Spend-only FD it was bought with: a sale, a write-off or scrap returns proceeds locked up to it. */
   lockedBasisFd?: number;
+  /**
+   * token.launch.betaLocks.assets: its company had it, or had it on order, at the token's launch, which set its basis
+   * (betaLocks.ts). That basis counts with its tractor's when one sum pays for both (trailers.ts rigBasisFd). It ends when
+   * the trailer is sold. Absent otherwise.
+   */
+  launchBasis?: true;
   type: Equipment;
   lease: "owned" | "rental" | "npc";
   status: TrailerStatus;
@@ -1731,6 +1737,12 @@ export interface LaunchRecord {
   /** FD in circulation after the reset (what the pool's dollars have to support) and the price they set. */
   floatFd: number;
   priceUsd: number;
+  /**
+   * token.launch.betaLocks: what the switches that were on did that day, each absent with its switch off. The lease deposits
+   * made spend-only; the spend-only bases of what companies owned, and the purchase loans' stakes made spend-only; the
+   * invoices paid before the reset, and the brokerages' bonds kept spend-only.
+   */
+  betaLocks?: { depositsFd?: number; assetsFd?: number; stakesFd?: number; paperFd?: number; bondsFd?: number };
 }
 
 export interface TokenState {

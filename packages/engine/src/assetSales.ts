@@ -6,6 +6,7 @@
  * the ask and the sales tax, the market's fee is a sink, and the seller is paid the rest, so a grinder
  * can come by anything in the game with FD earned from other players.
  */
+import { heldAtLaunch } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { companyAccount } from "./ledger.js";
 import { contractAccount } from "./receivables.js";
@@ -101,7 +102,12 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
   lockedPaid += carried;
   // Bought with spend-only FD (ledger.ts): sold for the same, up to that basis; the buyer's locked payment is the new basis.
   const basis = s.kind === "business" ? (w.businesses[s.refId - 1]!.lockedBasisFd ?? 0) : s.kind === "facility" ? (w.facilities[s.refId - 1]!.lockedBasisFd ?? 0) : (seller.yardLockedBasisFd ?? 0);
-  w.ledger.lock(sellerAcct, Math.max(0, Math.min(s.askFd - fee, basis) - carried));
+  // token.launch.betaLocks.assets: a dealership its seller held at the launch goes with its stock, so the stock's basis
+  // counts with its own and ends here: the buyer's stock has none.
+  const dealership = s.kind === "business" && heldAtLaunch(w, w.businesses[s.refId - 1]!.boughtDay) ? w.businesses[s.refId - 1]! : null;
+  const stockBasis = dealership?.stockLockedFd ?? 0;
+  if (dealership && stockBasis > 0) dealership.stockLockedFd = 0;
+  w.ledger.lock(sellerAcct, Math.max(0, Math.min(s.askFd - fee, basis + stockBasis) - carried));
   const today = dayOf(w.t, w.cfg);
   if (s.kind === "business") {
     const b = w.businesses[s.refId - 1]!;

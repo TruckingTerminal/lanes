@@ -37,6 +37,22 @@ export function hookedTrailer(w: World, truck: Truck): Trailer | null {
   return trailerById(w, truck.trailerId);
 }
 
+/**
+ * The spend-only basis behind a rig paid for in one sum (a sale, a trade-in, an insurer's payout, scrap with its trailer):
+ * its tractor's, and with it that of the trailer it pulls where the token's launch set it (Trailer.launchBasis).
+ */
+export function rigBasisFd(w: World, truck: Truck): number {
+  const tr = hookedTrailer(w, truck);
+  return (truck.lockedBasisFd ?? 0) + (tr?.launchBasis ? (tr.lockedBasisFd ?? 0) : 0);
+}
+
+/** A trailer is sold, alone or with its rig: a basis it had from the token's launch ends with its old owner. */
+export function endLaunchBasis(tr: Trailer | null): void {
+  if (!tr?.launchBasis) return;
+  delete tr.launchBasis;
+  tr.lockedBasisFd = 0;
+}
+
 /** Condition 1 (fresh) → 0 (worn) with miles since the last refurbishment; the lessor's trailers hold a fixed condition. */
 export function trailerCondition(w: World, tr: Trailer): number {
   const a = w.cfg.assets;

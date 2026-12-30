@@ -8,11 +8,11 @@
  */
 import { trailerValue, truckValue } from "./dealer.js";
 import { econDestroyed } from "./econMonth.js";
-import { activeLoanOn, settleLoanFromSale } from "./finance.js";
+import { activeLoanOn, POOL_ACCOUNT, settleLoanFromSale } from "./finance.js";
 import { payPhysicalDamage } from "./insurance.js";
 import { companyAccount } from "./ledger.js";
 import { notice } from "./safety.js";
-import { fitTrailer, handBack, hookedTrailer, scrapTrailer, trailerGone, trailerScrapFd, trailersOf, trailerWornOut, unhook, yardTheftTonight } from "./trailers.js";
+import { fitTrailer, handBack, hookedTrailer, rigBasisFd, scrapTrailer, trailerGone, trailerScrapFd, trailersOf, trailerWornOut, unhook, yardTheftTonight } from "./trailers.js";
 import type { Company, Trailer, Truck } from "./types.js";
 import { tractorWornOut } from "./wear.js";
 import { detachTruck, lenderHoldsOn, purchaseLoanOn, type World } from "./world.js";
@@ -33,6 +33,7 @@ export function tractorScrapFd(w: World, t: Truck): number {
 export function scrapTractor(w: World, truck: Truck, payTo: string, withTrailer: boolean, scrapFirst = false): number {
   let scrap = tractorScrapFd(w, truck);
   const tr = hookedTrailer(w, truck);
+  const basis = withTrailer && payTo !== POOL_ACCOUNT ? rigBasisFd(w, truck) : (truck.lockedBasisFd ?? 0); // the lending pool's scrap reads the tractor's alone
   // The monthly report's value destroyed (econMonth.ts): the tractor's book value, and its own trailer's when it goes too.
   econDestroyed(w, truckValue(w, truck) + (tr && tr.lease === "owned" && withTrailer ? trailerValue(w, tr) : 0), true);
   if (tr && tr.lease === "owned" && withTrailer) {
@@ -46,7 +47,7 @@ export function scrapTractor(w: World, truck: Truck, payTo: string, withTrailer:
   const pay = () => {
     if (!(scrap > 0.01)) return;
     w.ledger.post(w.t, "faucet:scrap", payTo, scrap, `scrap:truck:${truck.id}`);
-    w.ledger.lock(payTo, Math.min(scrap, truck.lockedBasisFd ?? 0)); // bought with spend-only FD: scrapped for the same
+    w.ledger.lock(payTo, Math.min(scrap, basis)); // bought with spend-only FD: scrapped for the same
   };
   // equipmentFinance.lenderHoldsTruck (`scrapFirst`): the scrap is paid in before the purchase loan closes, and pays it
   // (world.ts detachTruck).
@@ -85,10 +86,11 @@ export function writeOffRig(w: World, c: Company, truck: Truck): number {
   const acct = companyAccount(owner.id);
   const value = truckValue(w, truck);
   const tr = hookedTrailer(w, truck);
+  const basis = rigBasisFd(w, truck);
   econDestroyed(w, value + (tr && tr.lease === "owned" ? trailerValue(w, tr) : 0), true); // the monthly report (econMonth.ts)
   if (tr && tr.lease === "owned") trailerGone(w, tr);
   else if (tr) handBack(w, tr);
-  const paid = payPhysicalDamage(w, c, value, `pd:truck:${truck.id}`, owner, truck.lockedBasisFd ?? 0);
+  const paid = payPhysicalDamage(w, c, value, `pd:truck:${truck.id}`, owner, basis);
   const loan = activeLoanOn(w, truck.id);
   const left = Math.max(0, paid - (loan?.principalFd ?? 0)); // the payout's rest is the purchase loan's (detachTruck)
   // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the payout in it, before any is written off.

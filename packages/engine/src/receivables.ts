@@ -633,6 +633,23 @@ export function settleReceivablesHeld(w: World, c: Company): void {
 }
 
 /**
+ * token.launch.betaLocks.paper: the open paper companies hold whose payer is the world (an NPC), paid to them now, as at its
+ * due day. Paper sold to a factor stays with the factor, and paper one company owes another keeps its due day. Returns the
+ * FD paid.
+ */
+export function settleWorldPaper(w: World): number {
+  const mine = (r: Receivable) => r.payer === 0 && r.holder > 0;
+  let fd = 0;
+  for (const r of w.receivables) {
+    if (!mine(r)) continue;
+    settleReceivable(w, r);
+    fd += r.amountFd;
+  }
+  if (fd > 0) w.receivables = w.receivables.filter((r) => !mine(r));
+  return fd;
+}
+
+/**
  * insolvency.windUpSettlesFully (solvency.ts startLiquidation and restart): the open paper a person's company holds whose
  * payer is the world (an NPC) or the same person's other company, paid to it now, as at its due day. Paper another company
  * owes it keeps its due day. Returns the FD the company's cash took in.

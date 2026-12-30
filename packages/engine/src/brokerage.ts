@@ -76,7 +76,9 @@ export function releaseLaunchHolds(w: World): void {
     if (w.receivables.some((r) => r.amountFd > 0.005 && h.paper.includes(r.id))) continue;
     const left = Math.min(Math.max(0, h.heldFd - h.drawnFd), c.stakedFd, Math.max(0, w.ledger.balance(`co:stake:${c.id}`)));
     if (left > 0.005) {
-      w.ledger.post(w.t, `co:stake:${c.id}`, "sink:launch_reset", left, `launch:${c.id}`);
+      // token.launch.betaLocks.paper: the bond kept is spend-only, so what burns of it is that, not FD staked since.
+      const mode = w.token.launch?.betaLocks?.bondsFd !== undefined ? "lockedFirst" : undefined;
+      w.ledger.post(w.t, `co:stake:${c.id}`, "sink:launch_reset", left, `launch:${c.id}`, mode);
       c.stakedFd -= left;
     }
     const log = brokerageLog(w);
