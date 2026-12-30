@@ -10,7 +10,8 @@ import { keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
-import { endLaunchBasis, handBack, hook, hookedTrailer, ownedTrailers, rigBasisFd, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
+import { basisLeft, partsBasisFd, soldParts } from "./betaLocks.js";
+import { handBack, handRigBasis, handTrailerBasis, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
 import { truckCap } from "./staking.js";
 import { attachTruck, cashWith, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
@@ -168,6 +169,7 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
   const basis = truck.lockedBasisFd ?? 0; // what the seller bought it with in spend-only FD comes back locked (ledger.ts)
   let sellerBefore = 0;
   let left = 0; // what an owner's sale leaves for the truck's purchase loan (detachTruck)
+  let basisLeftFd: number[] = []; // what an owner's sale leaves of the basis on the rig (betaLocks.ts)
   if (l.sellerId === 0) {
     // A repossession: the pool keeps what it's owed, the former owner gets any surplus.
     lockedPaid += w.ledger.post(w.t, buyerAcct, POOL_ACCOUNT, net, ref, "lockedFirst");
@@ -180,21 +182,22 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
     // An owner's sale: the seller is paid, then repays any loan on the truck from it.
     const sellerAcct = companyAccount(l.sellerId);
     sellerBefore = w.ledger.balance(sellerAcct);
+    const parts = soldParts(w, l);
+    basisLeftFd = basisLeft(w, parts, net);
     const carried = w.ledger.post(w.t, buyerAcct, sellerAcct, net, ref);
     lockedPaid += carried;
-    w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, rigBasisFd(w, truck)) - carried)); // locked up to the basis in all, what the payment carried included
+    w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, partsBasisFd(parts)) - carried)); // locked up to the basis in all, what the payment carried included
     chargeSettlement(w, l.sellerId, buyerId, net, ref); // token.settlementFee, on the net to the seller
     left = Math.max(0, net - (loanOpen ? loan.principalFd : 0));
     // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the sale's net in it, before any is written off.
     if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, lenderHoldsOn(w, l.sellerId) ? Math.max(net, w.ledger.balance(sellerAcct)) : net);
   }
-  truck.lockedBasisFd = lockedPaid;
-  endLaunchBasis(hookedTrailer(w, truck));
+  handRigBasis(w, truck, lockedPaid, basisLeftFd);
   keepLoanLocked(w, buyerId, freeBeforeLoanFd); // before a first truck unlocks what the free path earned (below)
 
   if (l.sellerId !== 0) companyById(w, l.sellerId).usedSold++;
   detachTruck(w, truck, left); // a purchase loan on it closes here, its stake back to the seller
-  // Client batch 8b item 8 (the exploit hunter: a listing sold without a word): the seller hears it on the day, with
+  // Client batch 8b item 8 (a listing sold without a word to its seller): the seller hears it on the day, with
   // the price, the fee, what repaid the truck's loans and what it kept. A listener line only; nothing reads it.
   if (l.sellerId !== 0) {
     const kept = w.ledger.balance(companyAccount(l.sellerId)) - sellerBefore;
@@ -235,14 +238,14 @@ function buyTrailerListing(w: World, l: Listing, buyerId: number): string | null
   const tr = w.trailers[l.trailerId - 1]!;
   const fee = l.askFd * w.cfg.usedMarket.feePct;
   const ref = `listing:${l.id}`;
+  const [leftFd = 0] = basisLeft(w, soldParts(w, l), l.askFd - fee); // what stays on the trailer (betaLocks.ts)
   let lockedPaid = w.ledger.post(w.t, buyerAcct, "sink:market_fee", fee, ref);
   chargeSalesTax(w, buyerId, l.askFd, ref);
   const carried = w.ledger.post(w.t, buyerAcct, companyAccount(l.sellerId), l.askFd - fee, ref);
   lockedPaid += carried;
   chargeSettlement(w, l.sellerId, buyerId, l.askFd - fee, ref); // token.settlementFee, on the net to the seller
   w.ledger.lock(companyAccount(l.sellerId), Math.max(0, Math.min(l.askFd - fee, tr.lockedBasisFd ?? 0) - carried)); // bought with spend-only FD: sold for the same
-  endLaunchBasis(tr);
-  tr.lockedBasisFd = lockedPaid;
+  handTrailerBasis(tr, lockedPaid, leftFd);
   companyById(w, l.sellerId).usedSold++;
   transferTrailer(w, tr, buyer);
   const truck = w.trucksByCompany.get(buyerId)!.find((t) => t.status === "idle" && t.hub === buyer.homeHub && hookedTrailer(w, t)?.lease === "rental");

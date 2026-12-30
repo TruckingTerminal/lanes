@@ -6,7 +6,7 @@
  * the ask and the sales tax, the market's fee is a sink, and the seller is paid the rest, so a grinder
  * can come by anything in the game with FD earned from other players.
  */
-import { heldAtLaunch } from "./betaLocks.js";
+import { basisLeft, partsBasisFd, soldParts } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { companyAccount } from "./ledger.js";
 import { contractAccount } from "./receivables.js";
@@ -95,19 +95,16 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
   if (w.ledger.balance(buyerAcct) < s.askFd + tax + bond) return "not enough FD";
   const ref = `assetsale:${s.id}`;
   const fee = s.askFd * w.cfg.usedMarket.feePct;
+  // Bought with spend-only FD (ledger.ts): sold for the same, up to that basis; the buyer's locked payment is the new basis,
+  // with what the sale leaves of the old one (betaLocks.ts). There a dealership's stock is the second part.
+  const parts = soldParts(w, s);
+  const [leftFd = 0, stockLeftFd] = basisLeft(w, parts, s.askFd - fee);
   let lockedPaid = w.ledger.post(w.t, buyerAcct, "sink:market_fee", fee, ref);
   chargeSalesTax(w, buyer.id, s.askFd, ref);
   const carried = w.ledger.post(w.t, buyerAcct, sellerAcct, s.askFd - fee, ref);
   chargeSettlement(w, seller.id, buyer.id, s.askFd - fee, ref); // token.settlementFee, from the seller
   lockedPaid += carried;
-  // Bought with spend-only FD (ledger.ts): sold for the same, up to that basis; the buyer's locked payment is the new basis.
-  const basis = s.kind === "business" ? (w.businesses[s.refId - 1]!.lockedBasisFd ?? 0) : s.kind === "facility" ? (w.facilities[s.refId - 1]!.lockedBasisFd ?? 0) : (seller.yardLockedBasisFd ?? 0);
-  // token.launch.betaLocks.assets: a dealership its seller held at the launch goes with its stock, so the stock's basis
-  // counts with its own and ends here: the buyer's stock has none.
-  const dealership = s.kind === "business" && heldAtLaunch(w, w.businesses[s.refId - 1]!.boughtDay) ? w.businesses[s.refId - 1]! : null;
-  const stockBasis = dealership?.stockLockedFd ?? 0;
-  if (dealership && stockBasis > 0) dealership.stockLockedFd = 0;
-  w.ledger.lock(sellerAcct, Math.max(0, Math.min(s.askFd - fee, basis + stockBasis) - carried));
+  w.ledger.lock(sellerAcct, Math.max(0, Math.min(s.askFd - fee, partsBasisFd(parts)) - carried));
   const today = dayOf(w.t, w.cfg);
   if (s.kind === "business") {
     const b = w.businesses[s.refId - 1]!;
@@ -120,13 +117,14 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
     b.boughtDay = today;
     b.netFd = -(s.askFd + tax);
     b.purchaseFd = s.askFd + tax;
-    b.lockedBasisFd = lockedPaid;
+    b.lockedBasisFd = lockedPaid + leftFd;
+    if (stockLeftFd !== undefined) b.stockLockedFd = stockLeftFd;
   } else if (s.kind === "facility") {
     const f = w.facilities[s.refId - 1]!;
     f.ownerId = buyer.id;
     f.boughtDay = today;
     f.netFd = -(s.askFd + tax);
-    f.lockedBasisFd = lockedPaid;
+    f.lockedBasisFd = lockedPaid + leftFd;
   } else {
     if (seller.yardBondFd > 0) {
       w.ledger.post(w.t, contractAccount(seller.id), sellerAcct, seller.yardBondFd, `bond:yard:${seller.id}`);
@@ -134,7 +132,7 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
     }
     buyer.yard = seller.yard;
     buyer.yardBondFd = seller.yardBondFd;
-    buyer.yardLockedBasisFd = lockedPaid;
+    buyer.yardLockedBasisFd = lockedPaid + leftFd;
     seller.yardLockedBasisFd = 0;
     buyer.trailerSpaces = seller.trailerSpaces;
     seller.yard = "none";

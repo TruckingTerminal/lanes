@@ -477,7 +477,10 @@ export function cashNowRate(w: World, c: Company, r: Receivable): number | strin
   return base + Math.min(k.cashNow.agingCap, k.cashNow.agingPerDay * age);
 }
 
-/** Cash now: the NPC factor buys the invoice today, less the fee (a sink); it collects at the due day as factored paper. */
+/**
+ * Cash now: the NPC factor buys the invoice today, less the fee (a sink); it collects at the due day as factored paper. After a
+ * launch with token.launch.betaLocks.paper on, an invoice from before it brings spend-only FD.
+ */
 export function cashInvoice(w: World, c: Company, receivableId: number): string | null {
   const r = w.receivables.find((x) => x.id === receivableId);
   if (!r) return "no such invoice";
@@ -486,6 +489,7 @@ export function cashInvoice(w: World, c: Company, receivableId: number): string 
   const ref = `cashnow:${r.id}`;
   const fee = r.amountFd * rate;
   w.ledger.post(w.t, r.payer === 0 ? "faucet:npc_factor" : NPC_ADVANCE, companyAccount(c.id), r.amountFd, ref);
+  if (fromBeforeLaunch(w, r)) w.ledger.lockOrOwe(companyAccount(c.id), r.amountFd);
   w.ledger.post(w.t, companyAccount(c.id), "sink:factoring_fee", fee, ref);
   c.operating.costFd += fee;
   r.holder = HOLDER_NPC_FACTOR;
@@ -633,20 +637,58 @@ export function settleReceivablesHeld(w: World, c: Company): void {
 }
 
 /**
- * token.launch.betaLocks.paper: the open paper companies hold whose payer is the world (an NPC), paid to them now, as at its
- * due day. Paper sold to a factor stays with the factor, and paper one company owes another keeps its due day. Returns the
- * FD paid.
+ * token.launch.betaLocks.paper, at the start of the launch: the open paper companies hold whose payer is the world (an NPC) is
+ * paid to them now, as at its due day, and then what a person's company owes the same person's other one, as far as its cash
+ * goes. Paper sold to a factor stays with the factor, and paper one person's company owes another's keeps its due day. Returns
+ * the FD each company was paid, by its id.
  */
-export function settleWorldPaper(w: World): number {
-  const mine = (r: Receivable) => r.payer === 0 && r.holder > 0;
-  let fd = 0;
+export function settleLaunchPaper(w: World): Map<number, number> {
+  const paidFd = new Map<number, number>();
+  const got = (r: Receivable, fd: number) => paidFd.set(r.holder, (paidFd.get(r.holder) ?? 0) + fd);
+  const open: Receivable[] = [];
   for (const r of w.receivables) {
-    if (!mine(r)) continue;
+    if (r.payer !== 0 || r.holder <= 0) {
+      open.push(r);
+      continue;
+    }
     settleReceivable(w, r);
-    fd += r.amountFd;
+    got(r, r.amountFd);
   }
-  if (fd > 0) w.receivables = w.receivables.filter((r) => !mine(r));
-  return fd;
+  for (const r of open) {
+    if (r.holder <= 0 || !samePerson(w, r.payer, r.holder)) continue;
+    const from = companyAccount(r.payer);
+    const fd = Math.min(r.amountFd, Math.max(0, w.ledger.balance(from)));
+    if (!(fd > 0)) continue;
+    w.ledger.post(w.t, from, companyAccount(r.holder), fd, `receivable:${r.id}`);
+    got(r, fd);
+    r.amountFd -= fd;
+  }
+  w.receivables = open.filter((r) => r.amountFd > 0.005);
+  return paidFd;
+}
+
+/**
+ * token.launch.betaLocks.paper: what each company still owes on open paper as the reset reaches it, by its id, no more than it
+ * was just paid (`paidFd`, settleLaunchPaper). It keeps that much through the reset over its working capital, spend-only
+ * (token.ts launchToken), so the invoices that would have paid its bills still do.
+ */
+export function launchBillsFd(w: World, paidFd: ReadonlyMap<number, number>): Map<number, number> {
+  const bills = owedByPayer(w, () => true);
+  for (const [id, fd] of bills) bills.set(id, Math.min(fd, paidFd.get(id) ?? 0));
+  return bills;
+}
+
+/** Whether one company owed another this invoice when the token launched with betaLocks.paper on: it was raised, its payment terms before its due day, before the launch day. */
+const fromBeforeLaunch = (w: World, r: Receivable): boolean =>
+  r.payer !== 0 && w.token.launchDay !== null && w.token.launch?.betaLocks?.paperFd !== undefined && r.dueDay - w.cfg.token.payment.termsDays < w.token.launchDay;
+
+/** token.launch.betaLocks.paper: what each company still owes on invoices from before the launch, by its id: the weekly holding cost leaves that much of its cash alone (solvency.ts chargeHoldingCost). */
+export const billsFromBeforeLaunch = (w: World): Map<number, number> => owedByPayer(w, (r) => fromBeforeLaunch(w, r));
+
+function owedByPayer(w: World, counts: (r: Receivable) => boolean): Map<number, number> {
+  const owed = new Map<number, number>();
+  for (const r of w.receivables) if (r.payer > 0 && counts(r)) owed.set(r.payer, (owed.get(r.payer) ?? 0) + r.amountFd);
+  return owed;
 }
 
 /**

@@ -11,7 +11,7 @@ import { dayOf } from "./clock.js";
 import { facilitiesOf } from "./demand.js";
 import { returnPoolCashToDepositors } from "./finance.js";
 import { companyAccount } from "./ledger.js";
-import { callBond, contractAccount, settleWorldPaper } from "./receivables.js";
+import { callBond, contractAccount, launchBillsFd, settleLaunchPaper } from "./receivables.js";
 import { exitAccount, stakeAccount } from "./staking.js";
 import { workingCapital } from "./solvency.js";
 import type { Airdrop, Company } from "./types.js";
@@ -601,11 +601,12 @@ function payQueuedAirdrop(w: World): void {
  * FD is burned; the airdrop is allocated by lifetime Miles (capped per company,
  * the excess never minted) and its first quarter unlocks; the treasury seeds the
  * exchange pool. With launch.betaLocks what a company holds besides cash is spend-only
- * too (betaLocks.ts), and what the game's own payers owe it is paid ahead of the rest.
+ * too (betaLocks.ts), and what the game's own payers owe it is paid ahead of the rest: of
+ * that it keeps what it owes other companies itself, spend-only, over its working capital.
  */
 export function launchToken(w: World): void {
   const { token: tc } = w.cfg;
-  const paperFd = tc.launch.betaLocks?.paper === true ? settleWorldPaper(w) : 0;
+  const paperFd = tc.launch.betaLocks?.paper === true ? settleLaunchPaper(w) : null;
   const supplyBeforeFd = w.ledger.supply();
   returnPoolCashToDepositors(w);
   let resetBurnedFd = 0;
@@ -621,10 +622,11 @@ export function launchToken(w: World): void {
   }
   // The Reserve (cashReserve.ts) is beta FD like the wallet it sits beside: it joins cash for the reset.
   if (reserveOn(w)) for (const c of w.companies) emptyReserve(w, c, `launch:${c.id}`);
+  const billsFd = paperFd ? launchBillsFd(w, paperFd) : null; // launch.betaLocks.paper
   for (const c of w.companies) {
     const acct = companyAccount(c.id);
     const balance = w.ledger.balance(acct);
-    const keep = tc.launch.keepWorkingCapital ? Math.min(balance, workingCapital(w, c)) : 0;
+    const keep = Math.min(balance, (tc.launch.keepWorkingCapital ? workingCapital(w, c) : 0) + (billsFd?.get(c.id) ?? 0));
     const burn = Math.floor((balance - Math.max(0, keep)) * 100) / 100;
     if (burn > 0.01) {
       w.ledger.post(w.t, acct, "sink:launch_reset", burn, `launch:${c.id}`);
@@ -663,7 +665,7 @@ export function launchToken(w: World): void {
     for (const b of w.businesses) if (b.ownerId === c.id) b.bondFd = 0; // the business stays, its bond is gone (businesses.ts)
   }
   // launch.betaLocks: what the reset left companies holding besides cash becomes spend-only (all off: nothing).
-  const betaLocks = lockBetaHoldings(w, held, paperFd);
+  const betaLocks = lockBetaHoldings(w, held, paperFd ? [...paperFd.values()].reduce((s, fd) => s + fd, 0) : 0);
 
   // The pot splits by Miles and by beta operating profit (losses count zero), at the configured
   // weights; a company shut down or being wound up at launch forfeits its share (Jeff, 2026-10-29).

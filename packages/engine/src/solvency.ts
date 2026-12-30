@@ -17,7 +17,7 @@ import { trailerValue, truckValue } from "./dealer.js";
 import { forfeitAirdrop } from "./token.js";
 import { callBackCapital } from "./brokerage.js";
 import { releaseStake } from "./staking.js";
-import { bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
+import { billsFromBeforeLaunch, bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
 import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
 import { handPaperToFactor, settleOwnSidePaperHeld, settlePayables, settleReceivablesHeld } from "./receivables.js";
 import { releaseYard } from "./items.js";
@@ -49,10 +49,11 @@ export function workingCapital(w: World, c: Company): number {
  */
 export function chargeHoldingCost(w: World): void {
   const rate = w.cfg.holdingCost.weeklyRate;
+  const bills = billsFromBeforeLaunch(w); // token.launch.betaLocks.paper (off: none)
   for (const c of w.companies) {
     if (c.liquidatingSince !== null || c.retiredDay !== undefined || c.role === "holder") continue; // a wallet outside the game, or a bot that left it, isn't charged
     const acct = companyAccount(c.id);
-    const excess = w.ledger.balance(acct) - workingCapital(w, c);
+    const excess = w.ledger.balance(acct) - workingCapital(w, c) - (bills.get(c.id) ?? 0);
     if (excess > 0) w.ledger.post(w.t, acct, "sink:holding_cost", excess * rate, `holding:${c.id}`);
     // The Reserve (cashReserve.ts): sheltered up to its cap, from the week's lowest balance; the rest pays as cash does.
     if (reserveOn(w)) {

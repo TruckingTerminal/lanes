@@ -39,18 +39,36 @@ export function hookedTrailer(w: World, truck: Truck): Trailer | null {
 
 /**
  * The spend-only basis behind a rig paid for in one sum (a sale, a trade-in, an insurer's payout, scrap with its trailer):
- * its tractor's, and with it that of the trailer it pulls where the token's launch set it (Trailer.launchBasis).
+ * its tractor's, and with it that of the trailer it pulls where that counts with it (Trailer.launchBasis).
  */
 export function rigBasisFd(w: World, truck: Truck): number {
   const tr = hookedTrailer(w, truck);
   return (truck.lockedBasisFd ?? 0) + (tr?.launchBasis ? (tr.lockedBasisFd ?? 0) : 0);
 }
 
-/** A trailer is sold, alone or with its rig: a basis it had from the token's launch ends with its old owner. */
-export function endLaunchBasis(tr: Trailer | null): void {
+/** A trailer is sold, alone or with its rig: a basis that counted with its rig's (Trailer.launchBasis) ends with its old owner. */
+function endLaunchBasis(tr: Trailer | null): void {
   if (!tr?.launchBasis) return;
   delete tr.launchBasis;
   tr.lockedBasisFd = 0;
+}
+
+/**
+ * A rig's new owner: its tractor's basis is the spend-only FD its buyer paid, and `leftFd`, what the sale left of the old
+ * owner's for the tractor and for the trailer it pulls (betaLocks.ts basisLeft of rigParts), stays on each.
+ */
+export function handRigBasis(w: World, truck: Truck, paidFd: number, leftFd: number[]): void {
+  truck.lockedBasisFd = paidFd + (leftFd[0] ?? 0);
+  const tr = hookedTrailer(w, truck);
+  endLaunchBasis(tr);
+  if (tr && (leftFd[1] ?? 0) > 0) handTrailerBasis(tr, 0, leftFd[1]!);
+}
+
+/** A trailer's new owner: its basis is the spend-only FD its buyer paid, and `leftFd`, what the sale left of the old owner's; with some left, it counts with its rig's. */
+export function handTrailerBasis(tr: Trailer, paidFd: number, leftFd: number): void {
+  endLaunchBasis(tr);
+  tr.lockedBasisFd = paidFd + leftFd;
+  if (leftFd > 0) tr.launchBasis = true;
 }
 
 /** Condition 1 (fresh) → 0 (worn) with miles since the last refurbishment; the lessor's trailers hold a fixed condition. */

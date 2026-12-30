@@ -3,134 +3,22 @@ import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "
 import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import {
-  addTruck, applyAction, companyAccount, createWorld, dailyReceivables, dayOf, dealerPrice, decodeWorld, deliverOrders, encodeWorld, formCompany, HOLDER_NPC_FACTOR, hookedTrailer, launchToken, loanStakeAccount, newTrailer,
-  openListings, partnerOf, releaseLaunchHolds, sellableFd, stakeAccount, stepHour, stockWholesaleFd, tractorPrice, tractorScrapFd, trailerPrice, trailerScrapFd, trailerValue, truckById, truckValue, unhook, workingCapital, salesTaxOn, writeOffRig,
-  type Action, type Business, type Company, type Facility, type PurchaseLoan, type Trailer, type Truck, type World,
+  addTruck, companyAccount, createWorld, dailyReceivables, dayOf, dealerPrice, decodeWorld, deliverOrders, encodeWorld, HOLDER_NPC_FACTOR, hookedTrailer, itemPriceFd, loanStakeAccount, newTrailer,
+  openListings, releaseLaunchHolds, saleLeavesFd, sellableFd, stakeAccount, stepHour, stockWholesaleFd, tractorPrice, tractorScrapFd, trailerPrice, trailerScrapFd, trailerValue, truckById, truckValue, unhook, workingCapital, salesTaxOn, writeOffRig,
+  type Action, type Company, type Truck, type World,
 } from "../src/index.js";
-import { gameRunWorld } from "./game-run-world.js";
+import {
+  act, ALL, ASSETS, BASE, brings, buyBusiness, buyer, buyRig, cash, cast, cents, company, DAY, DEPOSITS, feeShare, INVOICE, LAUNCH, launch, locked, net, OWED, OWN_STOCK, PAPER, sellAsset, sellRig, setCash, stakeOf, worn,
+  type Cast,
+} from "./beta-locks-cast.js";
 
 /**
  * What a company holds at the token's launch besides its cash (token.launch.betaLocks: deposits, assets, paper), and the
  * basis of a unit an owner takes from its own dealership's stock (businesses.ownStockBasis). One company with one of each
  * is taken through a launch with each switch on alone and with all of them; then each way a thing turns back into FD, to
- * the cent; what is bought after the launch; and a world played hour by hour through its launch with all four on.
+ * the cent; what is bought after the launch; and a world played hour by hour through its launch with all four on. What
+ * follows a sale, a loan, a contract and a company's own bills is in beta-locks-follow.test.ts.
  */
-const BASE = applyLevers(gameRunWorld(), {
-  "breakdowns.per1000MiNew": 0,
-  "unlockLadder.enabled": false,
-  "unlockLadder.beta.enabled": false,
-  "token.fees.enabled": false,
-  "token.settlementFee.enabled": false,
-});
-const net = buildNetwork(hubs, BASE);
-const DAY = BASE.time.gameMinutesPerDay;
-const LAUNCH = 120;
-const DEPOSITS = { "token.launch.betaLocks.deposits": true };
-const ASSETS = { "token.launch.betaLocks.assets": true };
-const PAPER = { "token.launch.betaLocks.paper": true };
-const OWN_STOCK = { "businesses.ownStockBasis": true };
-const ALL = { ...DEPOSITS, ...ASSETS, ...PAPER, ...OWN_STOCK };
-const OK = { ok: true };
-
-const cents = (fd: number): number => Math.round(fd * 100) / 100;
-const world = (levers: Record<string, unknown> = {}): World => createWorld({ cfg: applyLevers(BASE, levers), net, feeds: neutralFeeds, seed: 7 });
-const company = (w: World, name: string): Company => formCompany(w, { name, role: "carrier", homeHubId: "DAL", strategy: "test", orders: [], freePath: false, human: true });
-const cash = (w: World, c: Company): number => w.ledger.balance(companyAccount(c.id));
-const locked = (w: World, c: Company): number => w.ledger.locked(companyAccount(c.id));
-const act = (w: World, c: Company, a: Action): void => expect(applyAction(w, c.id, a)).toEqual(OK);
-/** Sets a company's cash to `fd`, `lockedFd` of it spend-only. */
-function setCash(w: World, c: Company, fd: number, lockedFd = 0): void {
-  const d = cents(fd - cash(w, c));
-  if (d > 0) w.ledger.post(w.t, "faucet:starting_grant", companyAccount(c.id), d, "test");
-  else if (d < 0) w.ledger.post(w.t, companyAccount(c.id), "sink:fines", -d, "test");
-  w.ledger.unlock(companyAccount(c.id), locked(w, c));
-  w.ledger.lock(companyAccount(c.id), lockedFd);
-}
-/** What `f` brings a company: the FD in all, and the spend-only part of it. */
-function brings(w: World, c: Company, f: () => void): { fd: number; spendOnly: number } {
-  const [fd, spendOnly] = [cash(w, c), locked(w, c)];
-  f();
-  w.ledger.assertBalanced();
-  return { fd: cents(cash(w, c) - fd), spendOnly: cents(locked(w, c) - spendOnly) };
-}
-const worn = { odometer: 180_000, milesSinceRebuild: 60_000, builtDay: -200 };
-/** A person's company with a used rig to sell, and a buyer for it. */
-function buyRig(w: World, c: Company, finance = false): Truck {
-  const seller = company(w, "Seller");
-  const truck = addTruck(w, seller, "owned", "workhorse", "van");
-  Object.assign(truck, worn);
-  const askFd = truckValue(w, truck);
-  act(w, seller, { type: "list_truck", truckId: truck.id, askFd, floorFd: askFd, stepFd: 0.01 });
-  act(w, c, { type: "buy_listing", listingId: openListings(w).at(-1)!.id, finance });
-  return truck;
-}
-function buyBusiness(w: World, c: Company, kind: "shop" | "dealership", hubId: string): Business {
-  act(w, c, { type: "buy_business", kind, hubId });
-  const b = w.businesses.at(-1)!;
-  if (kind === "dealership") {
-    b.stock.tractor.workhorse = 3;
-    b.stock.tractor.flagship = 1;
-    b.stock.trailer.van = 3;
-  }
-  return b;
-}
-/** A buyer with free FD. */
-function buyer(w: World, fd = 5_000_000): Company {
-  const c = company(w, "Buyer");
-  setCash(w, c, fd);
-  return c;
-}
-
-/** One company with one of each, before the launch. */
-interface Cast {
-  w: World;
-  c: Company;
-  rig: Truck;
-  trailer: Trailer;
-  spare: Trailer;
-  leased: Truck;
-  loan: PurchaseLoan;
-  facility: Facility;
-  shop: Business;
-  dealership: Business;
-  brokerage: Company;
-  /** A carrier the brokerage owes, which a shipper owes too. */
-  carrier: Company;
-}
-const INVOICE = 8_000.55;
-const OWED = 20_000;
-function cast(levers: Record<string, unknown> = {}): Cast {
-  const w = world(levers);
-  const c = company(w, "Holder");
-  setCash(w, c, 4_000_000);
-  c.yard = "small";
-  const rig = buyRig(w, c);
-  const loan = (buyRig(w, c, true), w.purchaseLoans.at(-1)!);
-  const spare = newTrailer(w, c, "reefer", "owned", { odometer: 90_000, milesSinceRefurb: 30_000, builtDay: -100 });
-  act(w, c, { type: "lease_truck", trailer: "van" });
-  act(w, c, { type: "buy_facility", facility: "warehouse", hubId: "DAL" });
-  const shop = buyBusiness(w, c, "shop", "HOU");
-  const dealership = buyBusiness(w, c, "dealership", "DAL");
-  act(w, c, { type: "form_brokerage", name: "Holder Freight", capitalFd: 200_000 });
-  const brokerage = partnerOf(w, c)!;
-  const carrier = company(w, "Carrier");
-  setCash(w, carrier, 5_000);
-  const paper = (payer: number, payee: Company, amountFd: number, holder = payee.id) =>
-    w.receivables.push({ id: w.nextReceivableId++, payer, ...(payer === 0 ? { faucet: "faucet:npc_shipper" } : {}), payeeId: payee.id, amountFd, dueDay: LAUNCH + 20, holder });
-  for (const x of [c, carrier]) paper(0, x, INVOICE);
-  paper(0, c, 3_000, HOLDER_NPC_FACTOR); // sold to the factor
-  paper(brokerage.id, carrier, OWED);
-  const leased = w.trucksByCompany.get(c.id)!.find((t) => t.lease === "lessor")!;
-  return { w, c, rig, trailer: hookedTrailer(w, rig)!, spare, leased, loan, facility: w.facilities.at(-1)!, shop, dealership, brokerage, carrier };
-}
-const stakeOf = (x: Cast): number => x.w.ledger.balance(loanStakeAccount(x.loan.id));
-/** The token launches as midnight of day LAUNCH strikes. */
-function launch(x: Cast): Cast {
-  x.w.t = LAUNCH * DAY;
-  launchToken(x.w);
-  x.w.ledger.assertBalanced();
-  return x;
-}
 /** What is spend-only in what the company holds, by the switch that sets it. */
 function held(x: Cast) {
   const { w } = x;
@@ -141,6 +29,8 @@ function held(x: Cast) {
       trailer: x.trailer.lockedBasisFd ?? 0,
       spare: x.spare.lockedBasisFd ?? 0,
       financed: truckById(w, x.loan.truckId).lockedBasisFd ?? 0,
+      financedTrailer: hookedTrailer(w, truckById(w, x.loan.truckId))!.lockedBasisFd ?? 0,
+      yard: x.c.yardLockedBasisFd ?? 0,
       facility: x.facility.lockedBasisFd ?? 0,
       shop: x.shop.lockedBasisFd ?? 0,
       dealership: x.dealership.lockedBasisFd ?? 0,
@@ -180,13 +70,16 @@ describe("the launch, for a company with one of each", () => {
   const day = launch(cast()); // the values of the day
   const value = (t: Truck): number => truckValue(day.w, { ...t, trailerId: 0 });
   const financed = truckById(day.w, day.loan.truckId);
+  const owed = day.loan.principalFd;
   const want = {
     deposits: [day.leased.depositFd, day.leased.depositFd],
     assets: {
       tractor: value(day.rig),
       trailer: trailerValue(day.w, day.trailer),
       spare: trailerValue(day.w, day.spare),
-      financed: value(financed),
+      financed: Math.max(0, value(financed) - owed),
+      financedTrailer: trailerValue(day.w, hookedTrailer(day.w, financed)!) - Math.max(0, owed - value(financed)),
+      yard: itemPriceFd(day.w, "yardSmall"),
       facility: BASE.facilities.types.warehouse.priceFd,
       shop: day.shop.purchaseFd,
       dealership: day.dealership.purchaseFd,
@@ -215,7 +108,7 @@ describe("the launch, for a company with one of each", () => {
     expect(x.w.token.launch!.betaLocks).toEqual({ depositsFd: cents(want.deposits[0]!) });
   });
 
-  it("assets: each thing it owns gets its value of the day as its spend-only basis, a business what was paid for it, a dealership's stock its wholesale value, a loan's stake is spend-only, and nothing else changes", () => {
+  it("assets: each thing it owns gets its value of the day as its spend-only basis, a truck on a purchase loan less what is owed, a business what it costs new or what was paid for it, the higher, a dealership's stock its wholesale value, a loan's stake is spend-only, and nothing else changes", () => {
     const x = launch(cast(ASSETS));
     expect(held(x)).toEqual({ ...off, assets: want.assets });
     const { assetsFd, stakesFd, ...rest } = x.w.token.launch!.betaLocks!;
@@ -223,7 +116,8 @@ describe("the launch, for a company with one of each", () => {
     expect(rest).toEqual({});
     expect(stakesFd).toBe(stake[1]);
     // Every company's things count, not this one's alone: here it is the only one with any.
-    expect(assetsFd).toBeCloseTo(Object.values(bases).reduce((s, fd) => s + fd, 0) + trailerValue(day.w, hookedTrailer(day.w, financed)!), 1);
+    expect(assetsFd).toBeCloseTo(Object.values(bases).reduce((s, fd) => s + fd, 0), 1);
+    expect(owed).toBeGreaterThan(0);
   });
 
   it("paper: the shippers' invoices are paid before the reset as cash of that day, the bond kept behind open paper is spend-only, and nothing else changes", () => {
@@ -252,7 +146,8 @@ describe("the launch, for a company with one of each", () => {
   it("a basis already higher than the day's value is kept, and one under it is raised to it", () => {
     for (const times of [2, 0.5]) {
       const x = cast(ASSETS);
-      const { stake: _s, financed: _f, ...bases } = want.assets;
+      const { stake: _s, financed: _f, financedTrailer: _t, ...bases } = want.assets;
+      x.c.yardLockedBasisFd = bases.yard * times;
       x.rig.lockedBasisFd = bases.tractor * times;
       x.trailer.lockedBasisFd = bases.trailer * times;
       x.spare.lockedBasisFd = bases.spare * times;
@@ -286,17 +181,6 @@ describe("betaLocks.deposits: a deposit coming back", () => {
 });
 
 /** The ways a thing held at the launch turns back into FD: what it brings, and its spend-only basis. */
-const feeShare = BASE.usedMarket.feePct;
-const sellRig = (x: Cast, truck: Truck, askFd: number): void => {
-  act(x.w, x.c, { type: "list_truck", truckId: truck.id, askFd, floorFd: askFd, stepFd: 0.01 });
-  act(x.w, buyer(x.w), { type: "buy_listing", listingId: openListings(x.w).at(-1)!.id });
-};
-const sellAsset = (x: Cast, kind: "facility" | "business", refId: number, askFd: number): Company => {
-  act(x.w, x.c, { type: "list_asset_sale", kind, refId, askFd });
-  const b = buyer(x.w);
-  act(x.w, b, { type: "buy_asset_sale", saleId: x.w.assetSales.at(-1)!.id });
-  return b;
-};
 /** [the way, the basis behind it, what is asked for it (null: the price isn't the seller's), how] */
 type Way = [string, (x: Cast) => number, ((x: Cast, askFd: number) => void) | null, ((x: Cast) => void) | null];
 const WAYS: Way[] = [
@@ -378,20 +262,20 @@ describe("betaLocks.assets: what each thing brings", () => {
     }
   });
 
-  it("a unit of the dealership's stock brings its owner spend-only FD for its share of the stock's basis, free FD over it", () => {
+  it("a unit of the dealership's stock brings its owner spend-only FD for its share of the stock's basis by wholesale value, free FD over it", () => {
     const [x, off] = [launch(cast(ASSETS)), launch(cast())];
-    const units = 7;
-    const share = x.dealership.stockLockedFd! / units;
+    const basis = x.dealership.stockLockedFd!;
+    const share = BASE.businesses.kinds.dealership.wholesaleShare * tractorPrice(x.w, "flagship"); // the whole stock's basis is its wholesale value here
     const get = (y: Cast) => brings(y.w, y.c, () => act(y.w, buyer(y.w), { type: "buy_asset", tier: "flagship", trailer: "van", replaceNpcLease: false, tractorOnly: true, dealershipId: y.dealership.id }));
     const [a, b] = [get(x), get(off)];
     expect(a.fd).toBeCloseTo(tractorPrice(x.w, "flagship") * x.dealership.markup, 1);
-    expect(a.spendOnly).toBeCloseTo(Math.min(a.fd, share), 1);
+    expect(a.spendOnly).toBeCloseTo(share, 1);
     expect(a.fd).toBeGreaterThan(share);
-    expect(x.dealership.stockLockedFd).toBeCloseTo(share * (units - 1), 2);
+    expect(x.dealership.stockLockedFd).toBeCloseTo(basis - share, 2);
     expect(b).toEqual({ fd: a.fd, spendOnly: 0 });
   });
 
-  it("a buyer's basis is what the buyer paid with spend-only FD, and the old owner's ends", () => {
+  it("sold for its worth, a thing's basis ends with its old owner: the buyer's is what the buyer paid with spend-only FD", () => {
     const x = launch(cast(ASSETS));
     const next = company(x.w, "Next");
     setCash(x.w, next, 1_000_000, 30_000);
@@ -400,7 +284,7 @@ describe("betaLocks.assets: what each thing brings", () => {
     act(x.w, next, { type: "buy_listing", listingId: openListings(x.w).at(-1)!.id });
     expect(x.rig.lockedBasisFd).toBeCloseTo(30_000 - salesTaxOn(x.w, askFd), 1); // the sales tax took its part of the 30,000 first
     expect([x.trailer.lockedBasisFd, x.trailer.launchBasis]).toEqual([0, undefined]);
-    const shopper = sellAsset(x, "business", x.dealership.id, 500_000);
+    const shopper = sellAsset(x, "business", x.dealership.id, x.dealership.purchaseFd + stockWholesaleFd(x.w, x.dealership));
     expect([x.dealership.ownerId, x.dealership.lockedBasisFd, x.dealership.stockLockedFd]).toEqual([shopper.id, 0, 0]);
   });
 
@@ -575,7 +459,7 @@ describe("after the launch", () => {
 
 describe("all four on, played through the launch", () => {
   const AT = 32; // after the first month's factory run, so the dealership has stock
-  const DAYS = 46;
+  const DAYS = 63;
   const cfg = applyLevers(withLiveLevers(), {
     ...ALL,
     "unlockLadder.enabled": false,
@@ -640,6 +524,7 @@ describe("all four on, played through the launch", () => {
     if (day === AT + 1) {
       go(birch, { ...RIG, dealershipId: dealer!.id });
       list(dogwood, 0.5);
+      if (saleLeavesFd(w, openListings(w).at(-1)!) > 0) done.add("a basis left on the rig");
       go(alder, { type: "buy_listing", listingId: openListings(w).at(-1)!.id });
       go(dogwood, { type: "list_asset_sale", kind: "facility", refId: w.facilities.find((f) => f.ownerId === dogwood.id)!.id, askFd: 40_000 });
       go(dogwood, { type: "list_asset_sale", kind: "business", refId: w.businesses.find((b) => b.ownerId === dogwood.id)!.id, askFd: 150_000 });
@@ -650,13 +535,21 @@ describe("all four on, played through the launch", () => {
       go(alder, { type: "scrap_truck", truckId: idle(alder).id });
       go(elm, { type: "pay_off_loan", loanId: w.purchaseLoans.find((l) => l.borrowerId === elm.id)!.id });
     }
+    if (day === AT + 5) {
+      // On to the next owners: what dogwood sold cheaply, a unit of birch's stock, and what is still owed to a carrier from before the launch.
+      list(elm, 0.7);
+      go(dogwood, { type: "buy_listing", listingId: openListings(w).at(-1)!.id });
+      go(elm, { type: "list_asset_sale", kind: "facility", refId: w.facilities.find((f) => f.ownerId === elm.id)!.id, askFd: 45_000 });
+      go(birch, { type: "buy_asset_sale", saleId: w.assetSales.at(-1)!.id });
+      go(elm, { ...RIG, dealershipId: dealer!.id });
+    }
     if (day > AT && day % 4 === 0) for (const c of [alder, dogwood]) {
       const fd = Math.floor(sellableFd(w, c) / 3);
       if (fd > 100) go(c, { type: "sell_fd", fd });
     }
   }
 
-  it(`${DAYS} days: the ledger is at zero each day, one seed played twice is equal, and a world saved in the hour before the launch and one saved in the hour after it restore and play on the same`, () => {
+  it(`${DAYS} days: the ledger is at zero and no account holds more spend-only FD than FD each day, one seed played twice is equal, and a world saved in the hour before the launch and one saved in the hour after it restore and play on the same`, () => {
     const [a, b] = [start(), start()];
     const done = new Set<string>();
     const restored: World[] = [];
@@ -681,6 +574,7 @@ describe("all four on, played through the launch", () => {
         }
       }
       a.ledger.assertBalanced();
+      for (const [acct, bal] of a.ledger.accounts()) expect([acct, Math.round(a.ledger.locked(acct) * 100) <= Math.max(0, bal)]).toEqual([acct, true]);
       const now = text(a);
       for (const w of [b, ...restored]) expect(text(w) === now).toBe(true);
     }
@@ -688,6 +582,6 @@ describe("all four on, played through the launch", () => {
     const did = a.token.launch!.betaLocks!;
     for (const fd of [did.depositsFd, did.assetsFd, did.stakesFd, did.paperFd]) expect(fd).toBeGreaterThan(0);
     expect(did.bondsFd).toBeGreaterThanOrEqual(0);
-    for (const type of ["trade_in", "scrap_truck", "pay_off_loan", "buy_asset_sale", "sell_fd"]) expect(done.has(type)).toBe(true);
+    for (const type of ["trade_in", "scrap_truck", "pay_off_loan", "buy_asset_sale", "sell_fd", "a basis left on the rig"]) expect(done.has(type)).toBe(true);
   }, 600_000);
 });

@@ -21,7 +21,8 @@ import type { Business, Company, Truck, TruckOrder } from "./types.js";
 import { cashWith, detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
 import { feeIdle } from "./fees.js";
-import { endLaunchBasis, hookedTrailer, rigBasisFd } from "./trailers.js";
+import { assetsLocked, basisLeft, partsBasisFd, rigParts } from "./betaLocks.js";
+import { handRigBasis } from "./trailers.js";
 
 const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
 const TYPES: Equipment[] = ["van", "reefer", "flatbed"];
@@ -120,6 +121,7 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
   const price = dealershipPrice(w, b, buyer.id, kind, tier, type);
   const acct = companyAccount(buyer.id);
   const parts = stockParts(w, b, buyer.id, kind, tier, type);
+  const goesFd = stockBasisGoes(w, b, buyer.id, kind, tier, type);
   const ref = `dealership:${b.id}:${buyer.id}`;
   if (price > 0) {
     b.lastSaleLockedFd = w.ledger.post(w.t, acct, companyAccount(b.ownerId), price, ref);
@@ -128,17 +130,20 @@ export function sellFromStock(w: World, buyer: Company, b: Business, kind: Truck
     b.netFd += price;
     // Stock bought with spend-only FD (ledger.ts) sells for spend-only FD: the unit's share of the lot's locked basis.
     const units = Object.values(b.stock.tractor).reduce((s, n) => s + n, 0) + Object.values(b.stock.trailer).reduce((s, n) => s + n, 0);
-    const basis = (b.stockLockedFd ?? 0) / Math.max(1, units);
+    const byWorth = assetsLocked(w); // a launch with token.launch.betaLocks.assets on: by wholesale value, as an owner's own unit
+    const basis = byWorth ? stockShareFd(w, b, kind, tier, type) : (b.stockLockedFd ?? 0) / Math.max(1, units);
     if (basis > 0) {
       w.ledger.lock(companyAccount(b.ownerId), Math.max(0, Math.min(price, basis) - (b.lastSaleLockedFd ?? 0)));
-      b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
+      // And what of the share neither the price nor the unit takes stays with the units left.
+      const staysFd = byWorth && units > (kind === "rig" ? 2 : 1) ? Math.max(0, basis - price - goesFd) : 0;
+      b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis + staysFd);
     }
+    if (goesFd > 0) b.lastSaleLockedFd += goesFd;
   } else {
     // The owner's own unit, paid for wholesale. businesses.ownStockBasis: its share of the lot's locked basis goes with it, on
     // the order it fills.
-    const basis = w.cfg.businesses.ownStockBasis === true ? ownStockBasisFd(w, b, kind, tier, type) : 0;
-    if (basis > 0) b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - basis);
-    b.lastSaleLockedFd = basis;
+    if (goesFd > 0) b.stockLockedFd = Math.max(0, (b.stockLockedFd ?? 0) - goesFd);
+    b.lastSaleLockedFd = goesFd;
   }
   chargeNewEquipmentTax(w, buyer, parts.tractorFd, parts.trailerFd, ref);
   if (kind !== "trailer") b.stock.tractor[tier]--;
@@ -157,8 +162,19 @@ export function stockWholesaleFd(w: World, b: Business): number {
   return fd * w.cfg.businesses.kinds.dealership.wholesaleShare;
 }
 
-/** businesses.ownStockBasis: the part of its stock's spend-only basis a unit carries (a rig's is its two units'), by wholesale value. */
-function ownStockBasisFd(w: World, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): number {
+/**
+ * What of its stock's spend-only basis goes with a unit to its buyer, on the order it fills: with businesses.ownStockBasis on,
+ * the whole share of a unit its owner takes; of one another company buys, what the sale leaves of its share (betaLocks.ts
+ * basisLeft).
+ */
+export function stockBasisGoes(w: World, b: Business, buyerId: number, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): number {
+  if (b.ownerId === buyerId) return w.cfg.businesses.ownStockBasis === true ? stockShareFd(w, b, kind, tier, type) : 0;
+  if (!assetsLocked(w)) return 0;
+  return basisLeft(w, [{ basisFd: stockShareFd(w, b, kind, tier, type), worthFd: listPrice(w, kind, tier, type) }], dealershipPrice(w, b, buyerId, kind, tier, type))[0]!;
+}
+
+/** The part of its stock's spend-only basis a unit has (a rig's is its two units'), by wholesale value. */
+function stockShareFd(w: World, b: Business, kind: TruckOrder["kind"], tier: TractorTier, type: Equipment): number {
   const all = stockWholesaleFd(w, b);
   if (!(all > 0)) return 0;
   const { tractorFd, trailerFd } = stockParts(w, b, b.ownerId, kind, tier, type);
@@ -276,11 +292,12 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   if (loan && offer < loan.principalFd) return "the offer doesn't cover the loan on the truck";
   const sellerAcct = companyAccount(seller.id);
   const ref = `tradein:${b.id}:${truck.id}`;
+  const parts = rigParts(w, truck);
+  const basisLeftFd = basisLeft(w, parts, offer); // what stays on the rig (betaLocks.ts)
   const lockedPaid = w.ledger.post(w.t, ownerAcct, sellerAcct, offer, ref);
   chargeSettlement(w, seller.id, b.ownerId, offer, ref); // token.settlementFee, from the truck's owner
-  w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, rigBasisFd(w, truck)) - lockedPaid)); // bought with spend-only FD: traded in for the same
-  truck.lockedBasisFd = lockedPaid;
-  endLaunchBasis(hookedTrailer(w, truck));
+  w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, partsBasisFd(parts)) - lockedPaid)); // bought with spend-only FD: traded in for the same
+  handRigBasis(w, truck, lockedPaid, basisLeftFd);
   const left = offer - (loan?.principalFd ?? 0); // what the trade-in leaves for the truck's purchase loan (detachTruck)
   if (loan) settleLoanFromSale(w, loan, sellerAcct, offer);
   b.netFd -= offer;

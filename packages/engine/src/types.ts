@@ -1083,9 +1083,10 @@ export interface Trailer {
   /** Spend-only FD it was bought with: a sale, a write-off or scrap returns proceeds locked up to it. */
   lockedBasisFd?: number;
   /**
-   * token.launch.betaLocks.assets: its company had it, or had it on order, at the token's launch, which set its basis
-   * (betaLocks.ts). That basis counts with its tractor's when one sum pays for both (trailers.ts rigBasisFd). It ends when
-   * the trailer is sold. Absent otherwise.
+   * token.launch.betaLocks.assets: the token's launch set its basis (its company had it, or had it on order), or its basis came
+   * to it from an older owner's or a dealership's stock's (betaLocks.ts basisLeft, TruckOrder.launchBasis). That basis counts
+   * with its tractor's when one sum pays for both (trailers.ts rigBasisFd). When the trailer is sold, it ends, or stays for as
+   * much of it as the sale leaves. Absent otherwise.
    */
   launchBasis?: true;
   type: Equipment;
@@ -1475,6 +1476,8 @@ export interface TruckOrder {
   dueDay: number;
   /** Spend-only FD the order was paid with: the delivered asset's locked basis (ledger.ts). */
   lockedPaidFd?: number;
+  /** After a launch with token.launch.betaLocks.assets on: part of that basis came with the unit from a dealership's stock (dealerships.ts stockBasisGoes), so its trailer's part counts with its rig's (Trailer.launchBasis). */
+  launchBasis?: true;
   /** From the NPC used lot (usedMarket.npcLot): the worn rig it delivers, as priced. */
   used?: { odometer: number; milesSinceRebuild: number; rebuilds: number; builtDay: number; trailerMilesSinceRefurb: number };
   /** assets.expedite: the price paid at the order (the fee reads it), a player dealership's order's dealership (not expeditable), and the fees paid on it. Set only with the switch on. */
@@ -1739,8 +1742,8 @@ export interface LaunchRecord {
   priceUsd: number;
   /**
    * token.launch.betaLocks: what the switches that were on did that day, each absent with its switch off. The lease deposits
-   * made spend-only; the spend-only bases of what companies owned, and the purchase loans' stakes made spend-only; the
-   * invoices paid before the reset, and the brokerages' bonds kept spend-only.
+   * and direct contracts' stakes made spend-only; the spend-only bases of what companies owned, and the purchase loans'
+   * stakes made spend-only; the invoices paid before the reset, and the brokerages' bonds kept spend-only.
    */
   betaLocks?: { depositsFd?: number; assetsFd?: number; stakesFd?: number; paperFd?: number; bondsFd?: number };
 }
