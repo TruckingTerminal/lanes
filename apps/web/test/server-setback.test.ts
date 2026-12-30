@@ -128,6 +128,88 @@ describe("a world set back while the page was away", () => {
     expect(p.backs).toEqual([false, true]);
   });
 
+  /** The page some hours past a backup with no order since, and the backup's server back, still playing the time it was away. */
+  async function behindByHours(hours: number): Promise<{ p: Page; again: FakeServer }> {
+    const s = await at(15);
+    const p = await page(s);
+    await s.hours(hours);
+    await settled(p);
+    p.link.drop();
+    const again = await at(15);
+    again.setState("catching-up");
+    p.link.server = again;
+    p.link.restore();
+    // Nothing is said of it yet, and the world on the page stays.
+    expect([p.backs, p.lw.needRebuild, p.lw.trouble]).toEqual([[], false, "catching-up"]);
+    return { p, again };
+  }
+
+  it("waits for a server that is behind it by hours alone and still catching up, and says nothing when the same hours come", async () => {
+    const { p, again } = await behindByHours(2);
+    // Still behind the page when it is asked again, and then past it.
+    await again.hours(1);
+    for (let i = 0; i < 20; i++) await beat(1).then(() => p.lw.advance(1e9));
+    expect([p.backs, p.lw.needRebuild]).toEqual([[], false]);
+    await again.hours(6);
+    again.setState("open");
+    await settled(p);
+    expect(p.backs).toEqual([]);
+    expect(p.lw.w.t).toBe(again.r.w.t);
+    // And on over the next day's end, where the two lists' marks are held against each other.
+    await again.toMidnight();
+    await again.hours(2);
+    await settled(p);
+    expect([p.backs, p.differed]).toEqual([[], []]);
+  });
+
+  it("says so when that server then leaves a day out, though no order is missing", async () => {
+    quiet();
+    const { p, again } = await behindByHours(1);
+    again.moveClock(24 * again.r.info.msPerGameHour);
+    await again.hours(3);
+    again.setState("open");
+    await settled(p);
+    expect(p.backs).toEqual([false, true]);
+    expect(p.lw.w.t).toBe(again.r.w.t);
+  });
+
+  it("says so when that server ends its catching up before the page's own hours", async () => {
+    quiet();
+    const { p, again } = await behindByHours(3);
+    await again.hours(1);
+    again.setState("open");
+    await settled(p);
+    expect(p.backs).toEqual([false, true]);
+    expect(p.lw.w.t).toBe(again.r.w.t);
+  });
+
+  it("finds the same from a world it begins to make while that server is still behind", async () => {
+    for (const skip of [false, true]) {
+      quiet();
+      const { p, again } = await behindByHours(2);
+      const made = p.lw.rebuild();
+      if (skip) again.moveClock(24 * again.r.info.msPerGameHour);
+      await again.hours(5);
+      again.setState("open");
+      await made;
+      await settled(p);
+      expect(p.backs).toEqual(skip ? [false, true] : []);
+      expect(p.lw.w.t).toBe(again.r.w.t);
+    }
+  });
+
+  it("says so when it can't tell any more: the server it waited for is days on when the page reaches it again", async () => {
+    quiet();
+    const { p, again } = await behindByHours(1);
+    p.link.drop();
+    await again.hours(80);
+    again.setState("open");
+    p.link.restore();
+    await settled(p);
+    expect(p.backs).toEqual([false, true]);
+    expect(p.lw.w.t).toBe(again.r.w.t);
+  });
+
   it("says so after days away, too: by an earlier day's end, or by a list with too few entries, or another hash", async () => {
     for (const c of [
       // The day the page saw end came out as another list.

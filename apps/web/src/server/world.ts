@@ -158,6 +158,12 @@ export class ServerWorld implements LiveSession {
   private otherList = false;
   /** The days' ends each world of this page came by, and the cut it began with: the entry that ended the day, and the running hash there. */
   private readonly ends = new WeakMap<Replica, Map<number, { n: number; rh: string }>>();
+  /** For each world of this page, the last entry it came by that isn't an hour's step, or the entry it began at: every entry of it after that one is an hour. */
+  private readonly others = new WeakMap<Replica, number>();
+  /** The server stood before the world on the page while it played the time it was away, and what it has played since isn't known yet to be this page's own hours. */
+  private unsure = false;
+  /** The wait before the stream is asked for again of a server that wasn't as far as this page. */
+  private again: ReturnType<typeof setTimeout> | null = null;
   private next: Replica | null = null;
   /** The first world is up. */
   private shown = false;
@@ -512,6 +518,8 @@ export class ServerWorld implements LiveSession {
     this.up = false;
     this.unlisten?.();
     this.unlisten = null;
+    if (this.again !== null) clearTimeout(this.again);
+    this.again = null;
   }
 
   private lost(isDown: boolean): void {
@@ -533,11 +541,13 @@ export class ServerWorld implements LiveSession {
         this.lastIn = m.e.n;
         this.stateN = Math.max(this.stateN, m.e.n);
         this.behind = 0;
+        this.goesOn();
         this.match(m.e);
         break;
       case "tick":
         this.setClock(m.nowMs);
         this.head = Math.max(this.head, m.n);
+        this.goesOn();
         if (m.n <= this.lastIn) this.behind = 0;
         else if (++this.behind > 2) return this.gap();
         // An order that isn't in the list a good while after the last try of it won't come any more.
@@ -562,7 +572,16 @@ export class ServerWorld implements LiveSession {
         break;
       case "restart":
         if (m.why === "away") {
-          if (this.stateN < this.stands) this.foundOther();
+          const before = this.stateN < this.stands;
+          // A server that is still playing the time it was away may yet come by this page's own hours: it is asked again.
+          if (before && !this.job && this.mayFollow(this.stateN)) {
+            this.unsure = true;
+            this.listenLater();
+            break;
+          }
+          // Its list ends before this page's world; or it was waited for, and what it has played since can't be told from here.
+          if (before || this.unsure) this.foundOther();
+          this.unsure = false;
           // The stream doesn't go back as far as this page's world: only the server's cut is near enough.
           this.hush();
           this.notOwn = true;
@@ -586,6 +605,33 @@ export class ServerWorld implements LiveSession {
     this.listen(this.lastIn);
   }
 
+  /**
+   * Whether a server with `n` entries, fewer than the world on the page came by, may yet come by the same list: it is still
+   * playing the time it was away, and this page's entries after its last one are hours and nothing else, which it plays the
+   * same unless it leaves days out.
+   */
+  private mayFollow(n: number): boolean {
+    if (!this.shown || this.state !== "catching-up") return false;
+    const other = this.others.get(this.r);
+    return other !== undefined && other <= n && !this.queue.some((e) => e.k !== "hour");
+  }
+  /** The stream is asked for again in a while, from the last entry that came. */
+  private listenLater(): void {
+    this.hush();
+    // Up to as long again, so the pages of one server don't all ask at once.
+    this.again = setTimeout(
+      () => {
+        this.again = null;
+        if (!this.closed && !this.ended && !this.job) this.listen(this.lastIn);
+      },
+      this.retryMs[0]! * (1 + Math.random()),
+    );
+  }
+  /** The stream goes on from this page's own last entry: each hour it brings is held against the world's own, and each day's end against its mark. */
+  private goesOn(): void {
+    if (!this.job) this.unsure = false;
+  }
+
   /** Asks the server again where the world stands, for its state and its last days' marks. */
   private async askAgain(): Promise<void> {
     if (this.asking || this.ended || this.closed) return;
@@ -606,13 +652,17 @@ export class ServerWorld implements LiveSession {
     }
   }
 
-  /** What a start's answer says beside where to start. `had`: the last entry of the world on the page when it was asked. */
-  private take(s: StartReply, had: number, early = false): void {
+  /** What a start's answer says beside where to start. `had`: the last entry of the world on the page when it was asked; `making`: it is the start of a world being made. */
+  private take(s: StartReply, had: number, early = false, making = false): void {
     if (!fits(s, this.pageBuild) || identity(s.info) !== identity(this.info) || s.me.player !== this.me) return this.end("release");
     if (!early) this.setClock(s.nowMs); // (`open` read an early one's when it came)
     this.state = s.state;
     this.head = Math.max(this.head, s.head);
-    if (s.head < had) this.foundOther();
+    // A server still playing the time it was away may yet come as far: the stream shows it, or the world being made does.
+    if (s.head < had) {
+      if (!this.mayFollow(s.head)) this.foundOther();
+      else if (making) this.unsure = true;
+    }
     for (const d of s.days) this.mark(d);
     // A day the server's list has left behind has nothing to be compared with.
     const first = s.days[0]?.day ?? 0;
@@ -663,7 +713,9 @@ export class ServerWorld implements LiveSession {
 
   /** Whether a world being made comes by the same list as the one on the page, once it stands at the same entry. */
   private follows(r: Replica): void {
-    if (this.shown && r !== this.made && r.n === this.made!.n && r.rh !== this.made!.rh) this.foundOther();
+    if (!this.shown || r === this.made || r.n !== this.made!.n) return;
+    if (r.rh !== this.made!.rh) this.foundOther();
+    else this.unsure = false;
   }
   /** A day's mark of the server's against the list the world on the page went by. */
   private markFollows(d: DayMark): void {
@@ -684,6 +736,7 @@ export class ServerWorld implements LiveSession {
   }
 
   private applied(r: Replica, e: Entry, done: Applied): void {
+    if (e.k !== "hour") this.others.set(r, e.n);
     const play = !this.replaying;
     if (done.k === "hour") {
       if (done.day !== null) {
@@ -878,10 +931,11 @@ export class ServerWorld implements LiveSession {
     for (const x of lost) x.lost!.asked ??= s.nowMs;
     this.down = false;
     this.head = s.head;
-    this.take(s, this.stands, early !== null);
+    this.take(s, this.stands, early !== null, true);
     if (this.ended) return true;
     const r = await this.base(s, bad);
     if (this.closed || this.ended) return true;
+    this.others.set(r, r.n);
     r.listen((w, e) => this.heard(w, e));
     this.next = r;
     if (r.n > 0) this.noteEnd(r); // a cut's
@@ -909,6 +963,8 @@ export class ServerWorld implements LiveSession {
       if (this.queue.length) await pause();
       else await this.idle(1000, true);
     }
+    // The server's list ends before the world on the page, or this one began past where that one stands while the two weren't known to be one list.
+    if (this.shown && (r.n < this.stands || this.unsure)) this.foundOther();
     this.show(r);
     this.notOwn = false;
     return true;
@@ -920,6 +976,7 @@ export class ServerWorld implements LiveSession {
     this.made = r;
     this.next = null;
     this.otherList = false;
+    this.unsure = false;
     this.shown = true;
     if (back) guard(() => this.onSetBack?.(true));
   }
