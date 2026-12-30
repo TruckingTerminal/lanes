@@ -28,11 +28,21 @@ const fee = (x: Ctx): string => {
   return `Every sale pays a fee, which is burned. It starts at ${fig.pct(k.sellFeePct)} and goes up with the size of the sale${often}, to ${fig.pct(k.sellFeeMax)} at most.${spread}${launch}${tax}`;
 };
 
+/** Whether a carrier and its owner's brokerage sell under one daily limit (token.ts soldTodayFd). */
+const shared = (x: Ctx): boolean => ex(x).sellLimitPer === "person";
+
 /** The share a company's sales are held to in a day (token.ts sellLimitShare), and the whole game's (settleSale). */
 const limits = (x: Ctx): string => {
   const one = ex(x).dailySellShareOfPool;
+  const falling = one > 0 && ex(x).fallingLimit.enabled;
   const all = bridge(x).enabled ? bridge(x).dailyOutflowShareOfPool : 0;
-  return `There's a limit on how much can be sold each day, counted against the FD the exchange holds.${one > 0 && ex(x).fallingLimit.enabled ? " One company's limit gets tighter while FD's price is below its recent average." : ""}${
+  return `There's a limit on how much can be sold each day, counted against the FD the exchange holds.${
+    one > 0 && shared(x)
+      ? ` If you have a carrier and a brokerage, the two share one limit.${falling ? " The limit gets tighter while FD's price is below its recent average." : ""}`
+      : falling
+        ? " One company's limit gets tighter while FD's price is below its recent average."
+        : ""
+  }${
     all > 0 ? " The whole game has a limit, too, and everyone shares it." : ""
   } ${bridge(x).enabled ? "What doesn't fit today waits for the next day, so a big sale can take a while." : "What doesn't fit today, you can sell another day."}`;
 };
@@ -84,7 +94,7 @@ export const SELLING_FD = lesson({
     say(limits, {
       picture: worked(
         [
-          { label: "One company", value: (x) => (ex(x).dailySellShareOfPool > 0 ? fig.pct1(ex(x).dailySellShareOfPool) : "no limit") },
+          { label: (x) => (shared(x) ? "One person" : "One company"), value: (x) => (ex(x).dailySellShareOfPool > 0 ? fig.pct1(ex(x).dailySellShareOfPool) : "no limit") },
           { label: "The whole game", value: (x) => (bridge(x).enabled ? fig.pct1(bridge(x).dailyOutflowShareOfPool) : "no limit") },
         ],
         undefined,

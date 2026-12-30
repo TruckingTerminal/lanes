@@ -180,7 +180,10 @@ export interface FeesState {
   potLockedFd: number;
   /** The studio's dollar revenue from fees: what wasn't spent buying FD back, and the cash-out fee. */
   revenueUsd: number;
-  /** The last price (dollars an FD) a fee paid in FD was counted at: feePriceUsd's fallback while the pool has none. */
+  /**
+   * The last price (dollars an FD) a fee paid in FD was counted at: feePriceUsd's fallback while the pool has none. A fee
+   * paid before the token's launch leaves the price it would have had without fees.betaPriceUsd (reservePriceUsd).
+   */
   lastPriceUsd?: number;
   /** What the opening auction paid each company not closed for fees, by company id, from the launch to that midnight's fees (dailyFees), which hold it for one they close. */
   landed?: Record<number, number>;
@@ -538,9 +541,9 @@ export function feeBridgeHeld(w: World, c: Company): boolean {
 
 /**
  * Dollars an FD, for a fee paid in FD. Once the token is live: the pool's price; while the pool has none (no dollars or no
- * FD in it), the last price a fee was counted at, else the launch's price. Before: the auction's reserve price, else the
- * catalogue's reference price. The config's launch price stands in last, so a fee in FD always has a price (0 only if
- * every one of those is 0).
+ * FD in it), the last price a fee was counted at, else the launch's price. Before: fees.betaPriceUsd where it is set (over
+ * 0), else the auction's reserve price, else the catalogue's reference price. The config's launch price stands in last, so
+ * a fee in FD always has a price (0 only if every one of those is 0).
  */
 export function feePriceUsd(w: World): number {
   if (w.token.launchDay !== null) {
@@ -549,10 +552,20 @@ export function feePriceUsd(w: World): number {
     const last = w.fees?.lastPriceUsd ?? 0;
     if (last > 0) return last;
     if (w.token.launchPriceUsd > 0) return w.token.launchPriceUsd;
-  } else {
-    const a = w.cfg.token.launch.auction;
-    if (a.enabled && a.reservePriceUsd > 0) return a.reservePriceUsd;
+    return referencePriceUsd(w);
   }
+  const set = w.cfg.token.fees?.betaPriceUsd ?? 0;
+  return set > 0 ? set : reservePriceUsd(w);
+}
+
+/** feePriceUsd before the token's launch without fees.betaPriceUsd: the auction's reserve price, else the reference price. */
+function reservePriceUsd(w: World): number {
+  const a = w.cfg.token.launch.auction;
+  return a.enabled && a.reservePriceUsd > 0 ? a.reservePriceUsd : referencePriceUsd(w);
+}
+
+/** The catalogue's reference price, else the config's launch price. */
+function referencePriceUsd(w: World): number {
   const ref = w.cfg.token.catalogue.usdWindow.referencePriceUsd;
   return ref > 0 ? ref : Math.max(0, w.cfg.token.launch.priceUsd);
 }
@@ -985,7 +998,7 @@ function chargeFee(w: World, c: Company, r: FeeAccount, due: number, pay: "usd" 
     return null;
   }
   const acct = companyAccount(s.fromId);
-  state(w).lastPriceUsd = s.price;
+  state(w).lastPriceUsd = w.token.launchDay === null ? reservePriceUsd(w) : s.price; // fees.betaPriceUsd counts for nothing after the launch
   const burn = cents(s.inFd * k.burnShare);
   const held = cents(s.inFd - burn);
   if (burn > 0) w.ledger.post(w.t, acct, "sink:buyback", burn, `fee:burn:${c.id}`);

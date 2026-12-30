@@ -24,6 +24,7 @@ export default (cfg: EconomyConfig) => {
   const year = launchYear(cfg);
   const fl = ex.fallingLimit;
   const fq = ex.frequency;
+  const shared = ex.sellLimitPer === "person"; // a carrier and its owner's brokerage sell under one daily limit
   const tax = ex.launchTax.enabled && !allow ? ex.launchTax : null;
   const top = Math.max(ex.sellFeePct, ex.allowance.penaltyPct);
   const buyFee0 = buyLaunchFee(cfg, 0);
@@ -82,7 +83,13 @@ export default (cfg: EconomyConfig) => {
 
       h2("The daily limits", "the-daily-limits"),
       list([
-        ...(ex.dailySellShareOfPool > 0 ? [`<b>For one company:</b> ${share(ex.dailySellShareOfPool)} of the FD in the exchange's pool a day.`] : []),
+        ...(ex.dailySellShareOfPool > 0
+          ? [
+              shared
+                ? `<b>For one person:</b> ${share(ex.dailySellShareOfPool)} of the FD in the exchange's pool a day. If you have a carrier and a brokerage, the two share that limit.`
+                : `<b>For one company:</b> ${share(ex.dailySellShareOfPool)} of the FD in the exchange's pool a day.`,
+            ]
+          : []),
         ...(fl.enabled && ex.dailySellShareOfPool > 0
           ? [`<b>When the price is falling:</b> if today's price is lower than its average over the last ${num(fl.lookbackDays)} days, that limit shrinks. At ${pct(1 - dip)} below the average, for example, it's ${pct(dayLimitShare(cfg, dip), 2)} of the pool. It never shrinks to less than ${pct(ex.dailySellShareOfPool * fl.minShare, 2)}.`]
           : []),
@@ -93,7 +100,7 @@ export default (cfg: EconomyConfig) => {
       example({
         title: `Selling ${fd(sale)} into a pool of ${fd(pool)}`,
         lines: [
-          { say: room > 0 ? `The most one company can sell that day` : `The sale`, fig: fd(first) },
+          { say: room > 0 ? `The most one ${shared ? "person" : "company"} can sell that day` : `The sale`, fig: fd(first) },
           { say: `The normal fee on it, ${pct(rate, 1)}`, fig: fd(fee), op: "−" },
         ],
         result: { say: `Goes on the market the first day`, fig: fd(first - fee), op: "=" },

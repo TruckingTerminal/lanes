@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import { CashSeveral, InvoiceRows } from "./CashNow.js";
 import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
-import { averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
+import { auctionBidUsd, averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, weekdayDate } from "../../format.js";
 import { CASHNOW, DEBT, FINANCE, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
@@ -377,7 +377,7 @@ export function Money(): JSX.Element {
     const drop = w.cfg.token.airdrop;
     const byMiles = Math.min(drop.capShare, (drop.weights.miles * miles) / total) * drop.fd;
     const au = w.cfg.token.launch.auction;
-    const myBids = w.token.auctionBids.filter((b) => b.companyId === c.id).reduce((s, b) => s + b.usd, 0);
+    const myBids = auctionBidUsd(w, c); // what counts toward the limit: with auction.capPer "person", both of the owner's companies' bids
     const allBids = w.token.auctionBids.reduce((s, b) => s + b.usd, 0);
     const uw = w.cfg.token.catalogue.usdWindow;
     token = (

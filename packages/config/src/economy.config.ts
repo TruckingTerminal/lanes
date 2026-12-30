@@ -1779,8 +1779,10 @@ export const economyConfig = {
       // dollars opens the pool, with FD at the clearing price, and the rest is the treasury's. The opening demand
       // meets the market at once at one price, and the pool opens as deep as that demand instead of as deep as the
       // seed. The tranche is a launch issuance (its size is Jeff's call). Verified people need the server; the sim
-      // counts a company as a person. Off until tested.
-      auction: { enabled: false, trancheFd: 20_000_000, capUsd: 1_000, reservePriceUsd: 0, poolShare: 1 },
+      // counts a company as a person. Off until tested. `capPer`: what `capUsd` is counted over. "company" (and absent):
+      // each company's own bids; "person": a carrier's bids and its owner's brokerage's together (engine token.ts
+      // auctionBidUsd).
+      auction: { enabled: false, trancheFd: 20_000_000, capUsd: 1_000, reservePriceUsd: 0, poolShare: 1, ...({ capPer: "company" } as { capPer?: "company" | "person" }) },
     },
     // §Points and airdrop: beta Miles convert pro rata; beta FD never does.
     airdrop: {
@@ -1828,6 +1830,9 @@ export const economyConfig = {
       sellFeePerImpact: 1,
       sellFeeMax: 0.25,
       dailySellShareOfPool: 0.02,
+      // What the daily limit is counted over (engine token.ts soldTodayFd). "company" (and absent): each company's own
+      // sales of the day; "person": a carrier's and its owner's brokerage's together, so the two share one day's room.
+      ...({ sellLimitPer: "company" } as { sellLimitPer?: "company" | "person" }),
       // The bear-case fixes (the EVE plan, step 2; off until the batches size them). Selling often
       // costs more: each day with a sale in the trailing window beyond the free ones adds to the fee
       // (an operator selling profit twice a month pays the base; a wallet dumping daily pays the cap).
@@ -1876,7 +1881,10 @@ export const economyConfig = {
     // as sold into the pool the day it clears.
     // `cancelBurn` (Jeff, 2026-11-01: cancellable, "in case people change their mind"): a withdrawal can be taken back
     // while it waits, for this share of it, burned, so a standing request isn't a free option.
-    bridge: { enabled: false, delayDays: { start: 28, end: 8, overDays: 730 }, dailyOutflowShareOfPool: 0.02, cancelBurn: 0.02 },
+    // `servedBy`: the order a day's due requests are served in, which decides who waits when the game's daily cap is used
+    // up. "id" (and absent): company by company in the order they were founded. "age": by the day a request was made, those
+    // of one day by company in that order, a company's own in the order it made them; a request served in part keeps its day.
+    bridge: { enabled: false, delayDays: { start: 28, end: 8, overDays: 730 }, dailyOutflowShareOfPool: 0.02, cancelBurn: 0.02, ...({ servedBy: "id" } as { servedBy?: "id" | "age" }) },
     // Design decision (Jeff, 2026-10-29; TOKENOMICS.md §2): staking, the bond behind every licence.
     // Tiers gate company size and roles, never performance; the stake is slashed on revocation;
     // leaving takes the exit queue or an instant haircut, burned. Off until 0.18.0 ships.
@@ -2138,7 +2146,10 @@ export const economyConfig = {
     // `discountPct` off when `discountFromWeeks` or more are paid at once (1: any payment ahead; 4: four weeks or
     // more). Paid in FD at the day's price or in dollars (`payIn`): `burnShare` of FD paid is burned and the rest held
     // by the studio, never sold; `burnShare` of dollars paid buys FD back to burn and the rest is the studio's revenue.
-    // `cashOutFeePct` of a person's cash-out dollars is the studio's revenue too (0: none).
+    // `cashOutFeePct` of a person's cash-out dollars is the studio's revenue too (0: none). `betaPriceUsd`: over 0, the
+    // dollars an FD paid for a fee or for Pro counts for until the token launches (fees.ts feePriceUsd), whatever the auction's reserve
+    // price; 0 (and absent): the auction's reserve price where there is one, else the catalogue's reference price. From the
+    // launch on the pool's price rules, with it or without.
     fees: {
       enabled: false,
       authorityUsd: 25,
@@ -2159,6 +2170,7 @@ export const economyConfig = {
       dueFromCash: true,
       shutAuctionGraceDays: 28,
       launchEndsBetaPaid: true,
+      ...({ betaPriceUsd: 0 } as { betaPriceUsd?: number }),
     },
     // Pro (pro.ts): who is Pro. A company a person founds is Pro on trial to the end of its first fee week, once per
     // account; Pro is paid with the weekly fee (pay_fee with `pro`), `weekUsd` a week in FD at the day's price, all held by

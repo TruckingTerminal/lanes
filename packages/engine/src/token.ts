@@ -125,14 +125,22 @@ export function cancelWithdrawal(w: World, c: Company): string | null {
   return null;
 }
 
+/**
+ * The dollars bid so far in the opening auction that count toward the company's limit (auction.capUsd): its own bids, and
+ * with auction.capPer "person" its owner's other company's too (brokerage.ts partnerOf). Bids are cleared at the launch.
+ */
+export function auctionBidUsd(w: World, c: Company): number {
+  const other = w.cfg.token.launch.auction.capPer === "person" ? partnerOf(w, c) : null;
+  return w.token.auctionBids.reduce((s, b) => s + (b.companyId === c.id || b.companyId === other?.id ? b.usd : 0), 0);
+}
+
 /** The opening auction (token.launch.auction): a bid before launch, its dollars held until the launch clears it. */
 export function bidAuction(w: World, c: Company, usd: number): string | null {
   const k = w.cfg.token.launch.auction;
   if (!k.enabled || !w.cfg.token.enabled) return "there's no opening auction";
   if (tokenLive(w)) return "the auction closed at launch";
   if (!(usd > 0) || usd > c.usd.wallet + 1e-9) return "not enough dollars";
-  const mine = w.token.auctionBids.reduce((s, b) => s + (b.companyId === c.id ? b.usd : 0), 0);
-  if (mine + usd > k.capUsd + 1e-9) return `the auction's limit is $${k.capUsd.toLocaleString("en-US")} per person`;
+  if (auctionBidUsd(w, c) + usd > k.capUsd + 1e-9) return `the auction's limit is $${k.capUsd.toLocaleString("en-US")} per person`;
   c.usd.wallet -= usd;
   w.token.auctionBids.push({ companyId: c.id, usd });
   return null;
@@ -233,12 +241,21 @@ export function sellLimitShare(w: World): number {
   return k.dailySellShareOfPool * Math.max(fl.minShare, dpow(now / avg, fl.power));
 }
 
+/**
+ * The FD sold today that counts toward the company's daily limit: its own sales, and with exchange.sellLimitPer "person"
+ * its owner's other company's too (brokerage.ts partnerOf).
+ */
+function soldTodayFd(w: World, c: Company): number {
+  const today = dayOf(w.t, w.cfg);
+  const of = (x: Company | null) => (x && x.soldFd.day === today ? x.soldFd.fd : 0);
+  return w.cfg.token.exchange.sellLimitPer === "person" ? of(c) + of(partnerOf(w, c)) : of(c);
+}
+
 /** FD the company may still sell today. */
 export function sellRoomFd(w: World, c: Company): number {
   const share = sellLimitShare(w);
   if (share <= 0 || c.onChain || w.cfg.token.bridge.enabled) return Infinity; // the bridge caps what clears, not what's asked
-  const sold = c.soldFd.day === dayOf(w.t, w.cfg) ? c.soldFd.fd : 0;
-  return Math.max(0, w.ledger.balance(EXCHANGE_ACCOUNT) * share - sold);
+  return Math.max(0, w.ledger.balance(EXCHANGE_ACCOUNT) * share - soldTodayFd(w, c));
 }
 
 /** The frequency fee: the extra share of a sale a company pays for the days it has sold lately (counting today). */
@@ -338,7 +355,7 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
     const share = sellLimitShare(w);
     const b = w.cfg.token.bridge;
     if (w.token.bridge.dayOut.day !== today) w.token.bridge.dayOut = { day: today, fd: 0 };
-    const roomCompany = share > 0 ? pool * share - c.soldFd.fd : Infinity;
+    const roomCompany = share > 0 ? pool * share - soldTodayFd(w, c) : Infinity;
     const roomGame = b.enabled ? b.dailyOutflowShareOfPool * pool - w.token.bridge.dayOut.fd : Infinity;
     const room = Math.min(roomCompany, roomGame);
     if (fd > room + 0.01) {
@@ -441,40 +458,40 @@ export function quoteSale(w: World, c: Company, fd: number): { rate: number; nor
   return { rate, normalRate: normal, penaltyRate: tax, insideFd: tax > normal ? Math.min(x, exempt) : x };
 }
 
-/** Daily: withdrawals whose timer has run leave through the exchange's rules, as far as the day's limits allow; the rest waits. */
+/**
+ * Daily: withdrawals whose timer has run leave through the exchange's rules, as far as the day's limits allow; the rest
+ * waits. They are served company by company in the order of their ids, each company's in the order it asked; with
+ * bridge.servedBy "age", by the day they were asked for, those of one day in that same order. One served in part keeps its day.
+ */
 export function dailyBridge(w: World): void {
   if (!w.cfg.token.bridge.enabled || !tokenLive(w)) return;
   const today = dayOf(w.t, w.cfg);
   const st = w.token.bridge;
+  const due: { c: Company; r: Company["withdrawals"][number] }[] = [];
   for (const c of w.companies) {
     if (c.withdrawals.length === 0) continue;
     if (feeBridgeHeld(w, c)) continue; // token.fees: waits while the company hasn't filed, is stopped or is closed
-    const kept: Company["withdrawals"] = [];
-    let capped = false;
-    for (const r of c.withdrawals) {
-      if (today < r.day + bridgeDelayDays(w, r.day)) {
-        kept.push(r);
-        continue;
-      }
-      const held = w.ledger.balance(bridgeAccount(c.id));
-      const want = Math.min(r.fd, held);
-      const sold = want > 0.01 ? settleSale(w, c, want, bridgeAccount(c.id), "bridge", true) : 0;
-      if (typeof sold === "string" || sold <= 0.005) {
-        kept.push(r);
-        capped = true;
-        continue;
-      }
-      if (sold < r.fd - 0.005) {
-        kept.push({ fd: r.fd - sold, day: r.day });
-        capped = true;
-      }
-      st.clearedFd += sold;
-      st.cleared++;
-      st.waitDays += today - r.day;
-    }
-    if (capped) st.cappedDays++;
-    c.withdrawals = kept;
+    for (const r of c.withdrawals) if (today >= r.day + bridgeDelayDays(w, r.day)) due.push({ c, r });
   }
+  // The list stands by company id, then in each company's own order, and the sort keeps that order within a day.
+  if (w.cfg.token.bridge.servedBy === "age") due.sort((a, b) => a.r.day - b.r.day);
+  const capped = new Set<Company>();
+  for (const { c, r } of due) {
+    const held = w.ledger.balance(bridgeAccount(c.id));
+    const want = Math.min(r.fd, held);
+    const sold = want > 0.01 ? settleSale(w, c, want, bridgeAccount(c.id), "bridge", true) : 0;
+    if (typeof sold === "string" || sold <= 0.005) {
+      capped.add(c);
+      continue;
+    }
+    const rest = sold < r.fd - 0.005 ? [{ fd: r.fd - sold, day: r.day }] : [];
+    if (rest.length > 0) capped.add(c);
+    c.withdrawals = c.withdrawals.flatMap((x) => (x === r ? rest : [x]));
+    st.clearedFd += sold;
+    st.cleared++;
+    st.waitDays += today - r.day;
+  }
+  st.cappedDays += capped.size;
 }
 
 function earn(w: World, usd: number, source: "fee" | "product"): void {
