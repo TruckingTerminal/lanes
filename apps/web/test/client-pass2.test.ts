@@ -4,7 +4,7 @@ import { companyAccount } from "@lanes/engine";
 import { PENDING } from "../src/copy-pending.js";
 import { exitsFor, paysFrom } from "../src/exits.js";
 import { firstTruckLine, gapToTruck } from "../src/figures.js";
-import { fdFull } from "../src/format.js";
+import { fdFull, wholeDown, wholeUp } from "../src/format.js";
 import { TestGame } from "../src/game.js";
 import { freshOnboard } from "../src/onboard.js";
 import { markKey, markVisited, S, visited } from "../src/state.js";
@@ -46,7 +46,7 @@ describe("client pass 2 on one world", () => {
       expect(gap.gapFd).toBeCloseTo(Math.max(0, gap.needNowFd - w.ledger.balance(acct)), 6);
       // Client batch 8a item 57: the card is named for what it prices, the cash still to find with the cushion counted.
       let f = firstTruckLine(w, c)!;
-      if (f.open !== null) expect(f.figure).toBe(f.met ? PENDING.soundTitle : PENDING.soundName(fdFull(Math.round(f.gapFd))));
+      if (f.open !== null) expect(f.figure).toBe(f.met ? PENDING.soundTitle : PENDING.soundName(fdFull(wholeUp(f.progressOf!.ofFd) - wholeDown(f.progressOf!.haveFd))));
       // A week of spending known: the cushion is under Why, and the gap's own figure doesn't move.
       c.weeklySpend = [1_000];
       f = firstTruckLine(w, c)!;

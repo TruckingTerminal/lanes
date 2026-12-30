@@ -17,6 +17,11 @@ export const fd = (x: number): string => {
 };
 /** Whole FD with thousands separators, for money columns. */
 export const fdFull = (x: number): string => `${x < 0 ? "−" : ""}${grouped(Math.round(Math.abs(x)))}`;
+/** Whole FD for a purchase the company is short of: what it needs rounded up and what it has rounded down, so the two never read alike. */
+export const wholeUp = (x: number): number => Math.ceil(x - 1e-6);
+export const wholeDown = (x: number): number => Math.floor(x + 1e-6);
+export const fdUp = (x: number): string => fdFull(wholeUp(x));
+export const fdDown = (x: number): string => fdFull(wholeDown(x));
 /** Page batch P9, item 7: a figure that rounds to 0 whole FD, either side of zero. */
 export const roundsToZero = (x: number): boolean => Math.round(Math.abs(x)) === 0;
 /**

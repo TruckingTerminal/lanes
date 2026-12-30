@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment, FacilityType } from "@lanes/config";
 import { assetPriceUsd, companyAccount, condition, dealerBacklog, deliveryDays, expectedRepairPerMile, facilityOutlook, fuelPrice, hubOpen, openHubs, lessorTrucksOf, NEW_TRUCK, ordersOf, tokenLive, tripCost, truckCap, truckValue, type TruckSpec, type World } from "@lanes/engine";
 import { facilityUrl } from "../../art.js";
-import { cls, FAC_NAME, fd, fdFull, hhmm, pct, TIER_NAME, TRAILER_NAME, usd } from "../../format.js";
+import { cls, FAC_NAME, fd, fdDown, fdFull, fdUp, hhmm, pct, TIER_NAME, TRAILER_NAME, usd } from "../../format.js";
 import { act, bumpData, isPhone, markKey, me, myTrucks, order, S, useData } from "../../state.js";
 import { Btn, Card, feeShutFor, Kv, Num, Panel, Pixel } from "../bits.js";
 import { Rig } from "../Loop.js";
@@ -19,7 +19,7 @@ import { CapsLine } from "../Caps.js";
 import { help } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { youngRatesLine } from "../../hubcard.js";
-import { goalMove, goalMoveLine, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
+import { goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
 
 /** The showroom's own short words. */
 const SHOW = {
@@ -168,7 +168,7 @@ export function Dealer(): JSX.Element {
   }, [it?.id]);
   // The count each floor holds: the lot's trucks this week, the listings, the new rigs in stock, the leases on offer.
   const count = (f: Floor): number =>
-    f === "lot" ? (items.lot.length ? w.usedLot.stock : 0) : f === "new" ? items.new.filter((x) => x.block !== DEALER.whySupply).length : f === "lease" ? Math.max(0, w.lessor.fleet - w.lessor.out) + items.lease.filter((x) => x.kind === "offer").length : items[f].length;
+    f === "lot" ? (items.lot.length ? w.usedLot.stock : 0) : f === "new" ? items.new.filter((x) => x.block !== DEALER.whySupply && x.block !== DEALER.whySupplyHeld).length : f === "lease" ? Math.max(0, w.lessor.fleet - w.lessor.out) + items.lease.filter((x) => x.kind === "offer").length : items[f].length;
   const floors = (["lot", "listing", "new", "lease"] as Floor[]).filter((f) => f !== "lot" || items.lot.length);
   // R7: what stops a lease, in the writer's words, before the press (the binding one first).
   const leaseWhy = (tr: Equipment): string | null => {
@@ -193,14 +193,13 @@ export function Dealer(): JSX.Element {
   const caps = fleetCaps(w, c);
   const { onLease, feeWhy } = buyRoom(w, c);
   // The figures and the way to pay for the truck in view, by its money alone (a block is said under its button).
-  const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode, it.shown ? buyingNew(w, it.shown.route, it.shown.spec, it.price) : undefined) : null;
+  const way = it && (it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled)) ? payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, null, mode, it.shown ? buyingNew(w, c, it.shown.route, it.shown.spec, it.price, it.shown.sale) : undefined, it.shown?.sale) : null;
   // A lit dot on a floor that holds a truck the company can buy, order or lease right now.
   const readyOn = (f: Floor): boolean => {
     if (f === "lease") return TYPES.some((tr) => leaseWhy(tr) === null);
     return items[f].some((x) => {
       if (!x.shown || x.block) return false;
-      const g = truckGoal(w, c, x.shown, onLease);
-      return g.ofFd - g.haveFd <= 0.5;
+      return leftOf(truckGoal(w, c, x.shown, onLease)) <= 0;
     });
   };
   const priceNote = !it ? "" : it.kind === "lessor" ? SHOW.priceDeposit : it.kind === "offer" ? SHOW.priceWeek : SHOW.priceFd;
@@ -443,14 +442,14 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
   const w = S.game!.w;
   const c = me();
   const g = truckGoal(w, c, it.shown!, replacing);
-  const left = Math.max(0, g.ofFd - g.haveFd);
+  const left = leftOf(g);
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   // What moved this truck's figure since about a month ago, from the engine's parts (nexttruck.ts goalMove).
   const moved = goalMove(w, c, g);
   const movedLine = moved ? <p class="small muted goalmove">{goalMoveLine(moved)}</p> : null;
   // token.fees: while the fees stop or close the company its Buy is shut, so the line says why rather than "You can buy".
   const feeShut = feeShutFor("buy_asset");
-  if (left <= 0.5)
+  if (left <= 0)
     return (
       <>
         <p class={feeShut ? "small bad" : "dready"}>{feeShut ?? (it.shown!.arrivesDay > today ? SHOW.canOrder : SHOW.canBuy)}</p>
@@ -460,7 +459,7 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
   const share = g.ofFd > 0 ? Math.min(1, g.haveFd / g.ofFd) : 1;
   return (
     <div class="stack dline">
-      <div class="goalroad" style={{ "--p": String(share) }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share * 100)} aria-label={SHOW.ofTakes(fdFull(g.haveFd), fdFull(g.ofFd))}>
+      <div class="goalroad" style={{ "--p": String(share) }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(share * 100)} aria-label={SHOW.ofTakes(...ofGoal(g, true))}>
         <i class="goalfill" />
         <i class="goalflag" />
         <span class="goalcar">
@@ -468,7 +467,7 @@ function TruckLine({ it, replacing }: { it: FloorItem; replacing: boolean }): JS
         </span>
       </div>
       <p class="goalof">
-        <b>{SHOW.ofTakes(fdFull(Math.min(g.haveFd, g.ofFd)), fdFull(g.ofFd))}</b> · {SHOW.toGo(fdFull(left))}
+        <b>{SHOW.ofTakes(...ofGoal(g, true))}</b> · {SHOW.toGo(fdFull(toGoOf(g)))}
       </p>
       {movedLine}
     </div>
@@ -481,6 +480,7 @@ function TakesFold({ it, goalKey, replacing }: { it: FloorItem; goalKey: string 
   const c = me();
   const g = truckGoal(w, c, it.shown!, replacing);
   const deposit = g.haveFd - Math.max(0, w.ledger.balance(companyAccount(c.id)));
+  const short = leftOf(g) > 0;
   const first = myTrucks().some((t) => t.lease === "owned") ? null : firstTruckLine(w, c);
   const mine = first && !first.ordered && first.open === it.id ? first : null;
   const scope = markKey("nexttruck");
@@ -495,8 +495,8 @@ function TakesFold({ it, goalKey, replacing }: { it: FloorItem; goalKey: string 
       <Kv
         rows={[
           ...g.parts.map(([k, v]) => [k, `${fdFull(v)} FD`] as [string, string]),
-          [<b>{SHOW.all}</b>, <b>{`${fdFull(g.ofFd)} FD`}</b>],
-          [SHOW.yourCash, `${fdFull(g.haveFd - deposit)} FD`],
+          [<b>{SHOW.all}</b>, <b>{`${short ? fdUp(g.ofFd) : fdFull(g.ofFd)} FD`}</b>],
+          [SHOW.yourCash, `${short ? fdDown(g.haveFd - deposit) : fdFull(g.haveFd - deposit)} FD`],
           ...(deposit >= 0.5 ? ([[SHOW.held, `${fdFull(deposit)} FD`]] as [string, string][]) : []),
         ]}
       />

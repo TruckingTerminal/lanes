@@ -26,7 +26,7 @@ describe("the next truck's figure", () => {
     const goal = nextGoal(w, c, null).goal!;
     expect(goal.need).toBeDefined();
     const tn = goal.need!;
-    expect(tn.parts.reduce((s, p) => s + p[1], 0)).toBeCloseTo(tn.grossFd, 6);
+    expect(tn.parts.reduce((s, p) => s + p[1], 0)).toBeCloseTo(tn.grossFd, 1); // the total in whole cents, as the ledger posts each part
     expect(tn.needFd).toBeCloseTo(Math.max(0, tn.grossFd - tn.depositFd), 6);
     // The cushion is advice beside the figure, not in it.
     expect(tn.parts.some(([k]) => /cost|cushion|kept back/i.test(k))).toBe(false);
@@ -34,7 +34,7 @@ describe("the next truck's figure", () => {
     const cash = Math.max(0, w.ledger.balance(companyAccount(c.id)));
     expect(goal.haveFd).toBeCloseTo(cash + tn.depositFd, 6);
     // On a loan, what it takes now is the loan's cash at signing, before what's held.
-    if (tn.plan.loan && !tn.cashOnly) expect(tn.grossFd).toBeCloseTo(tn.plan.loan.down + tn.plan.loan.stake + tn.plan.tax + tn.newTaxFd, 6);
+    if (tn.plan.loan && !tn.cashOnly) expect(tn.grossFd).toBeCloseTo(tn.plan.loan.down + tn.plan.loan.stake + tn.plan.tax + tn.newTaxFd, 1);
     // The first-truck line and the gap price this same truck, in whole FD.
     const f = firstTruckLine(w, c);
     if (f && !f.ordered && Number.isFinite(f.needFd)) expect(f.needFd).toBeCloseTo(tn.needFd, 6);

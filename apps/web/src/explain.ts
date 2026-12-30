@@ -15,7 +15,9 @@ import {
   fuelPrice,
   operatingTrucks,
   emptyMiles,
+  peekDiscount,
   placeToll,
+  scaleDiscount,
   tractorLifeUsed,
   trailerValue,
   tripCost,
@@ -33,14 +35,14 @@ import { clearsNear, clearsNearSource, pickupFromPlace, profitOver } from "./boa
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { PENDING } from "./copy-pending.js";
 import { windUpParts } from "./reserveui.js";
-import { EXPLAIN, NEWS } from "./copy.js";
+import { DEALER, EXPLAIN, NEWS } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
 import { moneyEvents, type MoneyEvent } from "./books.js";
 import { emptyRun } from "./rolling.js";
 import { cushion, debtCountdown } from "./figures.js";
 import { goalGap } from "./nexttruck.js";
-import { buyPlan, taxLines } from "./finance.js";
-import { fdFull, TRAILER_NAME, weekdayDate } from "./format.js";
+import { buyPlan, lentWords, taxLines, type Sale } from "./finance.js";
+import { fdFull, TRAILER_NAME, weekdayDate, wholeDown, wholeUp } from "./format.js";
 import { claimsAt, clearsTiming, readyAt, urgentFrom, whenAt } from "./windowsui.js";
 import { WINDOWS } from "./copy-windows.js";
 import { reputationRows } from "./reputationui.js";
@@ -69,6 +71,8 @@ export interface FigureCtx {
   truck?: Collateral;
   /** costs.newEquipmentTax: what the purchase buys new, for its tax (finance.ts newPartsFor). */
   buying?: NewParts;
+  /** Where that purchase is made and what the lender counts it worth (finance.ts Sale). */
+  sale?: Sale;
   /** The open invoice a cash-now figure is for. */
   invoiceId?: number;
   /** Lines on what moved the figure since the player last looked (the gap's reasons, row 4). */
@@ -500,31 +504,43 @@ const BREAKDOWNS: Record<string, Fn> = {
     return {
       rows: [
         ...g.parts.map(([label, v]) => ({ label, value: fd(v) })),
-        { label: "What it takes at signing", value: fd(g.ofFd), key: "loan.cashNow" },
+        { label: "What it takes at signing", value: fd(gg.gapFd > 0 ? wholeUp(g.ofFd) : g.ofFd), key: "loan.cashNow" },
         // The hold toward the truck counts in full when you buy (QA's rows 2/4 replay: the row was missing).
         ...(held > 0.5 ? [{ label: "Minus what's held toward your truck", value: fd(-held), key: "truck.leaseDeposit" }] : []),
-        { label: "Minus your cash", value: fd(-(g.haveFd - held)) },
+        { label: "Minus your cash", value: fd(-(gg.gapFd > 0 ? wholeDown(g.haveFd - held) : g.haveFd - held)) },
       ],
-      total: { label: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? "Gap to the next truck" : PENDING.firstTruckName, value: fd(gg.gapFd) },
+      total: { label: (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "owned") ? "Gap to the next truck" : PENDING.firstTruckName, value: fd(gg.toGoFd) },
       notes: [`The truck: ${g.name}, ${g.sub}, at ${fd(g.priceFd)}.`, ...(g.need?.downLine ? [g.need.downLine] : []), ...(ctx.notes ?? [])],
     };
   },
   "loan.cashNow": (w, c, ctx) => {
     if (ctx.fd === undefined) return null;
-    const p = buyPlan(w, c, ctx.fd, ctx.replacing ?? false, ctx.truck, ctx.buying);
+    const p = buyPlan(w, c, ctx.fd, ctx.replacing ?? false, ctx.truck, ctx.buying, ctx.sale);
     if (!p.loan) return null;
     // costs.newEquipmentTax.financed: the tax is in the loan, so it isn't cash now; the note says where it is.
     const inLoan = p.loan.taxInFd > 0.5;
     const taxes = inLoan ? null : taxLines(w, p, "Sales tax");
+    // equipmentFinance.purchase.loanOnValue: written on less than the price, the rest of it is cash, and that part's tax.
+    const rest = p.loan.restFd > 0.005;
+    const taxLeft = inLoan ? p.newTax.totalFd - p.loan.taxInFd : 0;
     return {
       rows: [
-        { label: inLoan ? "Down payment, on the price and the new equipment tax" : "Down payment", value: fd(p.loan.down), key: "loan.downPayment" },
+        { label: inLoan && !rest ? "Down payment, on the price and the new equipment tax" : "Down payment", value: fd(p.loan.down), key: "loan.downPayment" },
+        ...(rest ? [{ label: "The rest of the price, in cash", value: fd(p.loan.restFd) }] : []),
         { label: "Loan stake", value: fd(p.loan.stake) },
         ...(taxes ?? [["Sales tax", `${fd(p.tax)} FD`]]).map(([label, value]) => ({ label, value: value.replace(/ FD(?=:|$)/, "") })),
+        ...(taxLeft > 0.5 ? [{ label: "New equipment tax, the part not in the loan", value: fd(taxLeft) }] : []),
         ...(p.deposit > 0.5 ? [{ label: "Minus your lease deposit", value: fd(-p.deposit), key: "truck.leaseDeposit" }] : []),
       ],
-      total: { label: "Cash needed now", value: fd(p.loanNowFd ?? 0) },
-      ...(inLoan ? { notes: [`The new equipment tax, ${fd(p.loan.taxInFd)}, is in the loan, so you pay it off every week along with the price.`] } : {}),
+      total: { label: "Cash needed now", value: fd(p.loan.why === "short" ? wholeUp(p.loanNowFd ?? 0) : p.loanNowFd ?? 0) },
+      ...(inLoan || rest
+        ? {
+            notes: [
+              ...(rest ? [DEALER.lentOn(...lentWords(p.loan))] : []),
+              ...(inLoan ? [taxLeft > 0.5 ? `Of the new equipment tax, ${fd(p.loan.taxInFd)} is in the loan, so you pay that part off every week along with the price.` : `The new equipment tax, ${fd(p.loan.taxInFd)}, is in the loan, so you pay it off every week along with the price.`] : []),
+            ],
+          }
+        : {}),
     };
   },
   "pay.lessorShare": (w, _c, ctx) => {
@@ -567,6 +583,18 @@ const BREAKDOWNS: Record<string, Fn> = {
 
 /** The first month's figure keys (the writer's table): what the coverage test holds the screens to. */
 export const FIRST_MONTH_KEYS = (cfg: Parameters<typeof EXPLAIN>[0]): string[] => Object.keys(EXPLAIN(cfg)).filter((k) => !k.endsWith(".other"));
+
+/**
+ * What the game's dealer takes off a truck's price for this company, in sentences: its fleet's discount (engine scale.ts)
+ * and its staking lock's (staking.ts peekDiscount, on one FD its rate). None for a company with neither.
+ */
+export function priceOff(w: World, c: Company): string[] {
+  const share = (x: number): string => `${Number((x * 100).toFixed(2))}%`;
+  const fleet = scaleDiscount(w, c);
+  const lock = peekDiscount(w, c, 1);
+  const trucks = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length;
+  return [...(fleet > 0 ? [DEALER.fleetOff(share(fleet), trucks)] : []), ...(lock > 0 ? [DEALER.lockOff(share(lock), fleet > 0)] : [])];
+}
 
 /** The breakdown for a figure, or null: another company's never has one; a key without a function has its sentences alone. */
 export function breakdown(w: World, c: Company, key: string, ctx: FigureCtx): Breakdown | null {

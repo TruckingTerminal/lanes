@@ -54,7 +54,7 @@ export function figureAct(w: World, c: Company, key: string, ctx: FigureCtx): Fi
       return row ? { ...(load(row) as Extract<FigureAnswer, { kind: "act" }>), action: FIGURE_ACT.haulForCushion } : { kind: "none", line: FIGURE_ACT.nothingPays(nextRoundHH(w)) };
     }
     case "guide.gapToTruck": {
-      if ((goalGap(w, c)?.gapFd ?? 0) <= 0.5) return { kind: "none", line: FIGURE_ACT.gapClosed };
+      if ((goalGap(w, c)?.gapFd ?? 0) <= 0) return { kind: "none", line: FIGURE_ACT.gapClosed };
       if (!truck) return { kind: "none", line: FIGURE_ACT.busy };
       const row = bestLoad(w, c, truck);
       return row ? { ...(load(row) as Extract<FigureAnswer, { kind: "act" }>), action: FIGURE_ACT.haulForTruck } : { kind: "none", line: FIGURE_ACT.nothingPays(nextRoundHH(w)) };

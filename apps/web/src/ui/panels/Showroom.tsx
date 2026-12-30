@@ -11,9 +11,7 @@ import {
   NEW_TRUCK,
   type Collateral,
   lenderHoldsOn,
-  lotPrice,
   lotSpec,
-  npcDealerMult,
   tokenLive,
   condition,
   dealershipsOpen,
@@ -25,6 +23,7 @@ import {
   ownedTrailers,
   trailerCap,
   trailerCondition,
+  tractorOrdersOf,
   trailerOrdersOf,
   trailerValue,
   yardTrailers,
@@ -35,16 +34,15 @@ import {
   type Truck,
   type TruckSpec,
   availableSupply,
-  dealerPrice,
   deliveryDays,
 } from "@lanes/engine";
-import { fd, fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME, plural } from "../../format.js";
+import { fd, fdDown, fdFull, fdUp, pct, shortDate, TIER_NAME, TRAILER_NAME, plural } from "../../format.js";
 import { act, me, myTrucks, order, S, toast, truckNo } from "../../state.js";
 import { FIXES } from "../../copy-fixes.js";
 import { iuliiaSay } from "../../iuliia.js";
 import { DEALER } from "../../copy.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
-import { buyPlan, newPartsFor, taxLines, trailerBuy } from "../../finance.js";
+import { buyPlan, lentWords, lotAsk, newPartsFor, plainAsk, rigHeld, rigLeft as inStock, rigSource, saleFor, saleOf, saleOfListing, taxLines, trailerBuy, type Sale } from "../../finance.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { hubMiles, placeMiles, placeOfHub, type Action, type Company, type NewParts, type World } from "@lanes/engine";
 import { Btn, Kv, Num } from "../bits.js";
@@ -123,7 +121,8 @@ export function buyRoom(w: World, c: Company): { capWhy: string | null; feeWhy: 
   const shut = feeShutWhy(w, c);
   const leaseFeeWhy = shut ?? feeLimitWhy(w, c, caps.cap);
   const feeWhy = shut ?? (onLease ? null : leaseFeeWhy);
-  const capWhy = feeWhy ?? (caps.running + (onLease ? 0 : 1) > caps.cap ? (caps.binding.kind === "yard" ? DOOR.yardFull(caps.cap, caps.running + 1) : DOOR.capFull(CAPS.binding[caps.binding.kind](caps.cap), caps.running + 1)) : null);
+  // A truck that replaces the lessor's adds none, and only one replacement can be on order (actions.ts buy_asset).
+  const capWhy = feeWhy ?? (onLease ? (tractorOrdersOf(w, c.id).some((o) => o.replaceNpcLease) ? DEALER.whyReplacing : null) : caps.running + 1 > caps.cap ? (caps.binding.kind === "yard" ? DOOR.yardFull(caps.cap, caps.running + 1) : DOOR.capFull(CAPS.binding[caps.binding.kind](caps.cap), caps.running + 1)) : null);
   const roomWhy = rigRoom <= 0 ? DOOR.yardTrailer(trailerCap(w, c), ownTrailers + 1) : null;
   return { capWhy, feeWhy, leaseFeeWhy, roomWhy, trailerRoom, rigRoom, onLease };
 }
@@ -140,7 +139,7 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
     for (const tr of TYPES) {
       const u = lotSpec(w, tr);
       const spec: TruckSpec = { tier: "workhorse", trailer: tr, lease: "owned", odometer: u.odometer, milesSinceRebuild: u.milesSinceRebuild, rebuilds: u.rebuilds };
-      const price = lotPrice(w, "workhorse", tr) * npcDealerMult(w);
+      const price = lotAsk(w, c, tr);
       const arrives = today + lotDeliveryDays(w, onLease);
       out.lot.push({
         id: `lot-${tr}`,
@@ -175,7 +174,7 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
       sub: `${truckPlace(w, t.place)}${seller ? ` · ${seller}` : " · repo"}`,
       price: l.askFd,
       spec: { ...t, lease: "owned" },
-      shown: { route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: today, price: l.askFd, col: collateralOf(w, t), open: `used-${l.id}` },
+      shown: { route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: today, price: l.askFd, col: collateralOf(w, t), open: `used-${l.id}`, sale: saleOfListing(w, l) },
       block: isFeeLimit(w, c, why) && room.feeWhy ? room.feeWhy : listingWhy(w, c, why),
       listing: { l, t },
       ...(r ? { lot: r } : {}),
@@ -186,14 +185,13 @@ export function floorItems(w: World, c: Company): Record<Floor, FloorItem[]> {
       const spec: TruckSpec = { tier, trailer: tr, lease: "owned", odometer: 0, milesSinceRebuild: 0, rebuilds: 0 };
       const id = `new-${tier}-${tr}`;
       if (w.cfg.assets.enabled) {
-        const rig = bestSource(w, c.id, "rig", tier, tr);
-        const rigLeft = rig.dealershipId ? true : w.supply.tractor[tier] > 0 && w.supply.trailer[tr] > 0;
-        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · from ${sourceLabel(rig)}`, price: rig.price, spec, shown: { route: "new", spec, place: null, arrivesDay: today + rig.days, price: rig.price, col: NEW_TRUCK, open: id }, block: !rigLeft ? DEALER.whySupply : room.capWhy ?? room.roomWhy });
+        const rig = rigSource(w, c, "rig", tier, tr);
+        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · from ${sourceLabel(rig)}`, price: rig.price, spec, shown: { route: "new", spec, place: null, arrivesDay: today + rig.days, price: rig.price, col: NEW_TRUCK, open: id, sale: saleOf(w, rig, "rig", tier, tr) }, block: supplyWhy(w, c, rig, "rig", tier, tr) ?? room.capWhy ?? room.roomWhy });
       } else {
         // Assets off: the dealer's one price and the month's supply.
-        const price = dealerPrice(w, { tier, trailer: tr });
+        const price = plainAsk(w, c, tier, tr);
         const left = availableSupply(w, tier, tr, !myTrucks().some((t) => t.lease === "owned") && ordersOf(w, c.id).length === 0);
-        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · ${left} left · ${deliveryDays(w)} days to deliver`, price, spec, shown: null, block: left > 0 ? room.feeWhy : DEALER.whySupply });
+        out.new.push({ id, floor: "new", kind: "new", eq: tr, tier, grey: false, name: nameOf(tier, tr), sub: `New · ${left} left · ${deliveryDays(w)} days to deliver`, price, spec, shown: null, block: left > 0 ? room.feeWhy : availableSupply(w, tier, tr, true) > 0 ? DEALER.whySupplyHeld : DEALER.whySupply });
       }
     }
   for (const tr of TYPES) {
@@ -268,17 +266,17 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
   if (!w.cfg.assets.enabled) {
     // Assets off: one order at the dealer's price, paid in cash.
     const lead = deliveryDays(w);
-    const cash = w.ledger.balance(companyAccount(c.id));
+    const p = buyPlan(w, c, it.price, onLease, NEW_TRUCK, newPartsFor(w, c, { type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, it.price));
     return (
       <div class="row buyrow">
-        <Btn act="buy_asset" primary disabled={!(cash >= it.price && it.block === null)} help="shop.order" shut={it.block ?? SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: it.price, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. It arrives in ${plural(lead, "day")}.`) }, ev)}>
+        <Btn act="buy_asset" primary disabled={!(p.cashOk && it.block === null)} help="shop.order" shut={it.block ?? SHUT.cash} onClick={(ev) => confirmAct({ verb: "Buy", item: `a ${TIER_NAME[tier]}`, costFd: p.cashNowFd, ...newTruck(w, tier, tr, lead), run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, `Ordered. It arrives in ${plural(lead, "day")}.`) }, ev)}>
           Order{onLease ? " (replaces your lease)" : ""} · {fd(it.price)}
         </Btn>
       </div>
     );
   }
-  const rig = bestSource(w, c.id, "rig", tier, tr);
-  const rigLeft = rig.dealershipId ? true : w.supply.tractor[tier] > 0 && w.supply.trailer[tr] > 0;
+  const rig = rigSource(w, c, "rig", tier, tr);
+  const rigLeft = inStock(w, c, rig, "rig", tier, tr);
   return (
     <Buy
       what={it.name}
@@ -300,6 +298,10 @@ export function BuyItem({ it, mode, onMode }: { it: FloorItem; mode: PayMode | n
   );
 }
 
+/** Why a new truck isn't there to order from this source: the factory has none left, or what is left is kept for first trucks; null when it is. */
+const supplyWhy = (w: World, c: Company, src: Source, kind: "rig" | "tractor", tier: TractorTier, tr: Equipment): string | null =>
+  inStock(w, c, src, kind, tier, tr) ? null : rigHeld(w, c, src, kind, tier, tr) ? DEALER.whySupplyHeld : DEALER.whySupply;
+
 /**
  * A new rig's other ways to buy, behind one fold: the order delivered early, the dollar price in the farming season's
  * window, and the tractor alone that hooks a spare trailer.
@@ -309,30 +311,38 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
   const c = me();
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const { onLease, capWhy, feeWhy, roomWhy } = buyRoom(w, c);
-  const rig = bestSource(w, c.id, "rig", tier, tr);
-  const tractor = bestSource(w, c.id, "tractor", tier, tr);
+  const rig = rigSource(w, c, "rig", tier, tr);
+  const tractor = rigSource(w, c, "tractor", tier, tr);
   const spares = yardTrailers(w, c).length;
+  const noneWhy = supplyWhy(w, c, rig, "rig", tier, tr);
+  const noneShut = noneWhy === DEALER.whySupplyHeld ? noneWhy : SHUT.noneLeft;
   const uw = w.cfg.token.catalogue.usdWindow;
   const dollarWindow = !tokenLive(w) && w.cfg.token.enabled && uw.enabled && uw.assets.enabled && !inFirstMonth(w, c);
   // Client batch 8b section D: the second button, an order delivered early, beside the NPC dealer's order.
   const parts = expediteOn(w) && !rig.dealershipId && rig.days > 0 ? partsBeforeOrder(w, c, { kind: "rig", tier, trailer: tr, priceFd: rig.price, dueDay: today + rig.days, replaceNpcLease: onLease }) : null;
   const usd = dollarWindow && !rig.dealershipId;
+  // The early order is paid in cash: the price, its taxes and the fee, after the lease deposit it replaces, as the engine takes them.
+  const early = parts ? payWay(w, c, rig.price, onLease, NEW_TRUCK, noneWhy ?? (blocked ? (capWhy ?? roomWhy) : null), "cash", newPartsFor(w, c, { type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, rig.price), { earlyFd: parts.feeFd }) : null;
+  const earlyShort = !!early && rigLeft && !blocked && early.cashWhy !== null;
   return (
     <details class="fold cockfold shopmore">
       <summary {...help("shop.moreWays")}>{SHOP.moreWays}</summary>
-      {parts ? (
+      {parts && early ? (
         <Btn act="buy_asset"
           sm
-          disabled={!rigLeft || blocked}
+          disabled={!rigLeft || blocked || earlyShort}
           help="shop.expedite"
-          shut={!rigLeft ? SHUT.noneLeft : capWhy ?? roomWhy}
+          shut={noneWhy !== null ? noneShut : capWhy ?? roomWhy ?? early.cashWhy}
           onClick={(ev) =>
             confirmAct(
               {
                 verb: PENDING.orderVerb,
                 item: `${TIER_NAME[tier]} + ${TRAILER_NAME[tr]}`,
-                costFd: rig.price + parts.feeFd,
-                does: expediteLines({ readyDay: parts.readyDay, daysSaved: parts.daysSaved, feeFd: parts.feeFd, priceFd: rig.price }, today + rig.days).join(" "),
+                costFd: early.p.cashNowFd,
+                does: [
+                  ...expediteLines({ readyDay: parts.readyDay, daysSaved: parts.daysSaved, feeFd: parts.feeFd, priceFd: rig.price }, today + rig.days),
+                  ...(early.p.tax + early.p.newTax.totalFd > 0.5 ? [DEALER.earlyTaxes(fdFull(early.p.tax), early.p.newTax.totalFd > 0.5 ? fdFull(early.p.newTax.totalFd) : null)] : []),
+                ].join(" "),
                 risk: waitSentence(w, c, parts),
                 go: PENDING.expediteButton(shortDate(parts.readyDay), fdFull(parts.feeFd)),
                 run: () => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, expedite: true }, PENDING.expediteDone(shortDate(parts.readyDay))),
@@ -344,6 +354,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
           {PENDING.expediteButton(shortDate(parts.readyDay), fdFull(parts.feeFd))}
         </Btn>
       ) : null}
+      {earlyShort ? <ShutLine why={early.cashWhy!} /> : null}
       {/* Client batch 8b items 26 and 64 (the director's J): on a first-truck screen the dollar price is plain text,
           never a button; elsewhere a button. */}
       {usd ? (
@@ -351,7 +362,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
           <p class="muted small">{PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}</p>
         ) : (
           <div class="row">
-            <Btn act="buy_asset" disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0) || feeWhy !== null} help="shop.usd" shut={feeWhy ?? (!rigLeft ? SHUT.noneLeft : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
+            <Btn act="buy_asset" disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0) || feeWhy !== null} help="shop.usd" shut={feeWhy ?? (noneWhy !== null ? noneShut : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
               {PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}
             </Btn>
           </div>
@@ -361,7 +372,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
         what={`${TIER_NAME[tier]} tractor alone${spares ? ` (${spares} spare${spares > 1 ? "s" : ""} in the yard)` : ""}`}
         price={tractor.price}
         replacing={onLease}
-        block={tractor.dealershipId || w.supply.tractor[tier] > 0 ? capWhy : DEALER.whySupply}
+        block={supplyWhy(w, c, tractor, "tractor", tier, tr) ?? capWhy}
         action={{ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, tractorOnly: true, dealershipId: tractor.dealershipId || undefined }}
         when={DEALER.arrives(shortDate(today + tractor.days))}
         ordered={tractor.days > 0}
@@ -529,17 +540,18 @@ export type PayMode = "cash" | "loan";
  * figures (QA's Dealer re-check): what's needed after the lease deposit, against cash alone. `buying`: what is bought new,
  * which costs.newEquipmentTax reads.
  */
-export function payWay(w: World, c: Company, price: number, replacing: boolean, truck: Collateral | undefined, block: string | null, picked: PayMode | null, buying?: NewParts) {
+export function payWay(w: World, c: Company, price: number, replacing: boolean, truck: Collateral | undefined, block: string | null, picked: PayMode | null, buying?: NewParts, sale?: Sale) {
   // equipmentFinance.purchase.collateral: the lender reads this truck (age and miles); past its caps, cash only.
-  const p = buyPlan(w, c, price, replacing, truck, buying);
+  const p = buyPlan(w, c, price, replacing, truck, buying, sale);
   // The reasons use the sheet's net figures (QA's Dealer re-check): what's needed after the lease deposit, against cash alone.
   const cash = p.have - p.deposit;
   // Client batch 8b item 5: with the lease's hold counted, the figure is the cash after it, said so.
-  const cashWhy = block ?? (p.cashOk ? null : p.deposit > 0.5 ? PENDING.whyCashAfterHold(fdFull(cash), fdFull(p.cashNowFd), fdFull(p.deposit)) : DEALER.whyCash(fdFull(cash), fdFull(p.cashNowFd)));
-  const loanWhy = !p.loan ? null : block ?? (p.loan.why === "full" ? DEALER.whyLoans(purchaseTerms(w, c, truck).maxLoans) : p.loan.why === "short" ? DEALER.whyLoan(fdFull(p.loanNowFd ?? 0), fdFull(cash)) : null);
+  const cashWhy = block ?? (p.cashOk ? null : p.deposit > 0.5 ? PENDING.whyCashAfterHold(fdDown(cash), fdUp(p.cashNowFd), fdFull(p.deposit)) : DEALER.whyCash(fdDown(cash), fdUp(p.cashNowFd)));
+  const loanWhy = !p.loan ? null : block ?? (p.loan.why === "full" ? DEALER.whyLoans(purchaseTerms(w, c, truck).maxLoans) : p.loan.why === "short" ? (p.loan.restFd > 0.005 ? DEALER.whyLoanRest : DEALER.whyLoan)(fdUp(p.loanNowFd ?? 0), fdDown(cash)) : null);
   const loanOn = !!p.loan && !block;
-  // Short of cash, the loan is shown: it's the way Money's "Your next truck" counts what the truck takes.
-  const mode: PayMode = !loanOn || picked === "cash" ? "cash" : picked === "loan" ? "loan" : cashWhy === null ? "cash" : "loan";
+  // Short of cash, the loan is shown: it's the way Money's "Your next truck" counts what the truck takes. With every loan
+  // its credit allows, the company sees the cash side, as Money counts it then.
+  const mode: PayMode = !loanOn || picked === "cash" ? "cash" : picked === "loan" ? "loan" : cashWhy === null || p.loan!.why === "full" ? "cash" : "loan";
   return { p, cashWhy, loanWhy, loanOn, mode };
 }
 
@@ -550,7 +562,8 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
   const [own, setOwn] = useState<PayMode | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const buying = newPartsFor(w, c, action, price);
-  const { p, cashWhy, loanWhy, loanOn, mode } = payWay(w, c, price, replacing, truck, block, onMode ? picked : own, buying);
+  const sale = saleFor(w, action);
+  const { p, cashWhy, loanWhy, loanOn, mode } = payWay(w, c, price, replacing, truck, block, onMode ? picked : own, buying, sale);
   const pick = (m: PayMode) => (onMode ? onMode(m) : setOwn(m));
   // The loan's terms open below the row: on a phone that's below the fold, so bring them into view (QA's R6 replay).
   const sheet = useRef<HTMLDetailsElement>(null);
@@ -579,6 +592,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
     if (said) iuliiaSay(said);
   };
   const onLoan = mode === "loan" && p.loan;
+  const loanNow = (p.loan?.why === "short" ? fdUp : fdFull)(p.loanNowFd ?? 0); // as the note under it says it, when short
   const taxes = taxLines(w, p, DEALER.tax, !!onLoan); // costs.newEquipmentTax: the sales tax and the new equipment tax, each its own line
   return (
     <div class="stack buy">
@@ -586,7 +600,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
         {/* One button acts on what is shown; cash or the loan is the choice beside it. */}
         {onLoan ? (
           <Btn primary disabled={loanWhy !== null} help="shop.buyLoan" shut={loanWhy} act={action.type} onClick={(ev) => ask({ ...action, finance: true }, ev)}>
-            {ordered ? PENDING.orderLoanButton(fdFull(p.loanNowFd ?? 0)) : DEALER.buyLoan(fdFull(p.loanNowFd ?? 0))}
+            {ordered ? PENDING.orderLoanButton(loanNow) : DEALER.buyLoan(loanNow)}
           </Btn>
         ) : (
           <Btn primary disabled={cashWhy !== null} help="shop.buyCash" shut={cashWhy} act={action.type} onClick={(ev) => ask(action, ev)}>
@@ -609,7 +623,7 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
       {taxes ? <p class="small">{taxes.map(([k, v]) => `${k} ${v}`).join(" · ")}</p> : null}
       {!onLoan && cashWhy ? <ShutLine why={cashWhy} /> : null}
       {onLoan && loanWhy ? <ShutLine why={loanWhy} /> : null}
-      {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, fdFull(p.cashNowFd))}</p> : null}
+      {p.cashOnly && !block ? <p class="muted small">{PENDING_RULES.cashOnly(p.cashOnly, (p.cashOk ? fdFull : fdUp)(p.cashNowFd))}</p> : null}
       {refused ? <p class="bad small">{refused}</p> : null}
       {onLoan && p.loan ? (
         <>
@@ -626,9 +640,11 @@ export function Buy({ what, label, verb = "Buy", price, replacing, block, action
                 // Client batch 8a item 22: the first payment's day, and that payments run while an ordered truck waits.
                 [PENDING.loanFirstLabel, PENDING.loanFirstValue(shortDate(nextWeeklyCheckDay(w)), ordered)],
                 ...(p.deposit > 0.5 ? ([[DEALER.deposit, DEALER.depositValue(fdFull(p.deposit))]] as [string, string][]) : []),
-                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck, buying }}>{`${fdFull(p.loanNowFd ?? 0)} FD`}</Fig>],
+                [DEALER.now, <Fig k="loan.cashNow" label={DEALER.now} ctx={{ fd: price, replacing, truck, buying, sale }}>{`${loanNow} FD`}</Fig>],
               ]}
             />
+            {/* equipmentFinance.purchase.loanOnValue: the loan is written on less than the price, and the rest is cash now. */}
+            {p.loan.restFd > 0.005 ? <p class="small lenton">{DEALER.lentOn(...lentWords(p.loan))}</p> : null}
             {/* The director's ruling 22: Julia, under the weekly payment, while the market is young. */}
             {youngRatesLine(w) ? <p class="small">{youngRatesLine(w)}</p> : null}
           </details>

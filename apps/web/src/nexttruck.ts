@@ -1,8 +1,8 @@
 import type { Equipment } from "@lanes/config";
-import { companyAccount, condition, nextTruckTier, ordersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
+import { companyAccount, condition, nextTruckTier, tractorOrdersOf, truckCap, yardTrucks, type Company, type World } from "@lanes/engine";
 import { afterHour, closedMonths, EARNED, keepNote, openMonth, SPENT, type BookLine } from "./books.js";
 import { orderedFirstTruck, shownTrucks, soundPick, truckNeed, truckPlace, type ShownTruck, type TruckNeed } from "./figures.js";
-import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
+import { fdDown, fdFull, fdUp, pct, wholeUp, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 import { MONTH } from "./copy.js";
 import { yardOption } from "./yardstep.js";
 
@@ -120,7 +120,7 @@ export function goalMove(w: World, c: Company, g: Goal): { sinceDay: number; del
   if (Math.abs(delta) <= 0.01 * Math.max(1, a.g)) return null;
   const causes: GoalCause[] = [];
   if ((a.s === null) !== (b.s === null)) {
-    causes.push({ fd: delta, text: b.s === null ? "the lender won't finance this truck anymore, so it's cash only" : "the lender now finances this truck" });
+    causes.push({ fd: delta, text: b.s === null ? (g.need.plan.loan?.why === "full" ? "you have all the loans your credit allows, so it's cash only" : "the lender won't finance this truck anymore, so it's cash only") : "the lender now finances this truck" });
   } else {
     const shareFd = a.s !== null && b.s !== null ? b.b * (1 - b.k) * (b.s - a.s) : 0;
     const taxFd = b.nt - a.nt;
@@ -259,6 +259,16 @@ export interface Goal {
 const cashOf = (w: World, c: Company): number => w.ledger.balance(companyAccount(c.id));
 const keyOf = (x: ShownTruck): string => x.open;
 
+/** What a goal still needs: a truck's to the cent, 0 exactly when the company can buy it now (figures.ts truckNeed). */
+export const leftOf = (g: Goal): number => g.need?.shortFd ?? Math.max(0, g.ofFd - g.haveFd);
+/** The same in whole FD, as the screens say it (figures.ts TruckNeed.toGoFd). */
+export const toGoOf = (g: Goal): number => g.need?.toGoFd ?? wholeUp(leftOf(g));
+/** "X of Y FD": what the company has and what the goal takes, the first rounded down and the second up while it is short. */
+export const ofGoal = (g: Goal, short: boolean): [string, string] => {
+  const have = Math.min(g.haveFd, g.ofFd);
+  return short ? [fdDown(have), fdUp(g.ofFd)] : [fdFull(have), fdFull(g.ofFd)];
+};
+
 export function truckGoal(w: World, c: Company, x: ShownTruck, replacing: boolean): Goal {
   // The one figure (figures.ts truckNeed): what the truck takes at signing, by its parts; the cushion is advice beside it.
   const tn = truckNeed(w, c, x, replacing);
@@ -335,7 +345,7 @@ export function storeChoice(scope: string, key: string | null): void {
 export function nextGoal(w: World, c: Company, chosen: string | null): { goal: Goal | null; choices: Goal[]; chosen: boolean; ordered: { dueDay: number; due: boolean } | null } {
   const ordered = orderedFirstTruck(w, c);
   if (ordered) return { goal: null, choices: [], chosen: false, ordered };
-  const running = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length + ordersOf(w, c.id).length;
+  const running = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length + tractorOrdersOf(w, c.id).length;
   const leased = (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
   if (!leased && running >= truckCap(w, c)) return { goal: afterTrucks(w, c), choices: [], chosen: false, ordered: null };
   const { all, pick } = truckChoices(w, c);
@@ -349,12 +359,12 @@ export function nextGoal(w: World, c: Company, chosen: string | null): { goal: G
  */
 export function nearerGoal(w: World, c: Company, g: Goal): Goal | null {
   if (g.kind !== "truck") return null;
-  const left = g.ofFd - g.haveFd;
+  const left = leftOf(g);
   let best: Goal | null = null;
   for (const x of truckChoices(w, c).all) {
     if (x.key === g.key || !x.sound || x.eq !== g.eq) continue;
-    const l = x.ofFd - x.haveFd;
-    if (l < left * 0.9 - 0.5 && (!best || l < best.ofFd - best.haveFd)) best = x;
+    const l = leftOf(x);
+    if (l < left * 0.9 - 0.5 && (!best || l < leftOf(best))) best = x;
   }
   return best;
 }
@@ -363,7 +373,7 @@ export function nearerGoal(w: World, c: Company, g: Goal): Goal | null {
  * The gap to the next truck, as every screen says it: what the default goal (the first-truck card's own pick, Money's
  * unless the player aims elsewhere) still needs, and the goal. Null with no truck for sale.
  */
-export function goalGap(w: World, c: Company): { gapFd: number; goal: Goal } | null {
+export function goalGap(w: World, c: Company): { gapFd: number; toGoFd: number; goal: Goal } | null {
   const g = truckChoices(w, c).pick;
-  return g ? { gapFd: Math.max(0, g.ofFd - g.haveFd), goal: g } : null;
+  return g ? { gapFd: leftOf(g), toGoFd: toGoOf(g), goal: g } : null;
 }

@@ -1217,15 +1217,26 @@ export const DEALER = {
   deposit: "Your lease deposit",
   depositValue: (fd: string) => `${fd} FD, counted toward the price`,
   now: "Cash needed now",
+  /** An early order's taxes, in its confirm: the sales tax, and the new equipment tax where it owes one. */
+  earlyTaxes: (sales: string, newTax: string | null) => (newTax === null ? `The cost includes ${sales} FD in sales tax.` : `The cost includes ${sales} FD in sales tax and ${newTax} FD in new equipment tax.`),
+  /** The loan written on less than the price (equipmentFinance.purchase.loanOnValue): the part it is written on, and the rest. */
+  lentOn: (lent: string, rest: string) => `The lender counts only ${lent} FD of this price, because that's about what the truck is worth. You pay the other ${rest} FD in cash, on top of the down payment.`,
   buyLoan: (fd: string) => `Buy on a loan · ${fd} FD now`,
   missed: (n: number) => `If you miss ${n} payments in a row, the lender takes the truck.`,
   cancel: "Not now",
   whyCash: (have: string, need: string, dep = "") => `You have ${have} FD${dep}. It costs ${need} FD with tax.`,
   whyAsk: (have: string, ask: string) => `You have ${have} FD. The seller is asking ${ask} FD.`,
   whyLoan: (need: string, have: string, dep = "") => `A loan takes ${need} FD now for the down payment, stake and tax. You have ${have} FD${dep}.`,
+  whyLoanRest: (need: string, have: string) => `A loan takes ${need} FD now for the down payment, the stake, the tax and the part of the price the loan doesn't cover. You have ${have} FD.`,
   whyLoans: (n: number) => `With your credit, the lender gives you ${n} loans at most.`,
+  whyReplacing: "The truck that replaces your lease is already on order.",
   whyLotEmpty: "The used lot is empty this week.",
   whySupply: "The factory has none left this month.",
+  /** Trucks are left, and each is kept for a company's first (world.ts starterReserve). */
+  whySupplyHeld: "The trucks left this month are set aside for first-time buyers.",
+  /** The price's explanation, for a company whose fleet size (scale.ts) or staking lock takes something off it. */
+  fleetOff: (share: string, trucks: number) => `The game's dealer takes ${share} off a new truck for your fleet of ${trucks} trucks.`,
+  lockOff: (share: string, more: boolean) => `Your staking lock takes up to ${share}${more ? " more" : ""} off at the game's dealer and its used lot.`,
   whyYard: "Your yard can't fit another trailer.",
   withDeposit: ", counting your deposit",
 };

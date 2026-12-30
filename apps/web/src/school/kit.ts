@@ -805,7 +805,7 @@ export function loanItem(w: World, c: Company, floor?: Floor): FloorItem | null 
   for (const f of floors)
     for (const it of items[f]) {
       if (!(it.kind === "lot" || it.kind === "listing" || (it.kind === "new" && w.cfg.assets.enabled))) continue;
-      const way = payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, it.block, "loan", it.shown ? buyingNew(w, it.shown.route, it.shown.spec, it.price) : undefined);
+      const way = payWay(w, c, it.price, onLease, it.shown?.col ?? NEW_TRUCK, it.block, "loan", it.shown ? buyingNew(w, c, it.shown.route, it.shown.spec, it.price, it.shown.sale) : undefined, it.shown?.sale);
       if (way.loanOn && way.mode === "loan") return it;
     }
   return null;

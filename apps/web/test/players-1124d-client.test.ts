@@ -8,7 +8,7 @@ import { DISPATCHER } from "../src/copy.js";
 import { PENDING } from "../src/copy-pending.js";
 import { breakdown } from "../src/explain.js";
 import { firstTruckLine } from "../src/figures.js";
-import { fdFull } from "../src/format.js";
+import { fdUp } from "../src/format.js";
 import { TestGame } from "../src/game.js";
 import { payProfit, wholeLine, type PayLine } from "../src/rolling.js";
 import { keyOwnedByField, Switch } from "../src/ui/fields.js";
@@ -161,10 +161,10 @@ describe("item 5: the first-truck card names one goal", () => {
     t.depositFd = 1249;
     const f = firstTruckLine(w, c);
     if (f && !f.met && f.progressOf && depositCredit(w, c) >= 0.5 && f.verdict.startsWith("Not yet: buy once")) {
-      expect(f.verdict).toBe(PENDING.soundNotYetHeld(fdFull(Math.round(f.progressOf.ofFd))));
+      expect(f.verdict).toBe(PENDING.soundNotYetHeld(fdUp(f.progressOf.ofFd)));
     }
     t.depositFd = was;
-    expect(src("figures.ts")).toContain("? PENDING.soundNotYetHeld(fdFull(Math.round(atAll)))");
+    expect(src("figures.ts")).toContain("? PENDING.soundNotYetHeld(fdUp(atAll))");
   }, 120_000);
 });
 

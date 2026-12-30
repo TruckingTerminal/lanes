@@ -7,7 +7,7 @@ import { bidFieldWhy, bidOfField, daysOffLeft } from "../src/board.js";
 import { PENDING } from "../src/copy-pending.js";
 import { ASIDE_KEEP, ASIDE_KEY, cleanAside, formOf, keepAside, ordersFrom, readAside } from "../src/dispatcherform.js";
 import { firstTruckLine } from "../src/figures.js";
-import { fdFull, hhmm, shortDate, weekday } from "../src/format.js";
+import { fdFull, hhmm, shortDate, weekday, wholeDown, wholeUp } from "../src/format.js";
 import { DISPATCHER_ORDERS, PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { guidePages } from "../src/guide.js";
 import { lastSettled, noteSettled } from "../src/payday.js";
@@ -231,7 +231,7 @@ describe("item 10: figures that disagree are one figure or labelled apart", () =
     if (f && f.progressOf && f.progress !== null) {
       expect(f.progress).toBeCloseTo(Math.min(1, f.progressOf.haveFd / f.progressOf.ofFd), 9);
       expect(f.progressOf.ofFd - f.progressOf.haveFd).toBeCloseTo(f.gapFd, 6);
-      expect(f.figure).toBe(PENDING.soundName(fdFull(Math.round(f.gapFd))));
+      expect(f.figure).toBe(PENDING.soundName(fdFull(wholeUp(f.progressOf!.ofFd) - wholeDown(f.progressOf!.haveFd))));
     }
     expect(src("ui", "FirstTruckCard.tsx")).toContain("PENDING.soundProgressOf(");
   }, 120_000);

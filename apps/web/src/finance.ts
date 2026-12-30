@@ -1,13 +1,26 @@
 import type { Equipment, TractorTier } from "@lanes/config";
 import {
   activeLoanOn,
+  availableSupplyFor,
   bestSource,
+  cashWith,
+  dealerPrice,
+  financeBlock,
+  lentOnFd,
+  listPrice,
+  loanLandsFd,
+  ordersOf,
+  ownsTruck,
+  peekDiscount,
+  postedFd,
+  scaleDiscount,
   collateralOf,
   lotSpec,
   NEW_TRUCK,
   type Collateral,
   listingBlock,
   lotPrice,
+  npcDealerDays,
   npcDealerMult,
   companyAccount,
   financedBase,
@@ -31,6 +44,7 @@ import {
   tripCost,
   truckValue,
   type Company,
+  type Listing,
   type Loan,
   type PurchaseLoan,
   type Truck,
@@ -72,8 +86,8 @@ export function monthOfCosts(w: World, c: Company): number {
   const run = tripCost(w.cfg, truck, fuelPrice(w), MILES_PER_MONTH, loaded);
   const running = run.fuel + run.wages + run.maintenance + run.insurance;
   const k = w.cfg.equipmentFinance.purchase;
-  const price = bestSource(w, c.id, "rig", "workhorse", "van").price;
-  const plan = k.enabled ? buyPlan(w, c, price, false, NEW_TRUCK, newPartsOf(w, "rig", "workhorse", "van", price)) : null;
+  const src = rigSource(w, c, "rig", "workhorse", "van");
+  const plan = k.enabled ? buyPlan(w, c, src.price, false, NEW_TRUCK, sourceParts(w, c.id, src, "rig", "workhorse", "van"), saleOf(w, src, "rig", "workhorse", "van")) : null;
   const weeks = w.cfg.time.daysPerMonth / 7;
   return running + (plan?.loan ? plan.loan.weekly * weeks : 0);
 }
@@ -194,22 +208,77 @@ export const equipmentWeekly = (w: World, fd: number): number => fd / w.cfg.equi
 export { contractOn };
 
 /**
+ * Where a truck is bought, for what the rules read beside its price (actions.ts buy_asset, buy_listing): a person's
+ * dealership (its business id), a listing, an early delivery's fee, and what the unit is worth to the lender where its
+ * seller sets the price (equipmentFinance.purchase.loanOnValue). None of it for the game's own dealer and used lot.
+ */
+export interface Sale {
+  dealershipId?: number;
+  listing?: boolean;
+  worthFd?: number;
+  earlyFd?: number;
+}
+/** A new rig or a tractor alone from this source: a dealership's is worth the game dealer's list price, as the lender reads it. */
+export const saleOf = (w: World, src: Pick<Source, "dealershipId">, kind: "rig" | "tractor", tier: TractorTier, type: Equipment): Sale | undefined =>
+  src.dealershipId ? { dealershipId: src.dealershipId, worthFd: listPrice(w, kind, tier, type) } : undefined;
+/** A listed truck: worth its value, its trailer with it when it goes along. */
+export const saleOfListing = (w: World, l: Pick<Listing, "truckId">): Sale => ({ listing: true, worthFd: truckValue(w, w.trucks[l.truckId - 1]!) });
+/** A buy order's sale, from the order itself. */
+export function saleFor(w: World, a: Extract<Action, { type: "buy_asset" }> | Extract<Action, { type: "buy_listing" }>): Sale | undefined {
+  if (a.type === "buy_listing") {
+    const l = w.listings[a.listingId - 1];
+    return l && l.truckId > 0 ? saleOfListing(w, l) : undefined;
+  }
+  return a.dealershipId ? saleOf(w, { dealershipId: a.dealershipId }, w.cfg.assets.enabled && a.tractorOnly ? "tractor" : "rig", a.tier, a.trailer) : undefined;
+}
+
+/** What the game's own dealer and used lot charge this company for a truck at this price: less its staking lock's discount, as actions.ts buy_asset works it out. */
+const lessLock = (w: World, c: Company, priceFd: number): number => priceFd - peekDiscount(w, c, priceFd);
+/** The used lot's price for a Workhorse with this trailer, as this company pays it. */
+export const lotAsk = (w: World, c: Company, trailer: Equipment): number => lessLock(w, c, lotPrice(w, "workhorse", trailer) * npcDealerMult(w));
+/** The cheapest place to buy a new rig or a tractor alone (bestSource), the game's dealer at what it charges this company: a fleet's discount (scale.ts) and a staking lock's off its list. */
+export function rigSource(w: World, c: Company, kind: "rig" | "tractor", tier: TractorTier, type: Equipment): Source {
+  const src = bestSource(w, c.id, kind, tier, type);
+  const game: Source = { dealershipId: 0, price: lessLock(w, c, listPrice(w, kind, tier, type) * npcDealerMult(w) * (1 - scaleDiscount(w, c))), days: npcDealerDays(w) };
+  // A dealership under the game dealer's list isn't the cheaper of the two when this company's discounts bring that under it.
+  return src.dealershipId && !(game.price <= src.price && rigLeft(w, c, game, kind, tier, type)) ? src : game;
+}
+/** A new truck from this source is there to order: a dealership's stock, or the game dealer's supply with the part of it kept for first trucks (world.ts availableSupplyFor). */
+export function rigLeft(w: World, c: Company, src: Pick<Source, "dealershipId">, kind: "rig" | "tractor", tier: TractorTier, type: Equipment): boolean {
+  if (src.dealershipId) return true;
+  const first = !(w.trucksByCompany.get(c.id) ?? []).some((t) => ownsTruck(w, t)) && ordersOf(w, c.id).length === 0;
+  return availableSupplyFor(w, kind, tier, type, first) > 0;
+}
+/** None left for this company, and some set aside for companies buying their first truck (world.ts starterReserve). */
+export const rigHeld = (w: World, c: Company, src: Pick<Source, "dealershipId">, kind: "rig" | "tractor", tier: TractorTier, type: Equipment): boolean =>
+  !rigLeft(w, c, src, kind, tier, type) && availableSupplyFor(w, kind, tier, type, true) > 0;
+/** The game dealer's price with assets off: its one price for the rig, less the same discounts. */
+export const plainAsk = (w: World, c: Company, tier: TractorTier, trailer: Equipment): number => lessLock(w, c, dealerPrice(w, { tier, trailer }) * npcDealerMult(w) * (1 - scaleDiscount(w, c)));
+
+/**
  * Buying a truck at a price (the Dealer, QA's Finance replay): what cash pays and what a purchase loan pays, from the
- * engine's own arithmetic (actions.ts buy_asset, purchaseLoans.ts financedCashNeed, salesTax.ts). Replacing the lessor's
- * truck, its deposit credit counts toward either (world.ts releaseDepositFor).
+ * engine's own arithmetic and checks (actions.ts buy_asset and buy_listing, purchaseLoans.ts financeBlock, ledger.ts
+ * postedFd). Replacing the lessor's truck, its deposit credit counts toward either (world.ts releaseDepositFor), but not
+ * at a person's dealership, where the lease keeps it until the truck arrives.
  */
 export interface BuyPlan {
   price: number;
   tax: number;
   /** costs.newEquipmentTax on what is bought new (engine newEquipmentTax.ts): each part, the total and why a part owes none. */
   newTax: NewEquipmentTax;
-  /** The cash a purchase for cash needs, and whether the company has it. */
+  /** An early delivery's fee, 0 with none. */
+  earlyFd: number;
+  /** The least cash a purchase for cash goes through with, to the cent, and whether the company has it. */
   cashNeed: number;
   cashOk: boolean;
   /** What the company can put toward it: cash, plus the lease deposit when the truck replaces the lessor's. */
   have: number;
-  /** The loan: offered when the rule allows one; its numbers (`taxInFd`, the new-equipment tax written into it); why it can't, if it can't. */
-  loan: { down: number; taxInFd: number; loanFd: number; stake: number; weekly: number; termWeeks: number; weeklyRate: number; cashNeed: number; ok: boolean; why: string | null } | null;
+  /**
+   * The loan: offered when the rule allows one; its numbers (`taxInFd`, the new-equipment tax written into it; `lentOnFd`,
+   * the part of the price it is written on, and `restFd`, the rest, which is paid in cash; `cashNeed`, the least cash it
+   * goes through with, to the cent); why it can't, if it can't.
+   */
+  loan: { down: number; taxInFd: number; lentOnFd: number; restFd: number; loanFd: number; stake: number; weekly: number; termWeeks: number; weeklyRate: number; cashNeed: number; ok: boolean; why: "full" | "short" | null } | null;
   /** The lease deposit counted toward it (replacing the lessor's truck), and the cash out of pocket now after it. */
   deposit: number;
   cashNowFd: number;
@@ -217,47 +286,85 @@ export interface BuyPlan {
   /** equipmentFinance.purchase.collateral: the lender won't finance this truck (its age or miles): cash only, and why. */
   cashOnly: string | null;
 }
+const cents = (fd: number): number => Math.round(fd * 100) / 100;
+/** The least whole cents at or over an amount, as a balance held in cents compares with it. */
+function centsUp(fd: number): number {
+  let n = Math.ceil(fd * 100);
+  while ((n - 1) / 100 >= fd) n--;
+  while (n / 100 < fd) n++;
+  return n / 100;
+}
 /**
  * A purchase's figures, for cash and on a loan. `truck` is what the lender reads with collateral on (engine
  * purchaseLoans.ts): a listing's truck, the used lot's rig, a new one; past its caps there is no loan (`cashOnly`).
+ * `sale`: where it is bought (Sale); left out, the game's own dealer or used lot.
  */
-export function buyPlan(w: World, c: Company, price: number, replacing: boolean, truck?: Collateral, buying?: NewParts): BuyPlan {
+export function buyPlan(w: World, c: Company, price: number, replacing: boolean, truck?: Collateral, buying?: NewParts, sale?: Sale): BuyPlan {
   const newTax = newEquipmentTaxOn(w, c, buying?.tractorFd ?? 0, buying?.trailerFd ?? 0);
   const tax = salesTaxOn(w, price);
-  const taxes = tax + newTax.totalFd;
-  const have = w.ledger.balance(companyAccount(c.id)) + (replacing ? depositCredit(w, c) : 0);
+  const earlyFd = sale?.earlyFd ?? 0;
+  const deposit = replacing && !sale?.dealershipId ? depositCredit(w, c) : 0;
+  const have = cashWith(w, c.id, deposit);
+  // What the purchase posts, each charge to the cent: a listing's price in its two parts, the market's fee and the seller's
+  // (market.ts listingBlock).
+  const feeFd = sale?.listing ? price * w.cfg.usedMarket.feePct : 0;
+  const cashNeed = sale?.listing ? postedFd(feeFd, price - feeFd, tax) : postedFd(price, tax, newTax.totalFd, earlyFd);
+  // A dealership owner's own stock that owes nothing is taken whatever its cash (dealerships.ts stockBlock).
+  const cashOk = have >= cashNeed || (!!sale?.dealershipId && cashNeed <= 0);
   const k = w.cfg.equipmentFinance.purchase;
+  const worth = sale?.worthFd;
+  const lentFd = lentOnFd(w, price, worth);
   let loan: BuyPlan["loan"] = null;
   let cashOnly: string | null = null;
   if (k.enabled) {
     const t = purchaseTerms(w, c, truck);
     if (t.declined) cashOnly = t.declined;
-    else {
+    else if (lentFd > 0.01) {
       // costs.newEquipmentTax.financed: the tax on new trucks and trailers is in the loan with the price (purchaseLoans.ts).
-      const base = financedBase(w, c, price, buying);
+      const base = financedBase(w, c, price, buying, worth);
       const loanFd = base * (1 - t.downShare);
-      const need = financedCashNeed(w, c, price, truck, buying);
+      // The cash that signs the loan, and the cash that pays every charge once the loan has landed.
+      const landsFd = loanLandsFd(w, c, price, truck, buying, worth);
+      const need = Math.max(centsUp(financedCashNeed(w, c, price, truck, buying, worth)), cents(Math.max(cashNeed, postedFd(price, tax, newTax.totalFd)) - landsFd));
       const full = openPurchaseLoans(w, c.id).length >= t.maxLoans;
+      const ok = financeBlock(w, c, price, deposit, truck, buying, worth) === null && cashWith(w, c.id, deposit + landsFd) >= cashNeed;
       loan = {
         down: base * t.downShare,
-        taxInFd: base - price,
+        taxInFd: base - lentFd,
+        lentOnFd: lentFd,
+        restFd: price - lentFd,
         loanFd,
         stake: loanFd * k.stakeShare,
         weekly: loanFd / t.termWeeks + loanFd * t.weeklyRate,
         termWeeks: t.termWeeks,
         weeklyRate: t.weeklyRate,
         cashNeed: need,
-        ok: !full && have >= need,
-        why: full ? "full" : have >= need ? null : "short",
+        ok,
+        why: full ? "full" : ok ? null : "short",
       };
     }
   }
   // The engine releases the deposit into cash before it takes the price or the loan's cash (world.ts releaseDepositFor),
   // so what leaves the player's pocket now is the need less the deposit (QA's Dealer replay: the sheet said "applied"
   // and still counted it).
-  const deposit = replacing ? depositCredit(w, c) : 0;
-  return { price, tax, newTax, cashNeed: price + taxes, cashOk: have >= price + taxes, have, loan, deposit, cashNowFd: Math.max(0, price + taxes - deposit), loanNowFd: loan ? Math.max(0, loan.cashNeed - deposit) : null, cashOnly };
+  return { price, tax, newTax, earlyFd, cashNeed, cashOk, have, loan, deposit, cashNowFd: Math.max(0, cents(cashNeed - deposit)), loanNowFd: loan ? Math.max(0, cents(loan.cashNeed - deposit)) : null, cashOnly };
 }
+
+/** The part of the price a loan is written on and the rest, in whole FD that add up to the price as it is shown. */
+export function lentWords(l: NonNullable<BuyPlan["loan"]>): [string, string] {
+  const price = Math.round(l.lentOnFd + l.restFd);
+  const rest = Math.max(1, Math.round(l.restFd));
+  return [fdFull(price - rest), fdFull(rest)];
+}
+
+/** The loan of a plan the company may still take: none where its credit allows no further loan. */
+export const openLoan = (p: BuyPlan): BuyPlan["loan"] => (p.loan && p.loan.why !== "full" ? p.loan : null);
+/** What a purchase takes in cash today, before the deposit counts: on the loan where one is open to the company, else the full price. */
+export const planNeed = (p: BuyPlan): number => openLoan(p)?.cashNeed ?? p.cashNeed;
+/** The same after the deposit. */
+export const planNowFd = (p: BuyPlan): number => (openLoan(p) ? p.loanNowFd! : p.cashNowFd);
+/** What the company is still short of for it, to the cent; 0 where the purchase goes through, for cash or on the loan. */
+export const planShortFd = (p: BuyPlan): number => (p.cashOk || p.loan?.ok ? 0 : Math.max(0, cents(planNeed(p) - p.have)));
 
 /** What the new-equipment tax reads on a buy order: a new rig's or tractor's parts (a dealership's stock, else the price split by list); none for the used lot, a listing or dollars. */
 export function newPartsFor(w: World, c: Company, a: Extract<Action, { type: "buy_asset" }> | Extract<Action, { type: "buy_listing" }>, price: number): NewParts | undefined {
@@ -273,7 +380,7 @@ export function newPartsFor(w: World, c: Company, a: Extract<Action, { type: "bu
  */
 export function trailerBuy(w: World, c: Company, src: Source, type: Equipment, sales: string): { needFd: number; lines: [string, string][] | null } {
   const p = buyPlan(w, c, src.price, false, undefined, sourceParts(w, c.id, src, "trailer", "workhorse", type));
-  return newEquipmentTaxLive(w) ? { needFd: p.cashNeed, lines: taxLines(w, p, sales) } : { needFd: src.price, lines: null };
+  return newEquipmentTaxLive(w) ? { needFd: p.price + p.tax + p.newTax.totalFd, lines: taxLines(w, p, sales) } : { needFd: src.price, lines: null };
 }
 
 /** The buy sheet's words for the tax on new trucks and trailers (Jeff, 2026-12-17). */
@@ -281,6 +388,8 @@ const NEW_TAX = {
   name: "New equipment tax",
   first: "your first new truck",
   inLoan: ", in the loan",
+  /** A loan written on less than the price takes that part's share of the tax; the rest of it is cash now. */
+  partInLoan: (fd: string) => `, ${fd} FD of it in the loan`,
   scrapTruck: (day: string) => `you scrapped a truck on ${day}`,
   scrapTrailer: (day: string) => `you scrapped a trailer on ${day}`,
   noneOn: (part: string, why: string) => `none on the ${part}, because ${why}`,
@@ -310,27 +419,29 @@ export function taxLines(w: World, p: BuyPlan, sales: string, onLoan = false): [
     if (t) reasons.push(tractor && trailer && !both ? NEW_TAX.noneOn("tractor", t) : t);
     if (r) reasons.push(tractor && trailer && !both ? NEW_TAX.noneOn("trailer", r) : r);
   }
+  const taxInFd = p.loan?.taxInFd ?? 0;
   // Whole FD, as the sheet's sums beside them (the test players of 2026-12-21: "k" figures that should add up).
-  const value = `${fdFull(q.totalFd)} FD${onLoan && (p.loan?.taxInFd ?? 0) > 0.5 ? NEW_TAX.inLoan : ""}${reasons.length ? `: ${reasons.join("; ")}` : ""}`;
+  const value = `${fdFull(q.totalFd)} FD${onLoan && taxInFd > 0.5 ? (q.totalFd - taxInFd > 0.5 ? NEW_TAX.partInLoan(fdFull(taxInFd)) : NEW_TAX.inLoan) : ""}${reasons.length ? `: ${reasons.join("; ")}` : ""}`;
   return [
     [sales, `${fdFull(p.tax)} FD`],
     [NEW_TAX.name, value],
   ];
 }
 
+/** A new rig the page prices, and the dealership it comes from (0: the game's dealer). */
+export type NewRig = { price: number; tier: TractorTier; trailer: Equipment; days: number; dealershipId: number };
 /**
  * The cheapest new rig the company could order today: from a player dealership's stock, or the NPC dealer while the
- * factory has the tractor and the trailer (the Dealer's "The factory has none left this month" otherwise). Null if none.
+ * factory has the tractor and the trailer (rigLeft: none left, or the rest set aside for first trucks, otherwise). Null if none.
  */
 /** `only`: the cheapest pulling this trailer (the first-truck verdict prices the company's own freight). */
-export function cheapestNewRig(w: World, c: Company, only?: Equipment): { price: number; tier: TractorTier; trailer: Equipment; days: number } | null {
-  let best: { price: number; tier: TractorTier; trailer: Equipment; days: number } | null = null;
+export function cheapestNewRig(w: World, c: Company, only?: Equipment): NewRig | null {
+  let best: NewRig | null = null;
   for (const tier of ["workhorse", "highwayPro", "flagship"] as const) {
     for (const trailer of only ? [only] : (["van", "reefer", "flatbed"] as const)) {
-      const src = bestSource(w, c.id, "rig", tier, trailer);
-      const left = src.dealershipId ? true : w.supply.tractor[tier] > 0 && w.supply.trailer[trailer] > 0;
+      const src = rigSource(w, c, "rig", tier, trailer);
       // `days`: its source's wait (a player dealership's stock, or the NPC dealer's queue), for the first-truck figure's date.
-      if (left && (!best || src.price < best.price)) best = { price: src.price, tier, trailer, days: src.days };
+      if (rigLeft(w, c, src, "rig", tier, trailer) && (!best || src.price < best.price)) best = { price: src.price, tier, trailer, days: src.days, dealershipId: src.dealershipId };
     }
   }
   return best;
@@ -344,8 +455,8 @@ export function cheapestNewRig(w: World, c: Company, only?: Equipment): { price:
  */
 export function firstTruckRoute(w: World, c: Company): { route: "lot" | "listing" | "loan" | "short" | "none"; listing: { truckId: number; askFd: number } | null; need: number; have: number; restockDay: number } {
   const replacing = (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
-  const can = (price: number, truck: Collateral) => {
-    const p = buyPlan(w, c, price, replacing, truck);
+  const can = (price: number, truck: Collateral, sale?: Sale) => {
+    const p = buyPlan(w, c, price, replacing, truck, undefined, sale);
     return p.cashOk || Boolean(p.loan?.ok);
   };
   const today = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
@@ -355,13 +466,13 @@ export function firstTruckRoute(w: World, c: Company): { route: "lot" | "listing
   const restockDay = d + 1;
   // A new rig only while the factory or a dealership has one (QA's phone check: the line offered a sold-out Workhorse).
   const rig = cheapestNewRig(w, c);
-  const newPlan = rig ? buyPlan(w, c, rig.price, replacing, NEW_TRUCK, newPartsOf(w, "rig", rig.tier, rig.trailer, rig.price)) : null;
+  const newPlan = rig ? buyPlan(w, c, rig.price, replacing, NEW_TRUCK, sourceParts(w, c.id, rig, "rig", rig.tier, rig.trailer), saleOf(w, rig, "rig", rig.tier, rig.trailer)) : null;
   const cashNow = w.ledger.balance(companyAccount(c.id));
-  const base = { need: newPlan ? (newPlan.loanNowFd ?? newPlan.cashNowFd) : 0, have: cashNow, restockDay };
-  if (w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0 && can(lotPrice(w, "workhorse", "van") * npcDealerMult(w), collateralOf(w, lotSpec(w, "van")))) return { route: "lot", listing: null, ...base };
+  const base = { need: newPlan ? planNowFd(newPlan) : 0, have: cashNow, restockDay };
+  if (w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0 && can(lotAsk(w, c, "van"), collateralOf(w, lotSpec(w, "van")))) return { route: "lot", listing: null, ...base };
   // A listing counts when nothing but cash would refuse it (listingBlock with cash set aside) and the cash is there.
   const listings = w.listings
-    .filter((l) => l.status === "open" && l.truckId > 0 && listingBlock(w, c.id, l.id, Infinity) === null && can(l.askFd, collateralOf(w, w.trucks[l.truckId - 1]!)))
+    .filter((l) => l.status === "open" && l.truckId > 0 && listingBlock(w, c.id, l.id, Infinity) === null && can(l.askFd, collateralOf(w, w.trucks[l.truckId - 1]!), saleOfListing(w, l)))
     .sort((a, b) => a.askFd - b.askFd);
   if (listings[0]) return { route: "listing", listing: { truckId: listings[0].truckId, askFd: listings[0].askFd }, ...base };
   if (!newPlan) return { route: "none", listing: null, ...base };

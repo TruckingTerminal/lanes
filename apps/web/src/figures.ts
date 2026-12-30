@@ -1,16 +1,16 @@
 import { economyConfig, type Equipment } from "@lanes/config";
 import { contractOn, contractRatingBlock, contractRoom, contractSlots, isLocal, localShare } from "@lanes/engine";
-import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, lotPrice, maintenancePerMile, npcDealerMult, opsCap, ordersOf, ownerDrawFd, purchaseTerms, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
+import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, lotDeliveryDays, lotSpec, NEW_TRUCK, type Collateral, fuelPrice, layerOpen, locksOn, maintenancePerMile, opsCap, ordersOf, ownerDrawFd, purchaseTerms, resting, tripCost, truckValue, windUpFd, yardTrucks, type Company, type Listing, type Truck, type TruckSpec, type World } from "@lanes/engine";
 import { boardRows, type BoardRow } from "./board.js";
-import { newPartsOf, type NewParts } from "@lanes/engine";
-import { buyPlan, cheapestNewRig, loanRows, MILES_PER_MONTH } from "./finance.js";
+import { sourceParts, tractorOrdersOf, type NewParts } from "@lanes/engine";
+import { buyPlan, type BuyPlan, cheapestNewRig, loanRows, lotAsk, MILES_PER_MONTH, openLoan, planNeed, planNowFd, planShortFd, saleOf, saleOfListing, type Sale } from "./finance.js";
 import { fuelTaxSoFar, invoices, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
 import { DISTRICT } from "./copy-district.js";
 import { placeName, sectionOf } from "./placewords.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
-import { fdFull, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
+import { fdFull, fdUp, wholeDown, wholeUp, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
 
 /**
  * The figures Julia computes (specs/guidance.md, section 4): read from the world and the company, saving nothing, with
@@ -59,7 +59,7 @@ export function fleetCaps(w: World, c: Company): FleetCaps {
   if (Number.isFinite(ops)) rows.push({ kind: "managers", n: ops });
   rows.push({ kind: "company", n: w.cfg.company.maxTrucks });
   const binding = rows.reduce((a, b) => (b.n < a.n ? b : a));
-  const running = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length + ordersOf(w, c.id).length;
+  const running = (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired").length + tractorOrdersOf(w, c.id).length;
   return { cap: binding.n, running, binding, others: rows.filter((r) => r !== binding) };
 }
 
@@ -271,9 +271,9 @@ export function debtCountdown(w: World, c: Company): { n: number; of: number; ne
  * (firstTruckLine), and the Dealer opens on it (tabs.ts firstTruckAffordable), so the number and the opening never
  * disagree. holdFd, guide.gapCushionWeeks of the company's spending, is Julia's advice under it, never in it.
  */
-/** costs.newEquipmentTax: what a truck the page prices would buy new, for its tax (a new rig's parts by list; a used one, none). */
-export const buyingNew = (w: World, route: "lot" | "listing" | "new", spec: Pick<TruckSpec, "tier" | "trailer">, priceFd: number): NewParts | undefined =>
-  route === "new" ? newPartsOf(w, "rig", spec.tier, spec.trailer, priceFd) : undefined;
+/** costs.newEquipmentTax: what a truck the page prices would buy new, for its tax (a new rig's parts by list, or a dealership's stock as its `sale` says; a used one, none). */
+export const buyingNew = (w: World, c: Company, route: "lot" | "listing" | "new", spec: Pick<TruckSpec, "tier" | "trailer">, priceFd: number, sale?: Sale): NewParts | undefined =>
+  route === "new" ? sourceParts(w, c.id, { dealershipId: sale?.dealershipId ?? 0, price: priceFd, days: 0 }, "rig", spec.tier, spec.trailer) : undefined;
 
 /**
  * What a truck needs in cash at signing, to the FD, with its parts: the one figure the Dealer, its Why, Money, Help, What
@@ -285,8 +285,12 @@ export const buyingNew = (w: World, route: "lot" | "listing" | "new", spec: Pick
  */
 export interface TruckNeed {
   priceFd: number;
-  /** The cash it takes at signing, the sum of `parts`. */
+  /** The least cash it goes through with, to the cent: the sum of `parts`, each charge rounded as the ledger posts it. */
   grossFd: number;
+  /** What the company is still short of for it, to the cent (finance.ts planShortFd); 0 where the purchase goes through now. */
+  shortFd: number;
+  /** The same in whole FD, as every screen says it: the need rounded up less what the company has rounded down, so at least 1 when short. */
+  toGoFd: number;
   parts: [string, number][];
   /** Held toward it (the lease deposit), and the cash still to find after it. */
   depositFd: number;
@@ -296,7 +300,7 @@ export interface TruckNeed {
   downParts: { credit: number; age: number; miles: number; newBusiness: number } | null;
   /** The down payment's share in words with its parts ("24% down: 14% for your credit, 10% as a new business."), where it has more than the credit's. */
   downLine: string | null;
-  /** What the loan is written on (the price, and the new equipment tax where the loan carries it), and the stake's share of the loan. */
+  /** What the loan is written on (the price, or the part of it the lender lends on, and the new equipment tax where the loan carries it), and the stake's share of the loan. */
   baseFd: number;
   stakeShare: number;
   salesTaxFd: number;
@@ -306,29 +310,35 @@ export interface TruckNeed {
   cashOnly: string | null;
   plan: ReturnType<typeof buyPlan>;
 }
-export function truckNeed(w: World, c: Company, x: { price: number; col: Collateral; route: "lot" | "listing" | "new"; spec: Pick<TruckSpec, "tier" | "trailer"> }, replacing: boolean): TruckNeed {
-  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
-  const loan = plan.loan && !plan.cashOnly ? plan.loan : null;
+export function truckNeed(w: World, c: Company, x: { price: number; col: Collateral; route: "lot" | "listing" | "new"; spec: Pick<TruckSpec, "tier" | "trailer">; sale?: Sale }, replacing: boolean): TruckNeed {
+  const plan = planFor(w, c, x, replacing);
+  const loan = openLoan(plan);
   // costs.newEquipmentTax: its own row, or why this truck owes none; written into the loan it isn't cash now, and its row
   // is the down payment's.
   const q = plan.newTax;
   const inLoan = loan !== null && loan.taxInFd > 0.5;
   const waived = q.tractorWaived;
   const free = waived === "first" ? "none on your first" : waived === "scrap" ? "minus what your scrap covers" : null;
-  const newTaxFd = inLoan ? 0 : q.totalFd;
-  const newTax: [string, number][] = inLoan ? [] : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
+  // A loan written on less than the price carries that part's share of the tax: the rest of it is cash now.
+  const newTaxFd = loan ? Math.max(0, q.totalFd - loan.taxInFd) : q.totalFd;
+  const rest = loan !== null && loan.restFd > 0.005;
+  const newTax: [string, number][] = inLoan ? (newTaxFd > 0.5 ? [["New equipment tax, the part not in the loan", newTaxFd]] : []) : q.totalFd > 0.5 || free ? [[free ? `New equipment tax, ${free}` : "New equipment tax", q.totalFd]] : [];
   const terms = loan ? purchaseTerms(w, c, x.col) : null;
-  const base = loan ? x.price + loan.taxInFd : x.price;
+  const base = loan ? loan.lentOnFd + loan.taxInFd : x.price;
   const share = loan ? loan.down / Math.max(1, base) : null;
   const parts: [string, number][] = loan
-    ? [[`Down payment (${pct(share!)}${inLoan ? " of the price and the new equipment tax" : ""})`, loan.down], ["The lender's stake", loan.stake], ["Sales tax", plan.tax], ...newTax]
+    ? [[`Down payment (${pct(share!)}${rest ? " of the part the lender counts" : inLoan ? " of the price and the new equipment tax" : ""})`, loan.down], ...(rest ? [["The rest of the price, in cash", loan.restFd] as [string, number]] : []), ["The lender's stake", loan.stake], ["Sales tax", plan.tax], ...newTax]
     : [["Price, in cash", x.price], ["Sales tax", plan.tax], ...newTax];
-  const grossFd = parts.reduce((s, p) => s + p[1], 0);
+  const grossFd = planNeed(plan);
+  const shortFd = planShortFd(plan);
+  const haveFd = Math.max(0, cash(w, c)) + plan.deposit;
   const words = share !== null ? downWords(share, terms?.parts ?? null) : null;
   return {
     downLine: words && words !== pct(share!) ? `${words.replace(/^(\d+%):/, "$1 down:")}.` : null,
     priceFd: x.price,
     grossFd,
+    shortFd,
+    toGoFd: shortFd > 0 ? Math.max(wholeUp(grossFd) - wholeDown(haveFd), wholeUp(shortFd)) : 0,
     parts,
     depositFd: plan.deposit,
     needFd: Math.max(0, grossFd - plan.deposit),
@@ -357,38 +367,42 @@ export function downWords(share: number, p: { credit: number; age: number; miles
   return `${pct(share)}: ${pct(p.credit)} for your credit, ${bits.join(", ")}${sum > share + 0.005 ? ", capped at the lender's maximum" : ""}`;
 }
 
+/** A priced truck's plan (finance.ts buyPlan): what it buys new and where it is bought, from its route and sale. */
+const planFor = (w: World, c: Company, x: { price: number; col: Collateral; route: "lot" | "listing" | "new"; spec: Pick<TruckSpec, "tier" | "trailer">; sale?: Sale }, replacing: boolean): BuyPlan =>
+  buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, c, x.route, x.spec, x.price, x.sale), x.sale);
+
 /** The truck a first-truck figure prices (client batch 4): what the Dealer's card names, and its wear for Julia's catch. */
 export type PricedTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay?: number };
 
 export function gapToTruck(w: World, c: Company): { gapFd: number; route: "lot" | "listing" | "new"; needNowFd: number; grossNeedFd: number; depositFd: number; spareFd: number; holdFd: number; truck: PricedTruck | null; priceFd: number; cashOnly: string | null; routes: { truck: PricedTruck; needFd: number; price: number }[] } {
   const replacing = (w.trucksByCompany.get(c.id) ?? []).some((t) => t.lease === "npc");
-  const routes: { route: "lot" | "listing" | "new"; price: number; truck: PricedTruck; col: Collateral }[] = [];
+  const routes: { route: "lot" | "listing" | "new"; price: number; truck: PricedTruck; col: Collateral; sale?: Sale }[] = [];
   const lot = w.cfg.usedMarket.npcLot;
   if (lot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)
-    routes.push({ route: "lot", price: lotPrice(w, "workhorse", "van") * npcDealerMult(w), truck: { route: "lot", spec: { tier: "workhorse", trailer: "van", lease: "owned", odometer: lot.odometer, milesSinceRebuild: lot.milesSinceRebuild, rebuilds: lot.rebuilds }, place: null, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) + lotDeliveryDays(w, replacing) }, col: collateralOf(w, lotSpec(w, "van")) });
+    routes.push({ route: "lot", price: lotAsk(w, c, "van"), truck: { route: "lot", spec: { tier: "workhorse", trailer: "van", lease: "owned", odometer: lot.odometer, milesSinceRebuild: lot.milesSinceRebuild, rebuilds: lot.rebuilds }, place: null, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) + lotDeliveryDays(w, replacing) }, col: collateralOf(w, lotSpec(w, "van")) });
   for (const l of w.listings) {
     if (l.status !== "open" || l.truckId <= 0 || l.sellerId === c.id || l.formerOwnerId === c.id) continue;
     const t = w.trucks[l.truckId - 1]!;
     // A listing changes hands on the purchase (market.ts buyListing): it delivers today.
-    routes.push({ route: "listing", price: l.askFd, truck: { route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) }, col: collateralOf(w, t) });
+    routes.push({ route: "listing", price: l.askFd, truck: { route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) }, col: collateralOf(w, t), sale: saleOfListing(w, l) });
   }
   const rig = cheapestNewRig(w, c);
-  if (rig) routes.push({ route: "new", price: rig.price, truck: { route: "new", spec: { tier: rig.tier, trailer: rig.trailer, lease: "owned", odometer: 0, milesSinceRebuild: 0 }, place: null, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) + rig.days }, col: NEW_TRUCK });
-  let best = { route: "new" as "lot" | "listing" | "new", need: Infinity, gross: Infinity, deposit: 0, truck: null as PricedTruck | null, price: Infinity, cashOnly: null as string | null };
+  if (rig) routes.push({ route: "new", price: rig.price, truck: { route: "new", spec: { tier: rig.tier, trailer: rig.trailer, lease: "owned", odometer: 0, milesSinceRebuild: 0 }, place: null, arrivesDay: Math.floor(w.t / w.cfg.time.gameMinutesPerDay) + rig.days }, col: NEW_TRUCK, sale: saleOf(w, rig, "rig", rig.tier, rig.trailer) });
+  let best = { route: "new" as "lot" | "listing" | "new", need: Infinity, short: Infinity, gross: Infinity, deposit: 0, truck: null as PricedTruck | null, price: Infinity, cashOnly: null as string | null };
   const priced: { truck: PricedTruck; needFd: number; price: number }[] = [];
   for (const r of routes) {
     // equipmentFinance.purchase.collateral: the loan on this truck (a declined one is cash only: its cash figure counts).
-    const p = buyPlan(w, c, r.price, replacing, r.col, buyingNew(w, r.route, r.truck.spec, r.price));
-    const need = p.loanNowFd ?? p.cashNowFd;
+    const p = planFor(w, c, { ...r, spec: r.truck.spec }, replacing);
+    const need = planNowFd(p);
     priced.push({ truck: r.truck, needFd: need, price: r.price });
     // The least cash today; on a tie (the hold covering several trucks, all at 0), the cheapest of them (QA, client
     // batch 5: the card named a 52.2k lot rig over a 10.3k listing). What the route asks before the hold is released into
     // it is the explanation's two rows.
-    if (need < best.need - 0.005 || (need <= best.need + 0.005 && r.price < best.price)) best = { route: r.route, need, gross: p.loan ? p.loan.cashNeed : p.cashNeed, deposit: Math.min(p.deposit, p.loan ? p.loan.cashNeed : p.cashNeed), truck: r.truck, price: r.price, cashOnly: p.cashOnly };
+    if (need < best.need - 0.005 || (need <= best.need + 0.005 && r.price < best.price)) best = { route: r.route, need, short: planShortFd(p), gross: planNeed(p), deposit: Math.min(p.deposit, planNeed(p)), truck: r.truck, price: r.price, cashOnly: p.cashOnly };
   }
   const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
   const have = cash(w, c);
-  return { gapFd: Math.max(0, best.need - have), route: best.route, needNowFd: best.need, grossNeedFd: best.gross, depositFd: best.deposit, spareFd: Math.max(0, have), holdFd: hold, truck: best.truck, priceFd: best.price, cashOnly: best.cashOnly, routes: priced };
+  return { gapFd: best.short, route: best.route, needNowFd: best.need, grossNeedFd: best.gross, depositFd: best.deposit, spareFd: Math.max(0, have), holdFd: hold, truck: best.truck, priceFd: best.price, cashOnly: best.cashOnly, routes: priced };
 }
 
 /**
@@ -493,7 +507,7 @@ export function dealerUsed(w: World, c: Company): { l: Listing; t: Truck }[] {
 }
 
 /** A truck the Dealer shows, for the first-truck verdict: its row's id on the page (`open`), to bring it into view. */
-export type ShownTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay: number; price: number; col: Collateral; open: string };
+export type ShownTruck = { route: "lot" | "listing" | "new"; spec: TruckSpec; place: number | null; arrivesDay: number; price: number; col: Collateral; open: string; sale?: Sale };
 
 /** The trucks the Dealer shows: the used lot's rigs, its used list, and the cheapest new rig in the company's freight. */
 export function shownTrucks(w: World, c: Company, own: Equipment, replacing: boolean): ShownTruck[] {
@@ -502,11 +516,11 @@ export function shownTrucks(w: World, c: Company, own: Equipment, replacing: boo
   if (w.cfg.usedMarket.npcLot.enabled && w.cfg.assets.enabled && w.usedLot.stock > 0)
     for (const tr of ["van", "reefer", "flatbed"] as const) {
       const u = lotSpec(w, tr);
-      out.push({ route: "lot", spec: { tier: "workhorse", trailer: tr, lease: "owned", odometer: u.odometer, milesSinceRebuild: u.milesSinceRebuild, rebuilds: u.rebuilds }, place: null, arrivesDay: today + lotDeliveryDays(w, replacing), price: lotPrice(w, "workhorse", tr) * npcDealerMult(w), col: collateralOf(w, u), open: `lot-${tr}` });
+      out.push({ route: "lot", spec: { tier: "workhorse", trailer: tr, lease: "owned", odometer: u.odometer, milesSinceRebuild: u.milesSinceRebuild, rebuilds: u.rebuilds }, place: null, arrivesDay: today + lotDeliveryDays(w, replacing), price: lotAsk(w, c, tr), col: collateralOf(w, u), open: `lot-${tr}` });
     }
-  for (const { l, t } of dealerUsed(w, c)) out.push({ route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: today, price: l.askFd, col: collateralOf(w, t), open: `used-${l.id}` });
+  for (const { l, t } of dealerUsed(w, c)) out.push({ route: "listing", spec: { ...t, lease: "owned" }, place: t.place, arrivesDay: today, price: l.askFd, col: collateralOf(w, t), open: `used-${l.id}`, sale: saleOfListing(w, l) });
   const rig = cheapestNewRig(w, c, own);
-  if (rig) out.push({ route: "new", spec: { tier: rig.tier, trailer: rig.trailer, lease: "owned", odometer: 0, milesSinceRebuild: 0 }, place: null, arrivesDay: today + rig.days, price: rig.price, col: NEW_TRUCK, open: `new-${rig.tier}-${rig.trailer}` });
+  if (rig) out.push({ route: "new", spec: { tier: rig.tier, trailer: rig.trailer, lease: "owned", odometer: 0, milesSinceRebuild: 0 }, place: null, arrivesDay: today + rig.days, price: rig.price, col: NEW_TRUCK, open: `new-${rig.tier}-${rig.trailer}`, sale: saleOf(w, rig, "rig", rig.tier, rig.trailer) });
   return out;
 }
 
@@ -520,7 +534,7 @@ export function shownTrucks(w: World, c: Company, own: Equipment, replacing: boo
 export function soundPick(w: World, c: Company, shown: ShownTruck[], own: Equipment, replacing: boolean): ShownTruck | null {
   const sound = w.cfg.guide.soundCondition;
   const sorted = shown.filter((x) => x.spec.trailer === own && condition(w.cfg, x.spec) >= sound - 1e-9).sort((a, b) => a.price - b.price || a.arrivesDay - b.arrivesDay);
-  const buyable = (x: ShownTruck) => truckNeed(w, c, x, replacing).needFd - cash(w, c) <= 0.5;
+  const buyable = (x: ShownTruck) => truckNeed(w, c, x, replacing).shortFd <= 0;
   const stable = sorted.find((x) => x.route !== "listing");
   return (sorted[0] && sorted[0].route === "listing" && !buyable(sorted[0]) && stable ? stable : sorted[0]) ?? null;
 }
@@ -590,8 +604,8 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
   // 3. The cushion afterwards: what's left against guide.gapCushionWeeks of the company's own spending. Advice beside the
   // figure, never in it (the test players of 2026-12-21: the goal ran away as a month's costs grew inside it).
   const hold = w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd;
-  const gap = Math.max(0, need - have);
-  const met = gap <= 0.5;
+  const gap = tn.shortFd;
+  const met = gap <= 0;
   const thin = met && hold >= 0.5 && have - need < hold - 0.5;
   const later = pick.arrivesDay > today;
   // About how many loads from here, at what a load has kept the company so far; none said before a load is delivered.
@@ -618,8 +632,8 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
         // cash, and the cash with the FD held toward the truck); with FD held, the verdict says the bar's own figure. Whole
         // FD, as the bar says it (the test players of 2026-12-21: 70,300 beside 70,252).
         plan.deposit >= 0.5
-        ? PENDING.soundNotYetHeld(fdFull(Math.round(atAll)))
-        : PENDING.soundNotYet(fdFull(Math.round(need)), loads, weeksOff)
+        ? PENDING.soundNotYetHeld(fdUp(atAll))
+        : PENDING.soundNotYet(fdUp(need), loads, weeksOff)
     : thin
       ? PENDING.soundBuyThin(fdFull(have - need), fdFull(hold), w.cfg.guide.gapCushionWeeks, later ? shortDate(pick.arrivesDay) : null)
       : later
@@ -627,7 +641,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
         : PENDING.soundBuy;
   const desc = (x: ShownTruck) =>
     x.route === "new" ? PENDING.truckNew(TIER_NAME[x.spec.tier], TRAILER_NAME[x.spec.trailer].toLowerCase()) : PENDING.truckUsed(TIER_NAME[x.spec.tier], TRAILER_NAME[x.spec.trailer].toLowerCase(), `${Math.round(x.spec.odometer / 1000)}k`, pct(condition(w.cfg, x.spec)), x.place !== null ? truckPlace(w, x.place) : null);
-  const why: string[] = [...(lotLine ? [lotLine] : []), PENDING.whyTruck(desc(pick)), PENDING.whyPrice(fdFull(pick.price), fdFull(tn.grossFd), plan.deposit >= 0.5 ? fdFull(plan.deposit) : null)];
+  const why: string[] = [...(lotLine ? [lotLine] : []), PENDING.whyTruck(desc(pick)), PENDING.whyPrice(fdFull(pick.price), met ? fdFull(tn.grossFd) : fdUp(tn.grossFd), plan.deposit >= 0.5 ? fdFull(plan.deposit) : null)];
   if (hold >= 0.5) why.push(met ? PENDING.whyCushion(fdFull(have - need), fdFull(hold)) : PENDING.whyHold(fdFull(hold), w.cfg.guide.gapCushionWeeks));
   // A listing changes hands while the leased truck is idle (client batch 7).
   const run = pick.route === "listing" ? leaseOnRun(w, c) : null;
@@ -659,7 +673,7 @@ export function firstTruckLine(w: World, c: Company): FirstTruckVerdict | null {
     }
   }
   return {
-    figure: met ? PENDING.soundTitle : PENDING.soundName(fdFull(Math.round(gap))),
+    figure: met ? PENDING.soundTitle : PENDING.soundName(fdFull(tn.toGoFd)),
     verdict,
     why,
     open: pick.open,
@@ -716,8 +730,7 @@ export function contractStanding(w: World, c: Company): { fit: number; rank: num
  * wear figures (repairsPer).
  */
 function lotFact(w: World, c: Company, x: ShownTruck, replacing: boolean, today: number): string {
-  const plan = buyPlan(w, c, x.price, replacing, x.col, buyingNew(w, x.route, x.spec, x.price));
-  const cash = plan.loanNowFd ?? plan.cashNowFd;
+  const cash = planNowFd(planFor(w, c, x, replacing));
   const days = x.arrivesDay - today;
   const ready = days <= 0 ? "ready today" : days === 7 ? "ready in a week" : `ready in ${days} ${days === 1 ? "day" : "days"}`;
   const fresh = repairsPer(w, { ...x.spec, odometer: 0, milesSinceRebuild: 0, rebuilds: 0 });

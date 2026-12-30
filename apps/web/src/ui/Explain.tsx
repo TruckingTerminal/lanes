@@ -8,7 +8,7 @@ import { STANDING_EXPLAIN } from "../copy-standing.js";
 import { RESERVE_EXPLAIN } from "../copy-reserve.js";
 import { reservePhase } from "../reserveui.js";
 import { reputationExplain } from "../reputationui.js";
-import { breakdown, type FigureCtx } from "../explain.js";
+import { breakdown, priceOff, type FigureCtx } from "../explain.js";
 import { GAME_CONFIG } from "../game.js";
 import { bumpData, isPhone, S, useData } from "../state.js";
 import { Btn } from "./bits.js";
@@ -157,7 +157,7 @@ export function ExplainSheet(): JSX.Element | null {
       {!other ? (
         <>
           <p class="label">{EXPLAIN_HEAD.how}</p>
-          <p class="small">{b?.how ?? entry.how}</p>
+          <p class="small">{[b?.how ?? entry.how, ...(e.key === "dealer.price" && c ? priceOff(g.w, c) : [])].join(" ")}</p>
           {b ? (
             <div class="explainrows">
               {b.rows.map((r, i) => (

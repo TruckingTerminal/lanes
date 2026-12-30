@@ -4,7 +4,7 @@ import { CashSeveral, InvoiceRows } from "./CashNow.js";
 import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
 import { auctionBidUsd, averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
-import { cls, dateLabel, fd, fdFull, pct, shortDate, usd, weekdayDate } from "../../format.js";
+import { cls, dateLabel, fd, fdDown, fdFull, fdUp, pct, shortDate, usd, weekdayDate } from "../../format.js";
 import { CASHNOW, DEBT, FINANCE, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
 import { cureLine, loanArrearsLine, loanCures } from "../../ruleslines.js";
@@ -32,7 +32,7 @@ import { ReserveCardView, ReserveSheet, withdrawShort } from "../ReserveCard.js"
 import { whenAt } from "../../windowsui.js";
 import { leaseWeekPaid, weekClosesAt } from "../../sitsui.js";
 import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
-import { biggestCost, goalDrift, goalMove, goalMoveLine, nearerGoal, nextGoal, pace, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
+import { biggestCost, goalDrift, goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nearerGoal, nextGoal, pace, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
 import { Rig } from "../Loop.js";
 import { openTruckRow } from "../FirstTruckCard.js";
 import { NearGoals } from "../NearGoals.js";
@@ -213,24 +213,25 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
   const g = n.goal;
   if (!g) return n.choices.length || compact ? null : <Card class="goalcard" title={MONEY_NOW.goalTitle}><p class="small muted">{MONEY_NOW.goalNone}</p></Card>;
   const share = g.ofFd > 0 ? Math.min(1, g.haveFd / g.ofFd) : 1;
-  const left = Math.max(0, g.ofFd - g.haveFd);
+  const left = leftOf(g);
+  const ready = g.need ? left <= 0 : left <= 0.5;
   const p = pace(w, c);
   // What moved the goal since about a month ago, and how fast over the pace's own weeks (nexttruck.ts goalMove, goalDrift).
   const moved = g.kind === "truck" ? goalMove(w, c, g) : null;
   const drift = p && g.kind === "truck" ? goalDrift(w, c, g, p.weeks * 7) : null;
   const rising = drift !== null && drift > 0.5 ? drift : 0;
   const net = p ? p.perWeekFd - rising : 0;
-  const away = !!p && left > 0.5 && rising > 0 && net <= 0.5 && p.perWeekFd > 0.5;
+  const away = !!p && !ready && rising > 0 && net <= 0.5 && p.perWeekFd > 0.5;
   const big = p && p.perWeekFd <= 0.5 ? biggestCost(w, c) : null;
   // When it isn't getting closer, the nearest thing that would bring it closer, where the page knows one.
-  const stuck = left > 0.5 && (away || (!!p && p.perWeekFd <= 0.5));
+  const stuck = !ready && (away || (!!p && p.perWeekFd <= 0.5));
   const nearer = stuck ? nearerGoal(w, c, g) : null;
   const creditShare = g.need?.downParts?.credit ?? 0;
   const credit = stuck && !nearer && g.need?.downShare !== null && g.need?.downShare !== undefined && creditShare > w.cfg.equipmentFinance.purchase.downShare[0] + 0.005 ? creditNextLine(w, c) : null;
   // The cushion of costs: advice beside the figure, never inside it (figures.ts truckNeed).
   const hold = g.kind === "truck" ? w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd : 0;
   const cashNow = Math.max(0, w.ledger.balance(companyAccount(c.id)));
-  const thin = left <= 0.5 && hold >= 0.5 && cashNow - (g.ofFd - (g.need?.depositFd ?? 0)) < hold - 0.5;
+  const thin = ready && hold >= 0.5 && cashNow - (g.ofFd - (g.need?.depositFd ?? 0)) < hold - 0.5;
   const choose = (key: string | null, ev: Event) => {
     (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
     storeChoice(scope, key);
@@ -250,11 +251,11 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
       </button>
       <Road share={share} eq={g.eq ?? "van"} used={g.used} onClick={() => openGoal(g)} />
       <p class="goalof">
-        <b>{MONEY_NOW.goalOf(fdFull(Math.min(g.haveFd, g.ofFd)), fdFull(g.ofFd))}</b>
+        <b>{MONEY_NOW.goalOf(...ofGoal(g, !ready))}</b>
       </p>
       {moved ? <p class="small goalmove">{goalMoveLine(moved)}</p> : null}
       <p class="small">
-        {left <= 0.5
+        {ready
           ? thin
             ? PENDING.soundBuyThin(fdFull(cashNow - (g.ofFd - (g.need?.depositFd ?? 0))), fdFull(hold), w.cfg.guide.gapCushionWeeks, null)
             : MONEY_NOW.goalReady
@@ -269,15 +270,15 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
                 : MONEY_NOW.goalStuck(fdFull(p.perWeekFd), p.weeks)}
         {big ? ` ${MONEY_NOW.goalBiggest(big.name, fdFull(big.perWeekFd))}` : ""}
       </p>
-      {nearer ? <p class="small">{MONEY_NOW.goalNearer(`${nearer.name} (${nearer.sub})`, fdFull(nearer.ofFd), fdFull(nearer.ofFd - nearer.haveFd))}</p> : null}
+      {nearer ? <p class="small">{MONEY_NOW.goalNearer(`${nearer.name} (${nearer.sub})`, fdUp(nearer.ofFd), fdFull(toGoOf(nearer)))}</p> : null}
       {credit ? <p class="small">{MONEY_NOW.goalCredit(pct(creditShare), credit)}</p> : null}
       <details class="fold">
         <summary {...help("money.goalTakes")}>{MONEY_NOW.goalTakes}</summary>
         <Kv
           rows={[
             ...g.parts.map(([k, v]) => [k, `${fdFull(v)} FD`] as [string, string]),
-            [<b>{MONEY_NOW.goalAll}</b>, <b>{`${fdFull(g.ofFd)} FD`}</b>],
-            [MONEY_NOW.goalCash, `${fdFull(g.haveFd - deposit)} FD`],
+            [<b>{MONEY_NOW.goalAll}</b>, <b>{`${ready ? fdFull(g.ofFd) : fdUp(g.ofFd)} FD`}</b>],
+            [MONEY_NOW.goalCash, `${ready ? fdFull(g.haveFd - deposit) : fdDown(g.haveFd - deposit)} FD`],
             ...(deposit >= 0.5 ? ([[MONEY_NOW.goalCounts, `${fdFull(deposit)} FD`]] as [string, string][]) : []),
           ]}
         />

@@ -3,7 +3,7 @@ import type { FirstTruckVerdict } from "../figures.js";
 import { PENDING } from "../copy-pending.js";
 import { bumpData, S, setTab } from "../state.js";
 import { Bar, Btn } from "./bits.js";
-import { fdFull } from "../format.js";
+import { fdDown, fdFull, fdUp } from "../format.js";
 import { help } from "../helplines.js";
 
 /**
@@ -25,7 +25,7 @@ export function FirstTruckVerdictBlock({ f, here = false }: { f: FirstTruckVerdi
       {f.progress !== null ? (
         <div class="row small" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(f.progress * 100)} aria-label={PENDING.soundProgress(`${Math.floor(f.progress * 100)}%`)}>
           <Bar share={f.progress} />
-          <span class="muted">{f.progressOf ? PENDING.soundProgressOf(`${Math.floor(f.progress * 100)}%`, fdFull(Math.round(f.progressOf.haveFd)), fdFull(Math.round(f.progressOf.ofFd))) : PENDING.soundProgress(`${Math.floor(f.progress * 100)}%`)}</span>
+          <span class="muted">{f.progressOf ? PENDING.soundProgressOf(`${Math.floor(f.progress * 100)}%`, fdDown(f.progressOf.haveFd), fdUp(f.progressOf.ofFd)) : PENDING.soundProgress(`${Math.floor(f.progress * 100)}%`)}</span>
         </div>
       ) : null}
       {f.watch ? <p class="muted small">{f.watch}</p> : null}
