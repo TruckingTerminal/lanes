@@ -1,4 +1,4 @@
-import { moving } from "./motion.js";
+import { motion, moving } from "./motion.js";
 import type { Equipment } from "@lanes/config";
 import { hubRoute, legKeyOf, type Load, type Truck, type World } from "@lanes/engine";
 import { icon, PAL } from "./art.js";
@@ -22,7 +22,7 @@ import { signedPct, TRAILER_NAME } from "./format.js";
 import { mapSpots, mapTowns, nearestDot, nearestSpot, townFloor, underCity } from "./mapplaces.js";
 import { cityName, hasSections, placeLabel } from "./placewords.js";
 import { SECURITY } from "./copy.js";
-import { INTERSTATES, pickRoads, RoadLayer, SHIELD_K, shieldPicture, Shields, SHIELDS, type RoadView } from "./interstates.js";
+import { INTERSTATES, pickRoads, RoadLayer, shieldFade, shieldPicture, Shields, SHIELDS, type RoadView } from "./interstates.js";
 import { BAND_WORD, drawLens, lensOn, marketEq, viewMarkets } from "./marketlens.js";
 
 /**
@@ -36,10 +36,10 @@ let art: MapArt | null = null;
 let interstates: RoadLayer | null = null;
 let roadsAsked: MapArt | null = null;
 let shields: Shields | null = null;
-/** What the last frame put over the roads (names, tags, your trucks, pins), and the pan it did it at: the shields keep clear of it. */
-let covered: { boxes: Box[]; panX: number; panY: number } = { boxes: [], panX: 0, panY: 0 };
-/** The roads the last frame's lanes ran along, by the pairs of cities they join. */
-let laneRoads: { key: string; edges: Set<number> } = { key: "", edges: new Set() };
+/** What the last frame put over the roads (names, tags, your trucks, pins), and the zoom and pan it did it at: the shields keep clear of it. */
+let covered: { boxes: Box[]; k: number; panX: number; panY: number } = { boxes: [], k: 1, panX: 0, panY: 0 };
+/** The roads the last frame's lanes ran along, by the pairs of cities they join, and the lanes' lines as segments in map pixels. */
+let laneRoads: { key: string; edges: Set<number>; segs: number[] } = { key: "", edges: new Set(), segs: [] };
 let cv: HTMLCanvasElement | null = null;
 let wrap: HTMLElement | null = null;
 let tip: HTMLElement | null = null;
@@ -316,7 +316,7 @@ export function resetArt(): void {
   interstates?.dispose();
   interstates = null;
   shields = null;
-  laneRoads = { key: "", edges: new Set() };
+  laneRoads = { key: "", edges: new Set(), segs: [] };
   routeSites = null;
   headings.clear();
   poses.clear();
@@ -337,7 +337,7 @@ function buildArt(W: number, H: number, devW: number, devH: number): void {
   interstates?.dispose();
   interstates = null;
   shields = null;
-  laneRoads = { key: "", edges: new Set() };
+  laneRoads = { key: "", edges: new Set(), segs: [] };
   routeSites = null;
   headings.clear();
   console.info(`map ${W}×${H} painted in ${Math.round(performance.now() - t0)} ms`);
@@ -935,6 +935,9 @@ function askInterstates(): void {
   const { roads } = S.game.w.net;
   setTimeout(() => {
     if (art === mine) interstates = new RoadLayer(roadsPicked(roads), mine.project, mine.hubXY, mine.cityClass);
+    if (SHIELDS) setTimeout(() => {
+      if (art === mine && interstates) shields = new Shields(interstates);
+    }, 0);
   }, 0);
 }
 /** The cities joined by the lines drawn over the roads: the lit truck's road and its load's, your other trucks', the open load's and the bids'. */
@@ -954,19 +957,29 @@ function lanesDrawn(): [number, number][] {
   }
   return out;
 }
-/** The roads' numbers on small shields, from 4×: over the night, under the lens, the trucks, the lanes and the names. */
-function drawShields(ctx: CanvasRenderingContext2D, sky: Sky, v: RoadView, marks: readonly Box[], edge: number, now: number): void {
+/** The roads' numbers on small shields, `strength` from 0 to 1 (shieldFade): over the night, under the lens, the trucks, the lanes and the names. */
+function drawShields(ctx: CanvasRenderingContext2D, sky: Sky, v: RoadView, marks: readonly Box[], edge: number, now: number, strength: number): void {
+  if (!shields) return;
   const { w } = S.game!;
-  shields ??= new Shields(interstates!);
-  const lanes = lanesDrawn();
+  const lanes = lanesDrawn().filter(([a, b]) => a !== b);
   const key = lanes.join("|");
-  if (laneRoads.key !== key) laneRoads = { key, edges: new Set(lanes.flatMap(([a, b]) => (a === b ? [] : [...(hubRoute(w, a, b)?.edges ?? [])].map((e) => (e >= 0 ? e : -e - 1))))) };
-  const [dx, dy] = [covered.panX - v.panX, covered.panY - v.panY];
-  const clear = [...overlayBoxes(), ...marks, ...covered.boxes.map((b): Box => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy])];
-  for (const { num, box } of shields.place({ ...v, VW: viewW(), VH: viewH(), clear, routes: laneRoads.edges }, now)) {
+  if (laneRoads.key !== key) {
+    const segs: number[] = [];
+    for (const [a, b] of lanes) (routePoints(a, b) ?? []).forEach((p, i, l) => i && segs.push(...l[i - 1]!, ...p));
+    laneRoads = { key, edges: new Set(lanes.flatMap(([a, b]) => [...(hubRoute(w, a, b)?.edges ?? [])].map((e) => (e >= 0 ? e : -e - 1)))), segs };
+  }
+  // The last frame's boxes where this frame's zoom and pan put their middles, each at its own size.
+  const f = v.k / covered.k;
+  const moved = (b: Box): Box => {
+    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const [dx, dy] = [(x + covered.panX) * f - v.panX - x, (y + covered.panY) * f - v.panY - y];
+    return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
+  };
+  const clear = [...overlayBoxes(), ...marks, ...covered.boxes.map(moved)];
+  for (const { num, box, a } of shields.place({ ...v, VW: viewW(), VH: viewH(), clear, routes: laneRoads.edges, lanes: laneRoads.segs }, now, motion() === "still")) {
     const pic = shieldPicture(num, 2 * edge);
     const [x, y] = [Math.round((box[0] + box[2] - pic.width) / 2), Math.round((box[1] + box[3] - pic.height) / 2)];
-    ctx.globalAlpha = 0.85 - 0.3 * darkAt(sky, x);
+    ctx.globalAlpha = (0.85 - 0.3 * darkAt(sky, x)) * a * strength;
     ctx.drawImage(pic, x, y);
   }
   ctx.globalAlpha = 1;
@@ -1238,7 +1251,9 @@ function paintMap(now: number): void {
     const dark = sky.maxDark >= 0.03;
     if (dark) interstates.draw(ctx, "night", roadView, darkBands(sky, W));
     interstates.step(dark ? [season === "winter" ? "snow" : "day", "night"] : [season === "winter" ? "snow" : "day"], roadView);
-    if (SHIELDS && k >= SHIELD_K) drawShields(ctx, sky, roadView, marks, edge, now);
+    const strength = SHIELDS ? shieldFade(k, levels(), motion() === "still") : 0;
+    if (strength > 0) drawShields(ctx, sky, roadView, marks, edge, now, strength);
+    else shields?.clear();
   }
   ctx.fillStyle = PAL.gold;
   for (let i = 0; i < (lvl || sky.maxDark < 0.3 ? 0 : art.lights.length); i++) {
@@ -1560,7 +1575,7 @@ function paintMap(now: number): void {
   }
   for (const t of tags) t();
   drawHubLabels(ctx, k, u, visible, placed, L, edge);
-  if (INTERSTATES && SHIELDS) covered = { boxes: [...placed.slice(overlays), ...stood], panX, panY };
+  if (INTERSTATES && SHIELDS) covered = { boxes: [...placed.slice(overlays), ...stood], k, panX, panY };
   // Your trucks over everything: a soft cyan halo (a slow ping under Full Motion), headlights after dark, the rig, and
   // "YOU" under it.
   const YL = Math.max(1, Math.round(f * 2));

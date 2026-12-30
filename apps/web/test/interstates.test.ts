@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hubs, RoadNetwork } from "@lanes/data";
-import { corridorOf, INTERSTATES, lineCells, MIN_MILES, pickRoads, RoadLayer, SHIELD_K, shieldSpots, Shields, SHIELDS, TILE, type RoadLine, type RoadView, type ShieldView } from "../src/interstates.js";
+import { APART, corridorOf, HOLD, INTERSTATES, lineCells, MIN_MILES, pickRoads, RoadLayer, SAME, SHIELD_FADE_MS, shieldFade, shieldMid, shieldSpots, Shields, SHIELDS, TILE, type RoadLine, type RoadView, type ShieldView } from "../src/interstates.js";
 import { cityClassOf, fitProjection } from "../src/map.js";
 import { MAP_H, MAP_W } from "../src/mapart.js";
 
@@ -207,38 +207,159 @@ describe("the kept layer", () => {
 });
 
 describe("the shields", () => {
-  const view = (k: number, lon: number, lat: number, o: Partial<ShieldView> = {}): ShieldView => ({ ...look(k, lon, lat), VW: 800, VH: 600, clear: [], routes: new Set(), ...o });
-  it("from 4x, one at the most for a road on the screen, on that road, apart from each other, and away from the cities", () => {
-    const l = layerOf();
-    const s = new Shields(l);
-    expect(s.place(view(3, -93, 38), 0)).toEqual([]);
-    const got = s.place(view(SHIELD_K, -93, 38), 1000);
+  /** The zoom's levels for a first level (mapview.ts STEPS), for a laptop's window, a phone's and a sharper laptop's. */
+  const levelsFrom = (fit: number): number[] => [fit, ...[1, 2, 3, 4, 6, 8].filter((n) => n > fit * 1.08)];
+  const ranges = [0.57, 1.14, 1.42].map(levelsFrom);
+  const view = (k: number, lon: number, lat: number, o: Partial<ShieldView> = {}): ShieldView => ({ ...look(k, lon, lat), VW: 800, VH: 600, clear: [], routes: new Set(), lanes: [], ...o });
+  type Shown = ReturnType<Shields["place"]>;
+  /** What stands once the zoom has rested at the view and the fade is over. */
+  const rested = (s: Shields, v: ShieldView, t: number): Shown => {
+    s.place(v, t);
+    s.place(v, t + 16);
+    return s.place(v, t + 1000);
+  };
+  const gap = (a: Shown[number], b: Shown[number]): number => Math.hypot(a.box[0] - b.box[0], a.box[1] - b.box[1]);
+  const apart = (a: Shown[number]["box"], b: Shown[number]["box"]): boolean => a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1];
+
+  it("none at the middle of the zoom's range or wider, whole at every level past it, and up over a narrow band between", () => {
+    for (const L of ranges) {
+      const mid = shieldMid(L);
+      // As many times the first level as the last is of it.
+      expect(mid / L[0]!).toBeCloseTo(8 / mid, 10);
+      for (const k of [L[0]!, (L[0]! + mid) / 2, mid * 0.999, mid]) for (const still of [false, true]) expect(shieldFade(k, L, still)).toBe(0);
+      for (const l of L) expect(shieldFade(l, L)).toBe(l > mid ? 1 : 0);
+      let last = 0;
+      for (let k = mid; k < mid * 1.1; k *= 1.002) {
+        const a = shieldFade(k, L);
+        expect(a).toBeGreaterThanOrEqual(last);
+        expect(a - last).toBeLessThan(0.1);
+        last = a;
+      }
+      expect(last).toBe(1);
+    }
+    // A level at the middle has none; one just past it has them whole.
+    expect(shieldFade(2, [0.5, 1, 2, 3, 4, 6, 8])).toBe(0);
+    expect(shieldFade(2, [0.49, 1, 2, 3, 4, 6, 8])).toBe(1);
+  });
+
+  it("with Motion at Still there is no band and no fade", () => {
+    for (const L of ranges) expect(shieldFade(shieldMid(L) * 1.0001, L, true)).toBe(1);
+    const s = new Shields(layerOf());
+    const v = view(4, -93, 38);
+    s.place(v, 1000, true);
+    const got = s.place(v, 1016, true);
     expect(got.length).toBeGreaterThan(3);
-    expect(got.length).toBeLessThanOrEqual(12);
-    expect(new Set(got.map((g) => g.num)).size).toBe(got.length);
-    expect(got.map((g) => g.num)).toContain(70);
-    for (const [i, a] of got.entries()) for (const b of got.slice(i + 1)) expect(Math.hypot(a.box[0] - b.box[0], a.box[1] - b.box[1])).toBeGreaterThan(60);
+    expect(got.every((g) => g.a === 1)).toBe(true);
+    expect(s.place({ ...v, clear: got.map((g) => g.box) }, 1032, true)).toEqual([]);
+  });
+
+  it("they fade in once the zoom rests, stand without a change while it does, and go with a fade", () => {
+    const s = new Shields(layerOf());
+    const v = view(4, -93, 38);
+    for (const k of [3.4, 3.6, 3.8]) expect(s.place(view(k, -93, 38), 900 + k * 10)).toEqual([]);
+    expect(s.place(v, 1000)).toEqual([]);
+    const strength: number[] = [];
+    for (let t = 1016; t <= 1016 + SHIELD_FADE_MS; t += 20) strength.push(s.place(v, t).find((g) => g.num === 70)!.a);
+    expect(strength[0]).toBe(0);
+    expect(strength[strength.length - 1]).toBe(1);
+    for (let i = 1; i < strength.length; i++) expect(strength[i]! - strength[i - 1]!).toBeCloseTo(20 / SHIELD_FADE_MS, 5);
+    const at = JSON.stringify(s.place(v, 1300));
+    for (let t = 1320; t < 6000; t += 60) expect(JSON.stringify(s.place(v, t))).toBe(at);
+    const box = s.place(v, 6000).find((g) => g.num === 70)!.box;
+    const over = { ...v, clear: [box] };
+    s.place(over, 6016);
+    expect(s.place(over, 6016 + SHIELD_FADE_MS / 2).find((g) => g.num === 70)!.a).toBeCloseTo(0.5, 5);
+    expect(s.place(over, 6016 + SHIELD_FADE_MS).filter((g) => g.num === 70 && !apart(g.box, box))).toEqual([]);
+  });
+
+  it("each on its road and away from the cities; two on one road far apart, two on different roads never close, and no more than a few beyond one to a road", () => {
+    const l = layerOf();
     for (const [num, list] of shieldSpots(l)) for (const p of list) {
       expect(corridorOf(net.edges[p.edge]!.label)).toBe(num);
       for (const [x, y] of cityXY) expect(Math.hypot(x - p.x, y - p.y)).toBeGreaterThan(5);
     }
-    // While the zoom moves there are none.
-    expect(s.place({ ...view(5, -93, 38), rest: 6 }, 2000)).toEqual([]);
+    let twice = 0;
+    for (const k of [3, 4, 6, 8]) for (const [lon, lat] of [[-97, 33], [-84, 34], [-93, 38], [-111, 40], [-77, 40]] as const) {
+      const got = rested(new Shields(l), view(k, lon, lat), 1000);
+      expect(got.length).toBeGreaterThan(0);
+      // One to each road; a second to a road only while there are fewer than one to 240 pixels square.
+      const roads = new Set(got.map((g) => g.num)).size;
+      expect(got.length).toBeLessThanOrEqual(Math.max(roads, Math.floor((800 * 600) / 240 ** 2)));
+      if (roads < got.length) twice++;
+      for (const [i, a] of got.entries()) for (const b of got.slice(i + 1)) expect(gap(a, b)).toBeGreaterThanOrEqual((a.num === b.num ? SAME : APART) - 2);
+    }
+    expect(twice).toBeGreaterThan(0);
   });
 
-  it("it stays on its spot as the map moves under the hand, gives way to a name, a truck or a button, and never stands on a lane's road", () => {
+  it("where the cities stand as their own pictures, none stands on one", () => {
+    for (const [lon, lat] of [[-96.8, 32.8], [-84.4, 33.8], [-97.3, 37.7]] as const) {
+      const v = view(8, lon, lat);
+      const got = rested(new Shields(layerOf()), v, 1000);
+      expect(got.length).toBeGreaterThan(0);
+      for (const { box: b } of got) for (const [x, y] of cityXY) expect(Math.hypot((b[0] + b[2]) / 2 + v.panX - x * 8, (b[1] + b[3]) / 2 + v.panY - y * 8)).toBeGreaterThan(13 * 8 + 10);
+    }
+  });
+
+  it("a shield stays on its spot through a pan and a zoom, and those the zoom brings too close together go", () => {
+    const s = new Shields(layerOf());
+    const v = view(4, -93, 38);
+    const a = rested(s, v, 1000).find((g) => g.num === 70)!;
+    const moved = s.place({ ...v, panX: v.panX + 20 }, 2010);
+    expect(moved.some((g) => g.num === 70 && g.box[0] === a.box[0] - 20 && g.box[1] === a.box[1])).toBe(true);
+    // In to 4.4 about the window's middle: the same spot, further from the middle.
+    const w = view(4.4, -93, 38);
+    const x = Math.round((((a.box[0] + a.box[2]) / 2 + v.panX) / 4) * 4.4 - w.panX);
+    expect(s.place(w, 2030).some((g) => g.num === 70 && Math.abs((g.box[0] + g.box[2]) / 2 - x) <= 1)).toBe(true);
+    const z = new Shields(layerOf());
+    rested(z, view(8, -93, 38), 1000);
+    let t = 3000;
+    for (let k = 7.5; k > 3; k -= 0.5) z.place(view(k, -93, 38), (t += 16));
+    const got = rested(z, view(3, -93, 38), t);
+    for (const [i, p] of got.entries()) for (const q of got.slice(i + 1)) expect(gap(p, q)).toBeGreaterThanOrEqual((p.num === q.num ? SAME : APART) * HOLD - 2);
+  });
+
+  it("it gives way to a name, a truck or a button, and never stands on a lane's road or touches its line", () => {
     const l = layerOf();
     const s = new Shields(l);
     const v = view(4, -93, 38);
-    const a = s.place(v, 1000).find((g) => g.num === 70)!;
-    const moved = s.place({ ...v, panX: v.panX + 20 }, 1010).find((g) => g.num === 70)!;
-    expect(moved.box[0]).toBe(a.box[0] - 20);
-    const clear = [a.box];
-    expect(s.place({ ...v, clear }, 1020).find((g) => g.num === 70)).toBeUndefined();
-    const next = s.place({ ...v, clear }, 2000).find((g) => g.num === 70);
-    if (next) expect(next.box[0] >= a.box[2] || next.box[2] <= a.box[0] || next.box[1] >= a.box[3] || next.box[3] <= a.box[1]).toBe(true);
+    const first = rested(s, v, 1000);
+    const clear = first.map((g) => g.box);
+    const next = rested(s, { ...v, clear }, 3000);
+    expect(next.length).toBeGreaterThan(0);
+    for (const g of next) for (const c of clear) expect(apart(g.box, c)).toBe(true);
     const routes = new Set(shieldSpots(l).get(70)!.map((p) => p.edge));
-    expect(s.place({ ...v, routes }, 3000).find((g) => g.num === 70)).toBeUndefined();
+    expect(rested(s, { ...v, routes }, 6000).find((g) => g.num === 70)).toBeUndefined();
+    // A line across the whole window, through a shield's middle.
+    const g = first[0]!;
+    const y = ((g.box[1] + g.box[3]) / 2 + v.panY) / v.k;
+    const across = rested(s, { ...v, lanes: [v.panX / v.k, y, (v.panX + 800) / v.k, y] }, 9000);
+    expect(across.length).toBeGreaterThan(0);
+    for (const b of across) expect(b.box[1] > y * v.k - v.panY || b.box[3] < y * v.k - v.panY).toBe(true);
+  });
+
+  it("one that leaves the window is forgotten, and all are taken down at once", () => {
+    const s = new Shields(layerOf());
+    const v = view(4, -93, 38);
+    expect(rested(s, v, 1000).length).toBeGreaterThan(0);
+    expect(s.place({ ...v, panX: v.panX + 5000 }, 2010)).toEqual([]);
+    expect(rested(s, v, 3000).length).toBeGreaterThan(0);
+    s.clear();
+    expect(s.place(v, 5000)).toEqual([]);
+  });
+
+  it("the roads' lines take nothing from the shields: the same tiles at every zoom before and after some are placed", () => {
+    for (const k of [0.57, 2, 3, 8]) {
+      const l = layerOf();
+      const v = look(k, -93, 38);
+      fill(l, ["day"], v);
+      const { ctx, copies } = screen();
+      l.draw(ctx, "day", v);
+      const n = l.painted;
+      rested(new Shields(l), view(k, -93, 38), 1000);
+      const again = screen();
+      l.draw(again.ctx, "day", v);
+      expect([l.painted, again.copies.map((c) => [c.cv, c.x, c.y, c.w])]).toEqual([n, copies.map((c) => [c.cv, c.x, c.y, c.w])]);
+    }
   });
 });
 
@@ -262,7 +383,7 @@ describe("on the map", () => {
   });
 
   it("one constant takes the whole layer off, and one the shields", () => {
-    expect([INTERSTATES, SHIELDS]).toEqual([true, false]);
+    expect([INTERSTATES, SHIELDS]).toEqual([true, true]);
     // The layer is made in one place, behind the switch, and everything else asks for the layer.
     expect(map.split("new RoadLayer(")).toHaveLength(2);
     expect(map.split("askInterstates()")).toHaveLength(3);
@@ -270,7 +391,11 @@ describe("on the map", () => {
     // Between frames, never in one.
     expect(map).toMatch(/setTimeout\(\(\) => \{\s+if \(art === mine\) interstates = new RoadLayer\(/);
     expect(paint).toMatch(/if \(interstates && lvl\) \{/);
-    expect(paint).toContain("if (SHIELDS && k >= SHIELD_K) drawShields(");
+    // The shields go by the frame's own zoom in the range the zoom's control has, and by the Motion setting.
+    expect(paint).toContain('const strength = SHIELDS ? shieldFade(k, levels(), motion() === "still") : 0;');
+    expect(paint).toContain("if (strength > 0) drawShields(");
+    expect(paint).toContain("else shields?.clear();");
+    expect(map).toMatch(/if \(SHIELDS\) setTimeout\(\(\) => \{\s+if \(art === mine && interstates\) shields = new Shields\(interstates\);/);
     expect(map.split("drawShields(")).toHaveLength(3);
     // A new map has its own layer.
     expect(map.split("  interstates = null;\n  shields = null;")).toHaveLength(3);

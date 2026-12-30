@@ -10,8 +10,8 @@ import { CITY_SCALE } from "./mapart.js";
 
 /** The whole layer, shields and all. Off, the map draws what it drew without it. */
 export const INTERSTATES: boolean = true;
-/** The shields with the roads' numbers. Built, and switched off for now. */
-export const SHIELDS: boolean = false;
+/** The shields with the roads' numbers, shown past the middle of the zoom's range (shieldFade). */
+export const SHIELDS: boolean = true;
 
 // --- Which roads ------------------------------------------------------------------------
 
@@ -404,16 +404,34 @@ export class RoadLayer {
 
 // --- The shields ------------------------------------------------------------------------
 
-/** Shields show from this many canvas pixels to a map pixel (the 4× level). */
-export const SHIELD_K = 4;
+/** The fade at the middle of the zoom's range: shields are at full strength from this many times its middle. */
+const BAND = 1.08;
+/** The middle of the zoom's range: as many times the first level as the last level is of it, since a wheel or a pinch multiplies. */
+export const shieldMid = (levels: readonly number[]): number => Math.sqrt(levels[0]! * levels[levels.length - 1]!);
+/**
+ * How strongly the shields show at `k`, from 0 to 1: nothing at the middle of the range or wider, and up over a narrow band past
+ * it. The band ends at the first level past the middle at the latest, so no level the map rests at shows them half faded.
+ * `still` has no band.
+ */
+export function shieldFade(k: number, levels: readonly number[], still = false): number {
+  const mid = shieldMid(levels);
+  if (k <= mid) return 0;
+  const full = Math.min(mid * BAND, levels.find((l) => l > mid) ?? Infinity);
+  return still || k >= full ? 1 : Math.log(k / mid) / Math.log(full / mid);
+}
 /** Miles between the places on a road where its shield may stand. */
 const SPOT_MI = 6;
-/** A road shorter than this on the screen has no shield; two shields stand at least this far apart; there is at most one to each square this wide. All in CSS pixels. */
-const RUN = 150;
-const APART = 64;
-const ROOM = 200;
-/** How often a road without a shield looks for a place, in milliseconds. */
+/** All in CSS pixels: a road shorter than RUN on the screen has no shield; two shields of one road stand at least SAME apart, of two roads APART, and a shield at least OTHER from another road; a road gets its second and further shields only while there are fewer than one to each square ROOM wide. */
+const RUN = 100;
+export const SAME = 360;
+export const APART = 64;
+const OTHER = 26;
+const ROOM = 240;
+/** A shield that stands keeps its place, as the zoom goes out, down to this much of those distances. */
+export const HOLD = 0.7;
+/** How often a road without a shield looks for a place, and how long one takes to fade in or out, in milliseconds. */
 const LOOK_MS = 300;
+export const SHIELD_FADE_MS = 200;
 
 /** A place a shield may stand: on a road, clear of the cities. */
 export interface ShieldSpot {
@@ -421,7 +439,12 @@ export interface ShieldSpot {
   x: number;
   y: number;
   edge: number;
+  /** Map pixels to the nearest such place on another road, NEAR at the most. */
+  other: number;
+  /** Map pixels to the nearest city's point. */
+  city: number;
 }
+const NEAR = 32;
 export type ShieldBox = readonly [number, number, number, number];
 
 /** Every place a shield may stand, by number, in the order the road runs: the even numbers west to east, the odd north to south. */
@@ -441,11 +464,20 @@ export function shieldSpots(layer: RoadLayer): Map<number, ShieldSpot[]> {
       const [x, y] = [pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * f, pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * f];
       if (layer.cities.some(([cx, cy], c) => Math.hypot(cx - x, cy - y) < 1.5 * (CITY_R[layer.sizes[c] ?? 0] ?? 6))) continue;
       const list = out.get(l.num) ?? [];
-      list.push({ num: l.num, x, y, edge: l.edge });
+      list.push({ num: l.num, x, y, edge: l.edge, other: NEAR, city: Math.min(...layer.cities.map(([cx, cy]) => Math.hypot(cx - x, cy - y))) });
       out.set(l.num, list);
     }
   }
   for (const [num, list] of out) list.sort(num % 2 ? (a, b) => a.y - b.y || a.x - b.x : (a, b) => a.x - b.x || a.y - b.y);
+  const cells = new Map<string, ShieldSpot[]>();
+  const all = [...out.values()].flat();
+  for (const p of all) {
+    const key = `${Math.floor(p.x / NEAR)}|${Math.floor(p.y / NEAR)}`;
+    cells.set(key, [...(cells.get(key) ?? []), p]);
+  }
+  for (const p of all)
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1]) for (const o of cells.get(`${Math.floor(p.x / NEAR) + dx}|${Math.floor(p.y / NEAR) + dy}`) ?? []) if (o.num !== p.num) p.other = Math.min(p.other, Math.hypot(o.x - p.x, o.y - p.y));
   return out;
 }
 
@@ -503,28 +535,53 @@ export interface ShieldView extends RoadView {
   VW: number;
   VH: number;
   clear: readonly ShieldBox[];
-  /** The roads a truck's line or a lane is drawn along: no shield stands under one. */
+  /** The roads a truck's line or a lane is drawn along: no shield stands on one. */
   routes: ReadonlySet<number>;
+  /** Those lines, four numbers to a segment (x0, y0, x1, y1 in map pixels): no shield touches one. */
+  lanes: ArrayLike<number>;
 }
 
-/** One shield at the most for each road on the screen, near the middle of what shows of it. It stays on its spot while that is in view and clear. */
+/** Whether the segment comes into the box. */
+function crosses(x0: number, y0: number, x1: number, y1: number, b: ShieldBox): boolean {
+  let [from, to] = [0, 1];
+  for (const [p, d, lo, hi] of [[x0, x1 - x0, b[0], b[2]], [y0, y1 - y0, b[1], b[3]]] as const) {
+    if (d === 0) {
+      if (p < lo || p > hi) return false;
+      continue;
+    }
+    const [m, n] = [(lo - p) / d, (hi - p) / d];
+    from = Math.max(from, Math.min(m, n));
+    to = Math.min(to, Math.max(m, n));
+  }
+  return from <= to;
+}
+
+/** A shield that stands: when it came, and when it began to go. */
+interface Standing {
+  s: ShieldSpot;
+  since: number;
+  gone: number | null;
+}
+
+/** The shields on the screen: one for each road, near the middle of what shows of it, and more along a long one. Each stays on its spot while that is in view and clear, through a pan and a zoom. */
 export class Shields {
   private readonly spots: Map<number, ShieldSpot[]>;
-  private at = new Map<number, ShieldSpot>();
-  private rest = 0;
+  private up: Standing[] = [];
+  private k = 0;
   private looked = -Infinity;
   constructor(layer: RoadLayer) {
     this.spots = shieldSpots(layer);
   }
 
-  /** The shields to draw now, each with its box on the canvas. */
-  place(v: ShieldView, now: number): { num: number; box: ShieldBox }[] {
-    if (v.k !== v.rest || v.k < SHIELD_K) return [];
-    if (this.rest !== v.rest) {
-      this.rest = v.rest;
-      this.at = new Map();
-      this.looked = -Infinity;
-    }
+  /** Takes them all down. */
+  clear(): void {
+    this.up = [];
+    this.k = 0;
+    this.looked = -Infinity;
+  }
+
+  /** The shields to draw now, each with its box on the canvas and how far it has faded in or out. None is added while the zoom moves; `still` has no fades. */
+  place(v: ShieldView, now: number, still = false): { num: number; box: ShieldBox; a: number }[] {
     const css = v.cell;
     const [hw, hh] = [12 * css, 11 * css];
     const box = (s: ShieldSpot): ShieldBox => {
@@ -533,36 +590,64 @@ export class Shields {
     };
     const inside = (b: ShieldBox): boolean => b[0] >= 4 * css && b[1] >= 4 * css && b[2] <= v.VW - 4 * css && b[3] <= v.VH - 4 * css;
     const over = (a: ShieldBox, b: ShieldBox, by: number): boolean => a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
-    const free = (s: ShieldSpot, b: ShieldBox): boolean => inside(b) && !v.routes.has(s.edge) && !v.clear.some((c) => over(b, c, 2 * css));
-    for (const [num, s] of this.at) if (!free(s, box(s))) this.at.delete(num);
-    if (now - this.looked >= LOOK_MS) {
+    /** Clear of everything by `by` pixels. */
+    const free = (s: ShieldSpot, b: ShieldBox, by: number): boolean => {
+      // Where each city stands as its own picture, off that too.
+      if (v.k >= CITY_SCALE && s.city * v.k < PICTURE_R * v.k + 12 * css) return false;
+      if (v.routes.has(s.edge) || v.clear.some((c) => over(b, c, by))) return false;
+      const r = [(b[0] - by + v.panX) / v.k, (b[1] - by + v.panY) / v.k, (b[2] + by + v.panX) / v.k, (b[3] + by + v.panY) / v.k] as const;
+      for (let i = 0; i < v.lanes.length; i += 4) if (crosses(v.lanes[i]!, v.lanes[i + 1]!, v.lanes[i + 2]!, v.lanes[i + 3]!, r)) return false;
+      return true;
+    };
+    /** Far enough from the shields in `list` and from other roads, at `much` of the distances. */
+    const roomy = (s: ShieldSpot, list: readonly Standing[], much: number): boolean =>
+      s.other * v.k >= Math.min(OTHER * css, NEAR * v.k) * much && list.every(({ s: o }) => Math.hypot(o.x - s.x, o.y - s.y) * v.k >= (o.num === s.num ? SAME : APART) * css * much);
+
+    // One that has left the window is forgotten; one in the way of something, or too near another since the zoom went out, goes.
+    this.up = this.up.filter((o) => {
+      const b = box(o.s);
+      return b[2] > 0 && b[3] > 0 && b[0] < v.VW && b[1] < v.VH;
+    });
+    const stay: Standing[] = [];
+    for (const o of this.up) {
+      if (o.gone !== null) continue;
+      if (free(o.s, box(o.s), 2 * css) && roomy(o.s, stay, HOLD)) stay.push(o);
+      else o.gone = now;
+    }
+
+    const resting = this.k === v.k;
+    if (!resting) this.looked = -Infinity;
+    this.k = v.k;
+    if (resting && now - this.looked >= LOOK_MS) {
       this.looked = now;
       const seen: { num: number; run: number; list: ShieldSpot[] }[] = [];
-      for (const [num, list] of this.spots) {
-        const on = list.filter((s) => inside(box(s)));
-        if (!on.length) continue;
-        const run = Math.hypot(Math.max(...on.map((s) => s.x)) - Math.min(...on.map((s) => s.x)), Math.max(...on.map((s) => s.y)) - Math.min(...on.map((s) => s.y))) * v.k;
-        seen.push({ num, run, list: on });
+      for (const [num, all] of this.spots) {
+        const list = all.filter((s) => inside(box(s)));
+        if (!list.length) continue;
+        const run = Math.hypot(Math.max(...list.map((s) => s.x)) - Math.min(...list.map((s) => s.x)), Math.max(...list.map((s) => s.y)) - Math.min(...list.map((s) => s.y))) * v.k;
+        if (run < RUN * css) continue;
+        const mid = (list.length - 1) / 2;
+        seen.push({ num, run, list: [...list.keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b).map((i) => list[i]!) });
       }
       seen.sort((a, b) => b.run - a.run || a.num - b.num);
-      const most = Math.max(3, Math.floor((v.VW * v.VH) / (ROOM * css) ** 2));
-      const all = seen.flatMap((r) => r.list);
-      for (const { num, run, list } of seen) {
-        if (this.at.has(num) || run < RUN * css || this.at.size >= most) continue;
-        const mid = (list.length - 1) / 2;
-        const best = [...list.keys()]
-          .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)
-          .map((i) => list[i]!)
-          .find((s) => {
-            const b = box(s);
-            if (!free(s, b)) return false;
-            for (const o of this.at.values()) if (Math.hypot(o.x - s.x, o.y - s.y) * v.k < APART * css) return false;
-            // Not where another road runs by: it wouldn't say which of the two it names.
-            return !all.some((o) => o.num !== num && Math.hypot(o.x - s.x, o.y - s.y) * v.k < 26 * css);
-          });
-        if (best) this.at.set(num, best);
-      }
+      const most = Math.floor((v.VW * v.VH) / (ROOM * css) ** 2);
+      // Every road its first, the longest on the screen before the rest; then the further ones along the long roads.
+      for (const more of [false, true])
+        for (const { num, list } of seen) {
+          if (!more && stay.some((o) => o.s.num === num)) continue;
+          for (const s of list) {
+            if (more && stay.length >= most) break;
+            if (!roomy(s, stay, 1) || !free(s, box(s), 6 * css)) continue;
+            const o: Standing = { s, since: now, gone: null };
+            stay.push(o);
+            this.up.push(o);
+            if (!more) break;
+          }
+        }
     }
-    return [...this.at].map(([num, s]) => ({ num, box: box(s) }));
+
+    const part = (from: number): number => (still ? 1 : Math.max(0, Math.min(1, (now - from) / SHIELD_FADE_MS)));
+    this.up = this.up.filter((o) => o.gone === null || part(o.gone) < 1);
+    return this.up.map((o) => ({ num: o.s.num, box: box(o.s), a: Math.min(part(o.since), o.gone === null ? 1 : 1 - part(o.gone)) }));
   }
 }
