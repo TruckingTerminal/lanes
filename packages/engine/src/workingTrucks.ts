@@ -12,12 +12,16 @@
  * A truck new to its company has delivered nothing there, so it counts from its first load in hand; a truck that changes
  * company starts a new record. Trucks of no company (companyId 0) count 1.
  *
+ * Three limits can grow with a company's working trucks, the sum of those weights over its fleet (workingTrucksOf), each by
+ * a key of its own that is 0 by default: the Miles of a day (trips.ts milesDayLimit), the week's profit free of the profit
+ * tax (token.ts profitTaxFreeFd) and the FD sold in a day (token.ts sellLimitFd).
+ *
  * The weights are set once a day (step.ts endOfDay, just before the day's metrics close) and read until the next day's;
  * a truck with no weight yet counts 1. Nothing is drawn from any world stream. With the switch off nothing is written and
  * every truck counts 1.
  */
 import { dayOf } from "./clock.js";
-import type { Truck } from "./types.js";
+import type { Company, Truck } from "./types.js";
 import type { World } from "./world.js";
 
 /** A truck's deliveries for its current company: `hauls` holds pairs, [day, loaded miles, day, loaded miles, …], oldest first. */
@@ -42,6 +46,22 @@ const state = (w: World): WorkingTrucksState => (w.workTrucks ??= { recs: {}, we
 export function truckWeight(w: World, t: Truck): number {
   if (!workingTrucksOn(w) || t.companyId === 0) return 1;
   return w.workTrucks?.weight[t.id] ?? 1;
+}
+
+/**
+ * A company's working trucks: the weights of its trucks that are not retired, parked or listed, added up. A truck new to
+ * the company today, which has no delivery there and no weight of its own yet, counts from its first load in hand. After its
+ * first delivery there it counts the weight set last night (1 where none was set) until the next midnight. With the switch
+ * off each counts 1. A brokerage has no trucks: 0.
+ */
+export function workingTrucksOf(w: World, c: Company): number {
+  let n = 0;
+  for (const t of w.trucksByCompany.get(c.id) ?? []) {
+    if (t.status === "retired" || t.status === "parked" || t.status === "listed") continue;
+    const arrived = workingTrucksOn(w) && w.workTrucks?.recs[t.id]?.co !== c.id;
+    n += arrived ? (t.loadId !== null ? 1 : 0) : truckWeight(w, t);
+  }
+  return n;
 }
 
 /** A delivery (trips.ts deliver): the truck's loaded miles, on today's date, for its current company. */

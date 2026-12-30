@@ -15,6 +15,7 @@ import { callBond, contractAccount, launchBillsFd, settleLaunchPaper } from "./r
 import { exitAccount, stakeAccount } from "./staking.js";
 import { workingCapital } from "./solvency.js";
 import type { Airdrop, Company } from "./types.js";
+import { workingTrucksOf } from "./workingTrucks.js";
 import type { World } from "./world.js";
 
 /**
@@ -252,11 +253,33 @@ function soldTodayFd(w: World, c: Company): number {
   return w.cfg.token.exchange.sellLimitPer === "person" ? of(c) + of(partnerOf(w, c)) : of(c);
 }
 
+/** The working trucks (workingTrucks.ts) of a company and its owner's other one: a carrier's and its brokerage's. */
+function personsTrucks(w: World, c: Company): number {
+  const other = partnerOf(w, c);
+  return workingTrucksOf(w, c) + (other ? workingTrucksOf(w, other) : 0);
+}
+
+/**
+ * The most FD the company may sell today, before what it has sold: today's share of the pool (sellLimitShare). With
+ * exchange.sellLimitTrucks over 0 it is multiplied by the company's working trucks over that number (with sellLimitPer
+ * "person", by those of its owner's two companies), never under the share alone and never raised past
+ * sellLimitMaxShareOfPool of the pool. Infinity where there is no limit.
+ */
+export function sellLimitFd(w: World, c: Company): number {
+  const share = sellLimitShare(w);
+  if (share <= 0) return Infinity;
+  const { sellLimitTrucks = 0, sellLimitMaxShareOfPool = 0.01, sellLimitPer } = w.cfg.token.exchange;
+  const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
+  const limit = pool * share;
+  if (!(sellLimitTrucks > 0)) return limit;
+  const trucks = sellLimitPer === "person" ? personsTrucks(w, c) : workingTrucksOf(w, c);
+  return Math.max(limit, Math.min((limit * trucks) / sellLimitTrucks, pool * sellLimitMaxShareOfPool));
+}
+
 /** FD the company may still sell today. */
 export function sellRoomFd(w: World, c: Company): number {
-  const share = sellLimitShare(w);
-  if (share <= 0 || c.onChain || w.cfg.token.bridge.enabled) return Infinity; // the bridge caps what clears, not what's asked
-  return Math.max(0, w.ledger.balance(EXCHANGE_ACCOUNT) * share - soldTodayFd(w, c));
+  if (sellLimitShare(w) <= 0 || c.onChain || w.cfg.token.bridge.enabled) return Infinity; // the bridge caps what clears, not what's asked
+  return Math.max(0, sellLimitFd(w, c) - soldTodayFd(w, c));
 }
 
 /** The frequency fee: the extra share of a sale a company pays for the days it has sold lately (counting today). */
@@ -353,10 +376,9 @@ function settleSale(w: World, c: Company, fd: number, from: string, path: "walle
     // tightens while the price falls, and the fee rises with how often a company sells. The bridge's cap: the
     // whole game may withdraw at most its share of the pool a day.
     if (c.soldFd.day !== today) c.soldFd = { day: today, fd: 0 };
-    const share = sellLimitShare(w);
     const b = w.cfg.token.bridge;
     if (w.token.bridge.dayOut.day !== today) w.token.bridge.dayOut = { day: today, fd: 0 };
-    const roomCompany = share > 0 ? pool * share - soldTodayFd(w, c) : Infinity;
+    const roomCompany = sellLimitFd(w, c) - soldTodayFd(w, c);
     const roomGame = b.enabled ? b.dailyOutflowShareOfPool * pool - w.token.bridge.dayOut.fd : Infinity;
     const room = Math.min(roomCompany, roomGame);
     if (fd > room + 0.01) {
@@ -596,6 +618,43 @@ function payQueuedAirdrop(w: World): void {
 }
 
 /**
+ * Each company's part of an airdrop pot before the limit, as a share of the pot, in the companies' order: by Miles and by
+ * operating profit at airdrop.weights, a person's two companies scored as one and losses counting zero. A company shut
+ * down or being wound up has none (Jeff, 2026-10-29). `season`: what was earned since the last airdrop, not in all.
+ */
+function airdropParts(w: World, season: boolean): number[] {
+  const eligible = w.companies.map((c) => c.liquidatingSince === null && c.authority.status !== "revoked");
+  const miles = w.companies.map((c, i) => (!eligible[i] ? 0 : season ? Math.max(0, lifetimeMiles(c) - c.seasonBase.miles) : lifetimeMiles(c)));
+  // Merged per person first, then losses count zero (the red team's E3-SPLIT: clamped first, a brokerage's loss was dropped).
+  const profits = w.companies.map((c, i) => (!eligible[i] ? 0 : season ? operatingResult(w, c) - c.seasonBase.profit : operatingResult(w, c)));
+  onePersonOneShare(w, miles, profits, eligible);
+  for (let i = 0; i < profits.length; i++) profits[i] = Math.max(0, profits[i]!);
+  const totalMiles = miles.reduce((a, b) => a + b, 0);
+  const totalProfit = profits.reduce((a, b) => a + b, 0);
+  const { miles: wm, profit: wp } = w.cfg.token.airdrop.weights;
+  return miles.map((m, i) => (totalMiles > 0 ? (wm * m) / totalMiles : 0) + (totalProfit > 0 ? (wp * profits[i]!) / totalProfit : 0));
+}
+
+/**
+ * The most one company gets of an airdrop pot in which `companies` companies have a part: airdrop.capShare of it, or with
+ * airdrop.capOverEqual over 0 that many equal shares of it, whichever is more, and never over the pot.
+ */
+export function airdropLimitFd(w: World, pot: number, companies: number): number {
+  const { capShare, capOverEqual = 0 } = w.cfg.token.airdrop;
+  const limit = pot * capShare;
+  return capOverEqual > 0 && companies > 0 ? Math.max(limit, Math.min(pot, (capOverEqual * pot) / companies)) : limit;
+}
+
+/** The most one company would get of the launch's airdrop if the token launched now (airdropLimitFd), changing nothing. */
+export function airdropMostFd(w: World): number {
+  const { fd, capOverEqual = 0 } = w.cfg.token.airdrop;
+  return airdropLimitFd(w, fd, capOverEqual > 0 ? withPart(airdropParts(w, false)) : 0);
+}
+
+/** How many companies have a part in a pot (airdropParts). */
+const withPart = (parts: number[]): number => parts.filter((x) => x > 0).length;
+
+/**
  * Launch (end of beta). In order: Equipment Finance pays its cash out to
  * depositors; each company keeps working capital, locked, and the rest of its beta
  * FD is burned; the airdrop is allocated by lifetime Miles (capped per company,
@@ -667,22 +726,12 @@ export function launchToken(w: World): void {
   // launch.betaLocks: what the reset left companies holding besides cash becomes spend-only (all off: nothing).
   const betaLocks = lockBetaHoldings(w, held, paperFd ? [...paperFd.values()].reduce((s, fd) => s + fd, 0) : 0);
 
-  // The pot splits by Miles and by beta operating profit (losses count zero), at the configured
-  // weights; a company shut down or being wound up at launch forfeits its share (Jeff, 2026-10-29).
-  const eligible = w.companies.map((c) => c.liquidatingSince === null && c.authority.status !== "revoked");
-  const miles = w.companies.map((c, i) => (eligible[i] ? lifetimeMiles(c) : 0));
-  // Merged per person first, then losses count zero (the red team's E3-SPLIT: clamped first, a brokerage's loss was dropped).
-  const profits = w.companies.map((c, i) => (eligible[i] ? operatingResult(w, c) : 0));
-  onePersonOneShare(w, miles, profits, eligible);
-  for (let i = 0; i < profits.length; i++) profits[i] = Math.max(0, profits[i]!);
-  const totalMiles = miles.reduce((a, b) => a + b, 0);
-  const totalProfit = profits.reduce((a, b) => a + b, 0);
-  const cap = tc.airdrop.fd * tc.airdrop.capShare;
-  const { miles: wm, profit: wp } = tc.airdrop.weights;
+  // The pot splits by Miles and by beta operating profit, each company's part held to the limit.
+  const parts = airdropParts(w, false);
+  const cap = airdropLimitFd(w, tc.airdrop.fd, withPart(parts));
   let allocatedFd = 0;
   w.companies.forEach((c, i) => {
-    const score = (totalMiles > 0 ? (wm * miles[i]!) / totalMiles : 0) + (totalProfit > 0 ? (wp * profits[i]!) / totalProfit : 0);
-    const share = Math.min(cap, tc.airdrop.fd * score);
+    const share = Math.min(cap, tc.airdrop.fd * parts[i]!);
     if (share <= 0) return;
     // The logbook (logbook.ts) in place of the weekly vest, when it's on.
     const book = tc.airdrop.logbook.enabled;
@@ -762,19 +811,11 @@ export function seasonAirdrop(w: World): void {
   const ref = w.token.launchPriceUsd || tc.launch.priceUsd;
   const avg = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : ref;
   const pot = pot0 * Math.min(1, avg / ref);
-  const eligible = w.companies.map((c) => c.liquidatingSince === null && c.authority.status !== "revoked");
-  const miles = w.companies.map((c, i) => (eligible[i] ? Math.max(0, lifetimeMiles(c) - c.seasonBase.miles) : 0));
-  const profits = w.companies.map((c, i) => (eligible[i] ? operatingResult(w, c) - c.seasonBase.profit : 0));
-  onePersonOneShare(w, miles, profits, eligible);
-  for (let i = 0; i < profits.length; i++) profits[i] = Math.max(0, profits[i]!);
-  const totalMiles = miles.reduce((a, b) => a + b, 0);
-  const totalProfit = profits.reduce((a, b) => a + b, 0);
-  const cap = pot * tc.airdrop.capShare;
-  const { miles: wm, profit: wp } = tc.airdrop.weights;
+  const parts = airdropParts(w, true);
+  const cap = airdropLimitFd(w, pot, withPart(parts));
   w.companies.forEach((c, i) => {
     c.seasonBase = { miles: lifetimeMiles(c), profit: operatingResult(w, c) };
-    const score = (totalMiles > 0 ? (wm * miles[i]!) / totalMiles : 0) + (totalProfit > 0 ? (wp * profits[i]!) / totalProfit : 0);
-    const share = Math.min(cap, pot * score);
+    const share = Math.min(cap, pot * parts[i]!);
     if (share <= 0) return;
     const prev = c.airdrop;
     // The logbook: the season's share joins the company's open book; the milestones it has reached pay their
@@ -976,12 +1017,21 @@ export function onePersonOneShare(w: World, miles: number[], profits: number[], 
 }
 
 /**
+ * The operating profit of a week that the profit tax leaves free, for a company and its owner's other one together:
+ * token.profitTaxAllowanceFd, or with token.profitTaxAllowancePerTruckFd over 0 that much for each of the owner's working
+ * trucks (workingTrucks.ts), whichever is more.
+ */
+export function profitTaxFreeFd(w: World, c: Company): number {
+  const { profitTaxAllowanceFd, profitTaxAllowancePerTruckFd = 0 } = w.cfg.token;
+  return profitTaxAllowancePerTruckFd > 0 ? Math.max(profitTaxAllowanceFd, profitTaxAllowancePerTruckFd * personsTrucks(w, c)) : profitTaxAllowanceFd;
+}
+
+/**
  * Weekly: a share of each company's operating profit this week, above the
- * allowance, is burned. Loss-making weeks and small operators pay nothing.
+ * allowance (profitTaxFreeFd), is burned. Loss-making weeks and small operators pay nothing.
  * Player brokerages (brokerage.ts): an owner's two companies share one allowance, their week's results together.
  */
 function chargeProfitTax(w: World): void {
-  const { profitTaxAllowanceFd } = w.cfg.token;
   const profitTaxRate = w.token.profitTaxRate;
   const pay = (c: Company, tax: number) => {
     tax = Math.min(tax, Math.max(0, w.ledger.balance(companyAccount(c.id))));
@@ -999,14 +1049,14 @@ function chargeProfitTax(w: World): void {
       const theirs = operatingResult(w, other) - other.taxBaseFd;
       c.taxBaseFd += mine;
       other.taxBaseFd += theirs;
-      const taxable = mine + theirs - profitTaxAllowanceFd;
+      const taxable = mine + theirs - profitTaxFreeFd(w, c);
       const gains = Math.max(0, mine) + Math.max(0, theirs);
       if (taxable <= 0 || gains <= 0) continue;
       for (const [x, part] of [[c, mine], [other, theirs]] as const) if (part > 0 && x.liquidatingSince === null) pay(x, (taxable * profitTaxRate * part) / gains);
       continue;
     }
     const now = operatingResult(w, c);
-    const taxable = now - c.taxBaseFd - profitTaxAllowanceFd;
+    const taxable = now - c.taxBaseFd - profitTaxFreeFd(w, c);
     c.taxBaseFd = now;
     if (taxable <= 0 || c.liquidatingSince !== null) continue;
     pay(c, taxable * profitTaxRate);

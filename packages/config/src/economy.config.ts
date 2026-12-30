@@ -1821,6 +1821,10 @@ export const economyConfig = {
     airdrop: {
       fd: 10_000_000, // minted only as it unlocks
       capShare: 0.01, // no company gets more than 1%; the excess is never minted
+      // The limit as a number of equal shares (engine token.ts airdropLimitFd). Over 0, the most a company gets of a pot is
+      // the larger of capShare of it and this many equal shares, an equal share being the pot over the companies that have a
+      // part in it. 0 (and absent): capShare alone.
+      ...({ capOverEqual: 0 } as { capOverEqual?: number }),
       // Design decision (Jeff, 2026-10-29): the pot is split by two pro-rata shares, Miles (play as
       // much as possible) and beta operating profit (play to win: research, pricing, risk), at these
       // weights. Losses score zero. A company shut down (authority revoked) or in liquidation at
@@ -1866,6 +1870,11 @@ export const economyConfig = {
       // What the daily limit is counted over (engine token.ts soldTodayFd). "company" (and absent): each company's own
       // sales of the day; "person": a carrier's and its owner's brokerage's together, so the two share one day's room.
       ...({ sellLimitPer: "company" } as { sellLimitPer?: "company" | "person" }),
+      // The daily limit by working trucks (engine token.ts sellLimitFd). With `sellLimitTrucks` over 0 the limit is
+      // multiplied by the company's working trucks (workingTrucks.ts) over that number, never under the limit without it and
+      // never raised past `sellLimitMaxShareOfPool` of the pool's FD; a limit already over that share stays as it is. With
+      // sellLimitPer "person" the two companies' one limit goes by the trucks of both. 0 (and absent): the same for every size.
+      ...({ sellLimitTrucks: 0, sellLimitMaxShareOfPool: 0.01 } as { sellLimitTrucks?: number; sellLimitMaxShareOfPool?: number }),
       // The bear-case fixes (the EVE plan, step 2; off until the batches size them). Selling often
       // costs more: each day with a sale in the trailing window beyond the free ones adds to the fee
       // (an operator selling profit twice a month pays the base; a wallet dumping daily pays the cap).
@@ -2146,6 +2155,9 @@ export const economyConfig = {
     // Deflation is to come from the capped economy's locks, stakes and sinks, not from the tax.
     profitTaxRate: 0.2,
     profitTaxAllowanceFd: 5_000,
+    // Over 0, the week's exempt profit is the larger of the figure above and this for each working truck of the owner's
+    // carrier and brokerage together (engine token.ts profitTaxFreeFd, workingTrucks.ts). 0 (and absent): the figure above.
+    ...({ profitTaxAllowancePerTruckFd: 0 } as { profitTaxAllowancePerTruckFd?: number }),
     // After launch the profit-tax rate is the first stabilizer: each month it moves
     // 5 points toward the sink target, within 20–70%. NPC freight volume moves only
     // once the rate is pinned at a limit — so the sink grows with the economy (more
@@ -2241,6 +2253,9 @@ export const economyConfig = {
     reputationRange: [1.0, 1.5] as const,
     brokerPerMile: 0.15,
     dailyCapPerCompany: 3_000, // PoC assumption: spec says "daily cap" without a number; ≈10 ladder-weighted trucks
+    // Over 0, a company's daily limit is the larger of the figure above and this for each of its working trucks (engine
+    // trips.ts milesDayLimit, workingTrucks.ts). 0 (and absent): the figure above, whatever the company's size.
+    ...({ dailyCapPerTruck: 0 } as { dailyCapPerTruck?: number }),
     maxLoadsPerLanePairPerDay: 3,
     rateOutlierPct: 0.4,
   },

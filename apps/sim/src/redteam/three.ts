@@ -9,6 +9,7 @@
  */
 import { parseArgs } from "node:util";
 import {
+  airdropLimitFd,
   applyAction,
   companyAccount,
   dayOf,
@@ -350,12 +351,10 @@ function airdropSplit(seed: number): void {
     if (rule === "person") for (let i = 0; i < profits.length; i++) profits[i] = Math.max(0, profits[i]!);
     const tm = miles.reduce((a, b) => a + b, 0);
     const tp = profits.reduce((a, b) => a + b, 0);
-    const cap = tc.airdrop.fd * tc.airdrop.capShare;
+    const scores = w.companies.map((_, i) => (tm > 0 ? (tc.airdrop.weights.miles * miles[i]!) / tm : 0) + (tp > 0 ? (tc.airdrop.weights.profit * profits[i]!) / tp : 0));
+    const cap = airdropLimitFd(w, tc.airdrop.fd, scores.filter((x) => x > 0).length);
     const out = new Map<number, number>();
-    w.companies.forEach((c, i) => {
-      const score = (tm > 0 ? (tc.airdrop.weights.miles * miles[i]!) / tm : 0) + (tp > 0 ? (tc.airdrop.weights.profit * profits[i]!) / tp : 0);
-      out.set(c.id, Math.min(cap, tc.airdrop.fd * score));
-    });
+    w.companies.forEach((c, i) => out.set(c.id, Math.min(cap, tc.airdrop.fd * scores[i]!)));
     return out;
   };
   const person = shares("person");

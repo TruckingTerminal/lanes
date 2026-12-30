@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import { CashSeveral, InvoiceRows } from "./CashNow.js";
 import { cashPlan, owedInAll } from "../../cashout.js";
 import { MoveMoneyLink } from "./Brokerage.js";
-import { auctionBidUsd, averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
+import { airdropMostFd, auctionBidUsd, averagePriceUsd, companyAccount, depositCredit, fdPriceUsd, itemPriceUsd, lockedFd, sellableFd, tokenLive, type Company, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdDown, fdFull, fdUp, pct, shortDate, usd, weekdayDate } from "../../format.js";
 import { CASHNOW, DEBT, FINANCE, MONEY, MONTH } from "../../copy.js";
 import { fuelTaxSoFar, invoices, milesOf, perDiemRule, weekBills, weekCosts } from "../../ledger.js";
@@ -376,7 +376,9 @@ export function Money(): JSX.Element {
     const total = w.companies.reduce((s, x) => s + x.milesHistory.reduce((a, b) => a + b, 0) + x.milesTotal, 0) || 1;
     // What Miles alone decide of a share (token.ts launchToken): their weight's part of the airdrop; the rest goes by operating profit.
     const drop = w.cfg.token.airdrop;
-    const byMiles = Math.min(drop.capShare, (drop.weights.miles * miles) / total) * drop.fd;
+    const most = airdropMostFd(w); // the most one company gets, as things stand (token.airdrop.capShare, capOverEqual)
+    const mostShare = drop.fd > 0 ? most / drop.fd : drop.capShare;
+    const byMiles = Math.min(most, ((drop.weights.miles * miles) / total) * drop.fd);
     const au = w.cfg.token.launch.auction;
     const myBids = auctionBidUsd(w, c); // what counts toward the limit: with auction.capPer "person", both of the owner's companies' bids
     const allBids = w.token.auctionBids.reduce((s, b) => s + b.usd, 0);
@@ -395,7 +397,7 @@ export function Money(): JSX.Element {
           ]}
         />
         <p class="muted small">
-          That airdrop figure counts only your Miles, which decide {pct(drop.weights.miles)} of the airdrop. The other {pct(drop.weights.profit)} goes by operating profit. No company gets more than {pct(drop.capShare)} of the airdrop.
+          That airdrop figure counts only your Miles, which decide {pct(drop.weights.miles)} of the airdrop. The other {pct(drop.weights.profit)} goes by operating profit. No company gets more than {`${Math.round(mostShare * 1000) / 10}%`} of the airdrop.
         </p>
         {/* Before launch, a line and a door to filing authority on the Fees page (ui/FdSale.tsx): the truck limit lifts with it. */}
         <FeeFileLine c={c} />

@@ -16,7 +16,7 @@ import { payLegFuel, roadService, serviceBill, shopAt } from "./businesses.js";
 import { leaveParking, legMile, parkForTheNight, planNight, siteHere, siteInReach, sitesAlong } from "./sites.js";
 import { managerBreakdownMult, managerMaintenanceMult } from "./labor.js";
 import { dayOf, MINUTES_PER_HOUR } from "./clock.js";
-import { noteHaul } from "./workingTrucks.js";
+import { noteHaul, workingTrucksOf } from "./workingTrucks.js";
 import { noteDelivery } from "./allowance.js";
 import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } from "./economics.js";
 import { carryNoLoadClock, clearStop, clockStopsAtTakeOn, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
@@ -1422,6 +1422,15 @@ export function reputationFactor(w: World, c: Company): number {
   return miles.reputationRange[0] + ((miles.reputationRange[1] - miles.reputationRange[0]) * level) / reputation.maxLevel;
 }
 
+/**
+ * The most Miles a company is granted in a day: miles.dailyCapPerCompany, or with miles.dailyCapPerTruck over 0 that many
+ * for each of its working trucks (workingTrucks.ts), whichever is more.
+ */
+export function milesDayLimit(w: World, c: Company): number {
+  const { dailyCapPerCompany, dailyCapPerTruck = 0 } = w.cfg.miles;
+  return dailyCapPerTruck > 0 ? Math.max(dailyCapPerCompany, dailyCapPerTruck * workingTrucksOf(w, c)) : dailyCapPerCompany;
+}
+
 /** Applies the per-lane-pair and daily caps (§Points — anti-farming). */
 function awardMiles(w: World, c: Company, amount: number, laneId: number): void {
   const day = dayOf(w.t, w.cfg);
@@ -1432,7 +1441,7 @@ function awardMiles(w: World, c: Company, amount: number, laneId: number): void 
   const pair = (c.lanePairToday.get(laneId) ?? 0) + 1;
   c.lanePairToday.set(laneId, pair);
   if (pair > w.cfg.miles.maxLoadsPerLanePairPerDay) return;
-  const granted = Math.max(0, Math.min(amount, w.cfg.miles.dailyCapPerCompany - c.milesByDay.amount));
+  const granted = Math.max(0, Math.min(amount, milesDayLimit(w, c) - c.milesByDay.amount));
   c.milesByDay.amount += granted;
   c.milesTotal += granted;
 }
