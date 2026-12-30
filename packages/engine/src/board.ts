@@ -1,6 +1,6 @@
 import { acceptAfterBookingOn, acceptTender, autoTenders, expireTenders, mayTake, settleTender, type RoundView } from "./contracts.js";
-import { holdsAtEnd, onAssign, onFallOff, ownLoadBlock, ownLoadBlockOn } from "./brokerage.js";
-import { fallOffShareOf } from "./tenderCover.js";
+import { clearsAt, holdsAtEnd, onAssign, onFallOff, ownLoadBlock, ownLoadBlockOn } from "./brokerage.js";
+import { fallOffShareOf, tenderedRate } from "./tenderCover.js";
 import { fmtInt, fuelPrice } from "./economics.js";
 import { econCleared } from "./econMonth.js";
 import { seasonality, EQUIPMENT } from "./demand.js";
@@ -203,7 +203,7 @@ function manualRoundBids(w: World): Bid[] {
     // Standing's first call (the red team's 0.25.3 pass, finding 1): while the call is open only its holder may bid, and a
     // lone bid clears at its own rate, so the holder's bid clears at no more than Book now ("a fresh posting's price").
     const held = load.firstCall?.state === "open" && load.firstCall.companyId === company.id;
-    const rate = Math.min(mb.rate, hardCap(w, load), held ? load.bookNow : Infinity);
+    const rate = clearsAt(w, load, company.id, Math.min(mb.rate, hardCap(w, load), held ? load.bookNow : Infinity)); // its own brokerage's load: as tendered
     if (ownLoadBlock(w, company, load, rate) !== null) continue; // brokerage.ownCarrierFloor
     // dispatcher.backhaul: a stand-in's first bid by hand that the rule priced carries its mark (markHandBidByRule).
     out.push({ loadId: load.id, truckId, companyId: company.id, rate, deadheadMi, score: scoreBid(w, load.ceiling, rate, company.reputation, deadheadMi, homeEdge(w, company, load.origin)), tiebreak: 0, ...(mb.backhaul ? { backhaul: mb.backhaul } : {}) });
@@ -315,6 +315,7 @@ export function bookLoad(w: World, company: Company, truck: Truck, load: Load, d
   if (company.human && feeCeased(w, company)) return "a fee is due: pay it to book loads again"; // token.fees
   if (load.releasedBy?.includes(company.id)) return "you released that load: it's another carrier's now";
   if (!mayTake(w, company, load)) return load.tenderedTo ? "that load is tendered to another carrier" : "local carriers go first for now";
+  rate = clearsAt(w, load, company.id, rate); // brokerage.tenderWalk: its own brokerage's load clears at no more than its ceiling as tendered
   const own = ownLoadBlock(w, company, load, rate); // brokerage.ownCarrierFloor
   if (own) return own;
   // contracts.acceptAfterBooking: for a person's company a tender held for it settles once every check below has passed.
@@ -595,25 +596,26 @@ function lookPickOf(w: World, company: Company, ctx: LookCtx, truck: Truck, draw
       // readyWaitPerMile; 0 otherwise).
       const wait = lim ? planReadyWait(w, company, load, dh, team, plan, ctx.day) : 0;
       const min = (ctx.first ? fl * (1 + order.breakEvenPlusPct) : Math.max(be * (1 + want), fl)) + wait;
-      if (bidOn && Math.min(load.ceiling, hardCap(w, load)) >= fl + wait) ordinaryHere = true;
+      if (bidOn && clearsAt(w, load, company.id, Math.min(load.ceiling, hardCap(w, load))) >= fl + wait) ordinaryHere = true;
       if (!looked) continue;
-      if (load.bookNow < min) {
+      const pays = clearsAt(w, load, company.id, load.bookNow); // Book now, or less on its own brokerage's load (brokerage.tenderWalk)
+      if (pays < min) {
         // dispatcher.backhaul: a load under the ordinary floor that saves the truck waiting, at its Book now.
-        if (cheapOk && !ordinaryHere && ownLoadBlock(w, company, load, load.bookNow) === null) {
+        if (cheapOk && !ordinaryHere && ownLoadBlock(w, company, load, pays) === null) {
           const tolls = placeToll(w, at.place, load.originPlace);
           const bh = backhaulFloorOf(w, company, at, load, dh, tolls, fuel, runs, ctx.riskFd);
           const least = bh ? Math.min(fl, bh.floorRate) : Infinity;
-          if (bh && load.bookNow >= least + wait) {
-            const rank = backhaulRank(w, at, load, load.bookNow, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait));
+          if (bh && pays >= least + wait) {
+            const rank = backhaulRank(w, at, load, pays, bh.cashBe, bh.savedDays, planWaitCost(w, at, load, dh, team, plan, readyWait));
             if (!cheap || rank > cheap.profit || (rank === cheap.profit && load.id < cheap.load.id)) {
-              cheap = { load, dh, profit: rank, be, floorRate: least, wait, maxDh, ownMi, desperate, plan, backhaul: backhaulMarkOf(w, at, load, load.bookNow, card, fl, bh) };
+              cheap = { load, dh, profit: rank, be, floorRate: least, wait, maxDh, ownMi, desperate, plan, backhaul: backhaulMarkOf(w, at, load, pays, card, fl, bh) };
             }
           }
         }
         continue;
       }
-      if (ownLoadBlock(w, company, load, load.bookNow) !== null) continue; // brokerage.ownCarrierFloor
-      const profit = (load.bookNow - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait);
+      if (ownLoadBlock(w, company, load, pays) !== null) continue; // brokerage.ownCarrierFloor
+      const profit = (pays - be) * load.miles + lookaheadValue(w, team, load.dest, load.equipment) - planWaitCost(w, at, load, dh, team, plan, readyWait);
       if (!best || profit > best.profit || (profit === best.profit && load.id < best.load.id)) best = { load, dh, profit, be, floorRate: fl, wait, maxDh, ownMi, desperate, plan };
     }
   }
@@ -843,7 +845,8 @@ function wouldBookOn(w: World, c: Company, truck: Truck, lookT: number, atRound:
   const best = lookPick(w, c, ctx, truck, null);
   if (!best) return null;
   const l = best.load;
-  const out: WouldBook = { lookT, loadId: l.id, bookNow: l.bookNow, floorRate: best.floorRate, dhMi: best.dh, breakEven: best.be, profitFd: pricedAt(w, truck, l.bookNow, best.be, l.miles, l).profitFd, mayBeSkipped: ctx.team.coverage < 1 };
+  const pays = clearsAt(w, l, c.id, l.bookNow);
+  const out: WouldBook = { lookT, loadId: l.id, bookNow: pays, floorRate: best.floorRate, dhMi: best.dh, breakEven: best.be, profitFd: pricedAt(w, truck, pays, best.be, l.miles, l).profitFd, mayBeSkipped: ctx.team.coverage < 1 };
   if (best.wait > 0) out.readyWaitPerMile = best.wait; // dispatcher.limits.readyWaitFloor
   if (best.backhaul) out.backhaul = best.backhaul; // dispatcher.backhaul
   return out;
@@ -877,7 +880,7 @@ export function giveUp(w: World, load: Load, noShow = false): void {
   if (w.cfg.brokerage.enabled) onFallOff(w, load);
   if (load.brokerId !== null) {
     const broker = companyById(w, load.brokerId);
-    const charge = fallOffShare * load.shipperRate * load.miles;
+    const charge = fallOffShare * tenderedRate(load) * load.miles;
     w.ledger.post(w.t, companyAccount(broker.id), "sink:broker_falloff", charge, ref);
     broker.operating.costFd += charge;
     broker.openBrokerLoads--;

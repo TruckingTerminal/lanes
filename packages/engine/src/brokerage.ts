@@ -427,8 +427,27 @@ export function ownBand(w: World, load: Load): [number, number] {
   const [lo, hi] = w.cfg.brokerage.band;
   const m = laneRate(w, load);
   // R17 (board.refuseOverCeiling): no load clears above its ceiling, the own-carrier tender included (red team pass 3).
-  if (w.cfg.board.refuseOverCeiling) return [Math.min(m * lo, load.ceiling), Math.min(m * hi, load.ceiling)];
-  return [m * lo, m * hi];
+  // brokerage.tenderWalk: nor, for the own carrier, above that ceiling before the walk's raises (ownMost).
+  const most = w.cfg.board.refuseOverCeiling ? Math.min(load.ceiling, ownMost(load)) : ownMost(load);
+  return [Math.min(m * lo, most), Math.min(m * hi, most)];
+}
+
+/**
+ * brokerage.tenderWalk: the most per mile the brokerage's own carrier clears at on a load whose pay the walk has raised:
+ * the load's ceiling less the raises (its share of what the shipper tendered the load at, which is what the brokerage is
+ * paid on that haul, trips.ts). No limit on a load never raised, or one a carrier re-posted at its own ceiling.
+ */
+export function ownMost(load: Load): number {
+  return load.tenderedAt === undefined || load.doubleBroker ? Infinity : (load.ceiling * load.tenderedAt) / load.shipperRate;
+}
+
+/**
+ * What the carrier `carrierId` clears at on `load` for a bid or a booking at `rate`: no more than ownMost where the load is
+ * its own brokerage's, `rate` for any other. Rule B's tender keeps its pay, which tenderOwn held inside ownBand.
+ */
+export function clearsAt(w: World, load: Load, carrierId: number, rate: number): number {
+  if (load.tenderedAt === undefined || load.brokerId === null || rate === load.ownTenderRate || !samePerson(w, load.brokerId, carrierId)) return rate;
+  return Math.min(rate, ownMost(load));
 }
 
 /**
@@ -444,7 +463,8 @@ export function ownFloor(w: World, load: Load): number {
  * brokerage.ownCarrierFloor: why `carrier` may not take `load` at `rate` per mile, or null. Every path that books a load
  * or files a bid on it reads this (actions.ts book_load and place_bid, board.ts bookLoad, manualRoundBids, the round's
  * clearing and autoBook, standingOrders.ts bidsFromStandingOrders). A load the carrier passed to its brokerage never
- * comes back to it, at any price; a load its own brokerage posted pays it at least ownFloor. Rule B's tender
+ * comes back to it, at any price; a load its own brokerage posted pays it at least ownFloor (read on what it clears at,
+ * clearsAt). Rule B's tender
  * (tenderOwn), taken at its own pay, keeps tenderOwn's band check instead. brokerage.playerCarrierFloor: a person's
  * carrier is held to the same floor on a load another person's brokerage posted (playerLoadBlock). Both off: null, always.
  */
@@ -456,7 +476,7 @@ export function ownLoadBlock(w: World, carrier: Company, load: Load, rate: numbe
       // Rule B's tender, open or just accepted (contracts.ts acceptTender clears tenderedTo before the booking), at its pay.
       if (load.ownTenderRate !== undefined && rate === load.ownTenderRate) return null;
       const floor = ownFloor(w, load);
-      if (rate < floor - 1e-9) return `your own brokerage's load has to pay you at least the lane's floor of ${floor.toFixed(2)}/mi`;
+      if (clearsAt(w, load, carrier.id, rate) < floor - 1e-9) return `your own brokerage's load has to pay you at least the lane's floor of ${floor.toFixed(2)}/mi`;
       return null;
     }
   }

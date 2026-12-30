@@ -34,6 +34,7 @@ import { EQUIPMENT, planIndex } from "./demand.js";
 import { giveUp } from "./board.js";
 import { samePerson } from "./brokerage.js";
 import { tenderReleased } from "./contracts.js";
+import { feeCeased } from "./fees.js";
 import { fmtInt } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { driverFatigue } from "./labor.js";
@@ -205,7 +206,7 @@ export const pickupClosed = (w: World, load: Load): boolean => load.latestPickup
 export type PosterKind = "npc" | "broker" | "brokerage" | "shipper";
 export const POSTER_KINDS: readonly PosterKind[] = ["npc", "broker", "brokerage", "shipper"];
 
-/** A player poster: a person's company or a player's brokerage (brokerage.ts): its pay never walks (QA's S4). */
+/** A player poster: a person's company or a player's brokerage (brokerage.ts): its pay never walks (QA's S4), but for brokerage.tenderWalk (walkTender). */
 function byPlayer(w: World, id: number | null): boolean {
   const c = id !== null ? w.companies[id - 1] : undefined;
   return c !== undefined && (c.human || c.partnerId !== undefined);
@@ -229,18 +230,60 @@ export function urgent(w: World, load: Load): boolean {
  * One round of the urgency walk (the director's call 3): the ceiling steps as a rollover's does (`raiseCeiling`, board.ts:
  * an NPC shipper raises it, a broker eats it up to its fall-off reach) and book-now walks from where it opened to the
  * ceiling over windows.urgencyRounds steps (R11's walk), never above it. At most that many steps; a player poster's pay
- * never walks. The appointment never moves. True when the price moved.
+ * never walks, but for a shipper's tender to a person's brokerage with brokerage.tenderWalk on (walkTender). The
+ * appointment never moves. True when the price moved.
  */
 export function urgencyStep(w: World, load: Load, raiseCeiling: (w: World, load: Load) => void): boolean {
   const k = w.cfg.windows!;
   const steps = load.urgentSteps ?? 0;
   if (steps >= k.urgencyRounds) return false;
   load.urgentSteps = steps + 1;
-  if (byPlayer(w, load.shipperId ?? load.brokerId)) return false;
+  if (byPlayer(w, load.shipperId ?? load.brokerId)) return walkTender(w, load);
   raiseCeiling(w, load);
   const open = (load.bookNowOpen ??= load.bookNow);
   load.bookNow = Math.min(load.ceiling, open + (load.ceiling - open) * Math.min(1, load.urgentSteps / k.urgencyRounds));
   return true;
+}
+
+/**
+ * brokerage.tenderWalk: the urgency walk's step (`load.urgentSteps`, already counted) for a load a shipper tendered to a
+ * person's brokerage. Book now goes from where it opened to the ceiling over windows.urgencyRounds steps, and never falls at
+ * a step. What the shipper pays the brokerage rises by board.rolloverCeilingStep, no further than tenderWalk.overOwn times
+ * what the load's own ceiling would be by now (ownCeiling; null: no limit), and not at all where it is there already; the
+ * ceiling rises by the same part, so the brokerage keeps the margin it posted at. With tenderWalk.minPassOn over 0 it rises
+ * only where the load's ceiling, as it stands, is at least that many times what the load's own ceiling was before this step
+ * (passesOn). A load out to the brokerage's own carrier, one a carrier passed to its brokerage, one a carrier re-posted, a
+ * person's own freight and every load of a brokerage stopped for a fee (token.fees) or being wound up stay as posted. True
+ * when the load walked; false, always, with the switch off.
+ */
+function walkTender(w: World, load: Load): boolean {
+  const walk = w.cfg.brokerage.tenderWalk;
+  if (walk?.enabled !== true || load.shipperId !== null || load.brokerId === null || load.tenderedTo !== 0 || load.passedBy !== undefined || load.doubleBroker) return false;
+  const b = w.companies[load.brokerId - 1]!;
+  if (!b.human || b.role !== "broker" || b.liquidatingSince !== null || feeCeased(w, b)) return false;
+  const { overOwn = 1, minPassOn = 0 } = walk;
+  const steps = load.urgentSteps!;
+  const passesOn = !(minPassOn > 0) || load.ceiling >= minPassOn * ownCeiling(w, load, steps - 1) * (1 - 1e-9); // a load posted right at the line stays there as both rise
+  const most = overOwn === null ? Infinity : overOwn * ownCeiling(w, load, steps);
+  const part = Math.min(1 + w.cfg.board.rolloverCeilingStep, most / load.shipperRate);
+  if (passesOn && part > 1) {
+    load.tenderedAt ??= load.shipperRate;
+    load.shipperRate *= part;
+    load.ceiling *= part;
+  }
+  const open = (load.bookNowOpen ??= load.bookNow);
+  load.bookNow = Math.min(load.ceiling, Math.max(load.bookNow, open + (load.ceiling - open) * Math.min(1, steps / w.cfg.windows!.urgencyRounds)));
+  return true;
+}
+
+/**
+ * The ceiling a load tendered to a brokerage would have after `steps` urgency steps, had its shipper posted it itself: what it
+ * would have opened at (spotShipperRate, as a tender the brokerage declines goes on), raised once for each (raiseCeiling, board.ts).
+ */
+function ownCeiling(w: World, load: Load, steps: number): number {
+  let fd = load.spotShipperRate;
+  for (let k = 0; k < steps; k++) fd *= 1 + w.cfg.board.rolloverCeilingStep;
+  return fd;
 }
 
 // --- Booking ahead (batch 2) ---------------------------------------------------------------------------------------

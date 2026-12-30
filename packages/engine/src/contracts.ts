@@ -511,6 +511,9 @@ export function rejectTender(w: World, load: Load): void {
     load.tenderUntil = 0;
     if (w.cfg.brokerage.enabled) {
       load.ceiling = rate;
+      // brokerage.tenderWalk: the shipper's pay goes back with the ceiling, to what it tendered the load at. The rate
+      // offered is never over the ceiling posted against that pay (brokerage.ts ownBand), so the margin is no smaller.
+      if (load.tenderedAt !== undefined) load.shipperRate = load.tenderedAt;
       load.bookNow = Math.min(load.bookNow, rate);
       load.postedRound = w.round;
       load.roundsUnfilled = 0;
