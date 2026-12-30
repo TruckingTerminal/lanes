@@ -7,6 +7,7 @@
  * the same items can be bought for dollars at a premium, capped per MC, and every dollar is held to
  * seed the launch pool: nothing is ever sold for dollars after launch.
  */
+import { addToTruck, assetsLocked } from "./betaLocks.js";
 import { clamp } from "./economics.js";
 import { companyAccount } from "./ledger.js";
 import { contractAccount } from "./receivables.js";
@@ -16,7 +17,7 @@ import { tokenLive } from "./token.js";
 import type { Company, ItemKind, TruckMod, YardItem } from "./types.js";
 import { truckById, type World } from "./world.js";
 
-const TRUCK_MODS: readonly TruckMod[] = ["apu", "aero", "tires", "sleeper"];
+export const TRUCK_MODS: readonly TruckMod[] = ["apu", "aero", "tires", "sleeper"];
 export const isTruckMod = (item: ItemKind): item is TruckMod => (TRUCK_MODS as readonly string[]).includes(item);
 
 /** The freight rate index: the trailing month's cleared rate over a normal market's. Every catalogue price scales with it. */
@@ -94,7 +95,10 @@ export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd",
     let locked = w.ledger.post(w.t, acct, "sink:asset_burn", price * s.burn, ref);
     locked += w.ledger.post(w.t, acct, "alloc:treasury", price * s.treasury, ref);
     locked += w.ledger.post(w.t, acct, "sink:asset_reserve", price * s.reserve, ref);
-    if (item === "yardSmall" || item === "yardLarge") c.yardLockedBasisFd = (c.yardLockedBasisFd ?? 0) + locked; // a yard bought with spend-only FD resells for the same
+    // A yard bought with spend-only FD resells for the same; after a launch with token.launch.betaLocks.assets on, so does what is
+    // added to it, or to a truck. Yard security stays with the company when its yard is sold.
+    if (item === "yardSmall" || item === "yardLarge" || (item === "trailerSpace" && assetsLocked(w))) c.yardLockedBasisFd = (c.yardLockedBasisFd ?? 0) + locked;
+    else if (truck && isTruckMod(item)) addToTruck(w, truck, locked);
     chargeSalesTax(w, c.id, price, ref);
   }
   if (bondDue > 0) {

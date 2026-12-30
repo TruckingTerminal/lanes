@@ -1,5 +1,4 @@
 import type { Equipment, TractorTier } from "@lanes/config";
-import { heldAtLaunch } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { clamp } from "./economics.js";
 import type { Company, Trailer, Truck, TruckOrder } from "./types.js";
@@ -242,7 +241,6 @@ function handOver(w: World, company: Company, o: TruckOrder, npc: Truck | null):
   if (tr && basis > 0) {
     const share = trailerPrice(w, o.trailer) / Math.max(1, trailerPrice(w, o.trailer) + tractorPrice(w, o.tier));
     tr.lockedBasisFd = basis * share;
-    if (o.launchBasis || heldAtLaunch(w, o.orderedDay)) tr.launchBasis = true;
     delivered.lockedBasisFd = basis * (1 - share);
   } else delivered.lockedBasisFd = basis;
   bindOrderLoan(w, o.id, delivered.id); // a purchase loan takes the truck it paid for as security
@@ -279,7 +277,6 @@ const companyOf = (w: World, id: number): Company => w.companies[id - 1]!;
 function deliverTrailer(w: World, c: Company, o: TruckOrder): void {
   const tr = newTrailer(w, c, o.trailer, "owned");
   tr.lockedBasisFd = o.lockedPaidFd ?? 0; // paid with spend-only FD: sold for the same (ledger.ts)
-  if (tr.lockedBasisFd > 0 && (o.launchBasis || heldAtLaunch(w, o.orderedDay))) tr.launchBasis = true;
   const truck = (w.trucksByCompany.get(c.id) ?? []).find((t) => t.status === "idle" && t.hub === c.homeHub && hookedTrailer(w, t)?.lease === "rental");
   if (truck) {
     unhook(w, truck);

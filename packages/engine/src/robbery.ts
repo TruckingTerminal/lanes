@@ -24,6 +24,7 @@ import { addHeat, chopBoardPrice, crewById, dailyBackLot, fenceBoardPrice, lotFe
 import { layerBlock } from "./ladder.js";
 import { logbookCount } from "./logbook.js";
 import { writeOffRig } from "./assets.js";
+import { addToTruck } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { feeIdle } from "./fees.js";
 import { truckValue } from "./dealer.js";
@@ -536,7 +537,7 @@ export function fitSecurity(w: World, c: Company, truck: Truck, item: SecurityIt
   if (SECURITY_ITEMS.filter((i) => truck.security![i]).length >= k.slots) return `no slots left: a truck takes ${k.slots} fittings`;
   const fd = k.items[item].fd;
   if (w.ledger.balance(companyAccount(c.id)) < fd) return "not enough FD";
-  w.ledger.post(w.t, companyAccount(c.id), "sink:security", fd, `security:${truck.id}:${item}`);
+  addToTruck(w, truck, w.ledger.post(w.t, companyAccount(c.id), "sink:security", fd, `security:${truck.id}:${item}`));
   truck.security[item] = true;
   w.robbery.stats.fittingsFd += fd;
   return null;

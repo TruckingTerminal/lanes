@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyLevers } from "@lanes/config";
 import { neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
-  assetsLocked, bill, billsFromBeforeLaunch, chargeHoldingCost, companyAccount, contractStakeAccount, dailyReceivables, dealerPrice, dealershipPrice, decodeWorld, deliverOrders, encodeWorld, formCompany, HOLDER_NPC_FACTOR, hook, hookedTrailer,
+  assetsLocked, bill, billsFromBeforeLaunch, chargeHoldingCost, companyAccount, contractStakeAccount, countsWithRig, dailyReceivables, dealerPrice, dealershipPrice, decodeWorld, deliverOrders, encodeWorld, formCompany, HOLDER_NPC_FACTOR, hook, hookedTrailer,
   itemPriceFd, launchToken, listPrice, lotPrice, newTrailer, openListings, partnerOf, rejectTender, saleLeavesFd, salesTaxOn, sitePriceFd, stockWholesaleFd, tractorPrice, trailerPrice, trailerValue, truckById, truckValue, unhook, weeklyContracts, workingCapital,
   writeOffRig, yardWorthFd,
   type Action, type AssetSale, type Business, type Company, type Contract, type Listing, type Load, type PurchaseLoan, type Trailer, type Truck, type World,
@@ -308,7 +308,6 @@ describe("betaLocks.assets: a dealership's stock", () => {
       expect(got.fd).toBeGreaterThan(got.spendOnly);
       expect(x.dealership.stockLockedFd).toBeCloseTo(own.dealership.stockLockedFd!, 4);
       expect(x.w.orders.at(-1)!.lockedPaidFd).toBe(0); // paid for with free FD, and nothing left of the share
-      expect(x.w.orders.at(-1)!.launchBasis).toBeUndefined();
       spendOnly += got.spendOnly;
     }
     expect(spendOnly).toBeCloseTo(basis, 0);
@@ -352,7 +351,6 @@ describe("betaLocks.assets: a dealership's stock", () => {
     };
     const x = launch(cast(ALL));
     const truck = take(x, { ...RIG, dealershipId: x.dealership.id });
-    expect(hookedTrailer(x.w, truck)!.launchBasis).toBe(true);
     const got = brings(x.w, x.c, () => sellRig(x, truck, truckValue(x.w, truck) * 1.4));
     expect(got.spendOnly).toBeCloseTo(unit(x.w), 1);
     expect(got.fd).toBeGreaterThan(got.spendOnly);
@@ -361,7 +359,7 @@ describe("betaLocks.assets: a dealership's stock", () => {
     const tractor = take(y, { ...RIG, tractorOnly: true, dealershipId: y.dealership.id });
     take(y, { type: "buy_trailer", trailer: "van", dealershipId: y.dealership.id });
     const tr = y.w.trailers.at(-1)!;
-    expect([tr.launchBasis, tr.lockedBasisFd]).toEqual([true, expect.closeTo(WHOLESALE * trailerPrice(y.w, "van"), 2)]);
+    expect(tr.lockedBasisFd).toBeCloseTo(WHOLESALE * trailerPrice(y.w, "van"), 2);
     if (hookedTrailer(y.w, tractor)) unhook(y.w, tractor);
     hook(y.w, tractor, tr);
     expect(brings(y.w, y.c, () => sellRig(y, tractor, truckValue(y.w, tractor) * 1.4)).spendOnly).toBeCloseTo(unit(y.w), 1);
@@ -369,7 +367,7 @@ describe("betaLocks.assets: a dealership's stock", () => {
     const z = launch(cast(OWN_STOCK));
     z.dealership.stockLockedFd = stockWholesaleFd(z.w, z.dealership);
     const rig = take(z, { ...RIG, dealershipId: z.dealership.id });
-    expect([z.w.orders.length, hookedTrailer(z.w, rig)!.launchBasis]).toEqual([0, undefined]);
+    expect([z.w.orders.length, countsWithRig(z.w, hookedTrailer(z.w, rig))]).toEqual([0, false]);
     expect(brings(z.w, z.c, () => sellRig(z, rig, truckValue(z.w, rig) * 1.4)).spendOnly).toBeCloseTo(WHOLESALE * tractorPrice(z.w, "workhorse"), 1);
   });
 });
@@ -448,11 +446,11 @@ describe("betaLocks.assets: what is ordered, and how a trailer counts with its r
     w.t = Math.max(used!.dueDay, alone!.dueDay) * DAY;
     deliverOrders(w);
     const reefer = w.trailers.find((t) => t.companyId === c.id && t.type === "reefer")!;
-    expect([reefer.launchBasis, reefer.lockedBasisFd]).toEqual([true, expect.closeTo(trailerPrice(w, "reefer"), 6)]);
+    expect([countsWithRig(w, reefer), reefer.lockedBasisFd]).toEqual([true, expect.closeTo(trailerPrice(w, "reefer"), 6)]);
   });
 
-  it("a rig bought new after the launch with spend-only FD and sold whole or written off brings what it brings without the switch: its trailer's part stays its own", () => {
-    const ends = [ASSETS, {}].map((levers) => {
+  it("a rig bought new after the launch with spend-only FD and sold whole or written off brings back its trailer's part with its tractor's; without the switch, the tractor's alone", () => {
+    for (const levers of [ASSETS, {}]) {
       const w = midnight(world(levers));
       const c = company(w, "Later");
       setCash(w, c, 800_000, 800_000);
@@ -463,25 +461,22 @@ describe("betaLocks.assets: what is ordered, and how a trailer counts with its r
       const [truck, second] = w.trucksByCompany.get(c.id)! as [Truck, Truck];
       const tr = hookedTrailer(w, truck)!;
       expect(tr.lockedBasisFd).toBeGreaterThan(0);
-      expect(tr.launchBasis).toBeUndefined();
-      const tractorFd = truck.lockedBasisFd!;
+      expect(countsWithRig(w, tr)).toBe(levers === ASSETS);
+      const backFd = truck.lockedBasisFd! + (levers === ASSETS ? tr.lockedBasisFd! : 0);
       setCash(w, c, 0);
       const askFd = truckValue(w, truck) * 1.4;
       const got = brings(w, c, () => {
         act(w, c, { type: "list_truck", truckId: truck.id, askFd, floorFd: askFd, stepFd: 0.01 });
         act(w, buyer(w), { type: "buy_listing", listingId: openListings(w).at(-1)!.id });
       });
-      expect(got.spendOnly).toBeCloseTo(tractorFd, 1);
+      expect(got.spendOnly).toBeCloseTo(backFd, 1);
       // And the insurer's payout for one written off.
       const paid = brings(w, c, () => void writeOffRig(w, c, second));
-      expect(paid.fd).toBeGreaterThan(tractorFd);
-      expect(paid.spendOnly).toBeCloseTo(tractorFd, 1);
-      return [got, paid];
-    });
-    expect(ends[0]).toEqual(ends[1]);
+      expect(paid.spendOnly).toBeCloseTo(Math.min(paid.fd, backFd), 1);
+    }
   });
 
-  it("a launch with `paper` alone marks nothing it delivers later, and a rig on order at it brings free FD", () => {
+  it("after a launch with `paper` alone a trailer's basis stays its own: a rig on order at it, sold whole, brings back the tractor's part", () => {
     const x = cast(PAPER);
     setCash(x.w, x.c, 1_000_000);
     act(x.w, x.c, RIG);
@@ -492,12 +487,12 @@ describe("betaLocks.assets: what is ordered, and how a trailer counts with its r
     x.w.t = order.dueDay * DAY;
     deliverOrders(x.w);
     const truck = x.w.trucksByCompany.get(x.c.id)!.at(-1)!;
-    expect(hookedTrailer(x.w, truck)!.launchBasis).toBeUndefined();
+    expect(countsWithRig(x.w, hookedTrailer(x.w, truck))).toBe(false);
     const got = brings(x.w, x.c, () => sellRig(x, truck, truckValue(x.w, truck) * 1.4));
     expect(got.spendOnly).toBeCloseTo((50_000 * tractorPrice(x.w, "workhorse")) / (tractorPrice(x.w, "workhorse") + trailerPrice(x.w, "van")), 1);
   });
 
-  it("a trailer's mark ends when it is traded in with its rig or sold alone at its worth", () => {
+  it("a trailer traded in with its rig or sold alone at its worth has none of its old basis", () => {
     const x = launch(cast(ASSETS));
     const other = buyer(x.w);
     const lot = buyBusiness(x.w, other, "dealership", "HOU");
@@ -505,11 +500,11 @@ describe("betaLocks.assets: what is ordered, and how a trailer counts with its r
     // The offer is under what the rig is worth, so part of the basis stays on it; a rig already at a low basis leaves none.
     x.rig.lockedBasisFd = x.trailer.lockedBasisFd = 1_000;
     act(x.w, x.c, { type: "trade_in", truckId: x.rig.id, dealershipId: lot.id });
-    expect([x.trailer.launchBasis, x.trailer.lockedBasisFd, x.rig.lockedBasisFd]).toEqual([undefined, 0, 0]);
+    expect([x.trailer.lockedBasisFd, x.rig.lockedBasisFd]).toEqual([0, 0]);
     const ask = trailerValue(x.w, x.spare);
     act(x.w, x.c, { type: "list_trailer", trailerId: x.spare.id, askFd: ask, floorFd: ask, stepFd: 0.01 });
     act(x.w, Object.assign(buyer(x.w), { yard: "small" }), { type: "buy_listing", listingId: openListings(x.w).find((l) => l.trailerId === x.spare.id)!.id });
-    expect([x.spare.launchBasis, x.spare.lockedBasisFd]).toEqual([undefined, 0]);
+    expect(x.spare.lockedBasisFd).toBe(0);
   });
 });
 
@@ -556,7 +551,7 @@ function spent(w: World, had: number, askFd: number): { own: number; carried: nu
 const CHAINS: Chain[] = [
   {
     name: "a truck and its trailer",
-    basis: (x) => x.rig.lockedBasisFd! + (x.trailer.launchBasis ? x.trailer.lockedBasisFd! : 0),
+    basis: (x) => x.rig.lockedBasisFd! + (countsWithRig(x.w, x.trailer) ? x.trailer.lockedBasisFd! : 0),
     worth: (x) => truckValue(x.w, x.rig),
     sell: (x, from, to, askFd) => listed(x, from, to, { type: "list_truck", truckId: x.rig.id, askFd, floorFd: askFd, stepFd: 0.01 }),
     list: (x, askFd) => upFor(x, { type: "list_truck", truckId: x.rig.id, askFd, floorFd: askFd, stepFd: 0.01 }),
@@ -703,17 +698,6 @@ describe("betaLocks.assets: a basis follows its thing through a sale", () => {
     sellRig(x, x.rig, askFd);
     expect(x.rig.lockedBasisFd).toBeCloseTo((left * tractorAlone) / (tractorAlone + trailerAlone), 2);
     expect(x.trailer.lockedBasisFd).toBeCloseTo((left * trailerAlone) / (tractorAlone + trailerAlone), 2);
-    expect(x.trailer.launchBasis).toBe(true);
-  });
-
-  it("a rig whose trailer has a basis of its own hands on the tractor's alone", () => {
-    const x = launch(cast(ASSETS));
-    delete x.trailer.launchBasis; // as of a trailer bought new since, with spend-only FD
-    const [tractor, trailer] = [x.rig.lockedBasisFd!, x.trailer.lockedBasisFd!];
-    const low = tractor * 0.4;
-    sellRig(x, x.rig, low);
-    expect(x.rig.lockedBasisFd).toBeCloseTo(tractor - low * share, 1);
-    expect([x.trailer.lockedBasisFd, x.trailer.launchBasis]).toEqual([trailer, undefined]);
   });
 
   it("a unit of a dealership's stock sold under its worth, where a dealership may, brings its buyer's order what the price left", () => {
@@ -725,7 +709,6 @@ describe("betaLocks.assets: a basis follows its thing through a sale", () => {
     expect(got).toEqual({ fd: cents(worth * 0.95), spendOnly: cents(worth * 0.95) });
     const order = x.w.orders.at(-1)!;
     expect(order.lockedPaidFd).toBeCloseTo(worth * 0.04, 2);
-    expect(order.launchBasis).toBe(true);
     expect(before - x.dealership.stockLockedFd!).toBeCloseTo(worth * 0.99, 2); // the hundredth the market's fee is stays with the stock
     x.w.t = order.dueDay * DAY;
     deliverOrders(x.w);
@@ -743,8 +726,8 @@ describe("betaLocks.assets: a basis follows its thing through a sale", () => {
     const text = encodeWorld(x.w);
     const { w } = decodeWorld(text, { cfg: applyLevers(BASE, ALL), net, feeds: neutralFeeds });
     expect(encodeWorld(w) === text).toBe(true);
-    expect(w.orders.at(-1)!.launchBasis).toBe(true);
-    expect(w.trailers[x.trailer.id - 1]!.launchBasis).toBe(true);
+    expect(w.orders.at(-1)!.lockedPaidFd).toBeGreaterThan(0);
+    expect(w.trailers[x.trailer.id - 1]!.lockedBasisFd).toBe(x.trailer.lockedBasisFd);
     expect(truckById(w, x.rig.id).lockedBasisFd).toBe(x.rig.lockedBasisFd);
   });
 });

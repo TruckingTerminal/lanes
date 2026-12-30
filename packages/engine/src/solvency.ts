@@ -17,7 +17,7 @@ import { trailerValue, truckValue } from "./dealer.js";
 import { forfeitAirdrop } from "./token.js";
 import { callBackCapital } from "./brokerage.js";
 import { releaseStake } from "./staking.js";
-import { billsFromBeforeLaunch, bondHeld, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
+import { billsFromBeforeLaunch, bondHeld, endAdvanceLocks, factoringLog, paperOpen, releaseContractStakes } from "./receivables.js";
 import { holdsRestart, retireCompany, windsUpFleet } from "./population.js";
 import { handPaperToFactor, settleOwnSidePaperHeld, settlePayables, settleReceivablesHeld } from "./receivables.js";
 import { releaseYard } from "./items.js";
@@ -332,6 +332,7 @@ export function settleRetired(w: World, c: Company): void {
   const owed = -w.ledger.balance(acct);
   if (owed > 0.005) {
     w.ledger.forgiveLockDebt(acct);
+    endAdvanceLocks(w, c.id);
     // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows (as restart).
     w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
     // A wind-down that ends in the red is a bankruptcy of its own; a bot held on the restart was counted when its liquidation began.
@@ -475,6 +476,7 @@ export function restart(w: World, c: Company, keepDebts = false): void {
     const owed = -w.ledger.balance(acct);
     // The spend-only FD it owes is discharged with the rest (before the write-off, which is free FD and would pay it).
     w.ledger.forgiveLockDebt(acct);
+    endAdvanceLocks(w, c.id);
     // Unpaid debt is FD that was spent but never earned: writing it off is a faucet, tagged so it shows.
     if (owed > 0) w.ledger.post(w.t, "faucet:bankruptcy_writeoff", acct, owed, `writeoff:${c.id}`);
     if (call && call.calledFd > 0) {

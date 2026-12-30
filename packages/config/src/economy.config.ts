@@ -1098,7 +1098,11 @@ export const economyConfig = {
       // written on the price.
       // loanKeepsLock (purchaseLoans.ts keepLoanLocked), wherever a truck can be financed: once the purchase is paid, the
       // free FD the buyer holds over what it held just before the loan landed is spend-only. The free FD it already had
-      // stays free, and a purchase that falls through leaves its cash as it was, free and spend-only.
+      // stays free, and a purchase that falls through leaves its cash as it was, free and spend-only. The truck's spend-only
+      // basis starts at no more than the price less the loan, and spend-only FD that repays the loan's principal adds to it:
+      // that of a loan made with the key on, or open at a token launch that ran with betaLocks.assets and the key on.
+      // When the truck leaves its owner with the loan open (a sale, a trade-in, scrap, an insurer's payout), what it brought
+      // pays the loan free FD first.
       // All three are optional in the type.
       ...({ loanOnValue: false, valueSlack: 0.02, loanKeepsLock: false } as { loanOnValue?: boolean; valueSlack?: number; loanKeepsLock?: boolean }),
     },
@@ -1802,13 +1806,18 @@ export const economyConfig = {
       // `deposits`: a lease's deposit still with its lessor comes back spend-only, however it comes back, and so does a direct
       // contract's performance stake, which stays with its contract until that ends.
       // `assets`: a truck, trailer, yard, facility and business a company owns, one it has on order included, gets a
-      // spend-only basis of its value that day (a business: what it costs new or what was paid for it, the higher; a truck
-      // with a purchase loan open: its value less what is owed), a dealership's stock one of its wholesale value, and the
-      // stake behind each purchase loan is spend-only. What such a thing then brings (a sale, a trade-in, scrap, an insurer's
+      // spend-only basis of its value that day (a business: what it costs new, a truck stop's added spaces with it, or what
+      // was paid for it, the higher; a truck: with what its upgrades cost new, and with a purchase loan open less what is
+      // owed), a dealership's stock one of its wholesale value, and the stake behind each purchase loan is
+      // spend-only. What such a thing then brings (a sale, a trade-in, scrap, an insurer's
       // payout) is spend-only up to its basis and free over it. A basis it already has is never lowered. From then on a basis
       // follows its thing: sold to another company for less than its worth, it keeps the part of its basis the price left, on
       // top of what its buyer paid in spend-only FD; and a unit of a dealership's stock has its share of the stock's one basis
-      // by wholesale value, units added later with the rest.
+      // by wholesale value, units added later with the rest. What is paid for a rig or a dealership sold whole is shared between
+      // its two parts (the tractor and the trailer; the business and its stock) by what each is worth, and a rig sold whole
+      // brings back both parts' bases. Spend-only FD a company pays for what it adds to a thing it owns adds to the
+      // thing's basis: an upgrade or a security fitting on a truck, trailer spaces at a yard, parking spaces at a truck
+      // stop. What it adds to a truck it leases adds nothing.
       // `paper`: an invoice one of the game's own payers owes a company is paid just before the reset, as cash of that day, and
       // so is what one person's company owes that person's other one. A company that owes others keeps that much of what it was
       // just paid, spend-only, over its working capital, and the weekly holding cost leaves it alone while those bills are open.
@@ -2047,6 +2056,12 @@ export const economyConfig = {
       // `botsNetOnly` is a batch scenario, not a rule: owner-operator bots on their first trucks keep net terms (no
       // contract, no quick pay), as a player who declined them would, so the invoice gap is theirs to bridge.
       cashNow: { enabled: false, spotPct: 0.08, agingPerDay: 0.001, agingCap: 0.03, botsNetOnly: false },
+      // advanceKeepsLock, after the token's launch: what an NPC (the factor, or a leased truck's lessor) advances on an invoice
+      // a company owes is spend-only when it lands, and once the payer has paid the invoice, as much of it is free as the payer
+      // paid in free FD, from its cash or its bond: what the payee would have had, less the factor's fee, had it waited for the
+      // due day (receivables.ts lockAdvance, freeAdvance). An advance made before the launch stays free. Optional in the type;
+      // off, every advance is free FD.
+      ...({ advanceKeepsLock: false } as { advanceKeepsLock?: boolean }),
       factoring: {
         discountNpc: 0.04, // an NPC shipper's paper, per 30-day invoice (× the pool's markup, or × pools.factoring.backstopMarkup at the NPC factor)
         discountPlayer: 0.06, // a player broker's or shipper's paper

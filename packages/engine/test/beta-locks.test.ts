@@ -282,8 +282,11 @@ describe("betaLocks.assets: what each thing brings", () => {
     const askFd = truckValue(x.w, x.rig);
     act(x.w, x.c, { type: "list_truck", truckId: x.rig.id, askFd, floorFd: askFd, stepFd: 0.01 });
     act(x.w, next, { type: "buy_listing", listingId: openListings(x.w).at(-1)!.id });
-    expect(x.rig.lockedBasisFd).toBeCloseTo(30_000 - salesTaxOn(x.w, askFd), 1); // the sales tax took its part of the 30,000 first
-    expect([x.trailer.lockedBasisFd, x.trailer.launchBasis]).toEqual([0, undefined]);
+    // The sales tax took its part of the 30,000 first; the rest is shared by what the tractor and the trailer are worth.
+    const paid = 30_000 - salesTaxOn(x.w, askFd);
+    const trailerPart = trailerValue(x.w, x.trailer) / askFd;
+    expect(x.rig.lockedBasisFd).toBeCloseTo(paid * (1 - trailerPart), 1);
+    expect(x.trailer.lockedBasisFd).toBeCloseTo(paid * trailerPart, 1);
     const shopper = sellAsset(x, "business", x.dealership.id, x.dealership.purchaseFd + stockWholesaleFd(x.w, x.dealership));
     expect([x.dealership.ownerId, x.dealership.lockedBasisFd, x.dealership.stockLockedFd]).toEqual([shopper.id, 0, 0]);
   });
@@ -399,11 +402,11 @@ describe("businesses.ownStockBasis: a unit an owner takes from its own dealershi
 });
 
 describe("after the launch", () => {
-  /** A company that buys one of each after the launch, with free and spend-only FD, and turns each back into FD. */
-  function later(x: Cast): { fd: number; spendOnly: number }[] {
+  /** A company that buys one of each after the launch, with `lockedFd` of its 4,000,000 FD spend-only, and turns each back into FD. */
+  function later(x: Cast, lockedFd: number): { fd: number; spendOnly: number }[] {
     const { w } = x;
     const c = company(w, "Later");
-    setCash(w, c, 4_000_000, 900_000);
+    setCash(w, c, 4_000_000, lockedFd);
     c.yard = "small";
     const y: Cast = { ...x, c };
     const [rig, second] = [buyRig(w, c), buyRig(w, c)];
@@ -433,14 +436,17 @@ describe("after the launch", () => {
     out.push(brings(w, c, () => sellRig(y, delivered, truckValue(w, delivered) * 1.4)));
     const leased = w.trucksByCompany.get(c.id)!.find((t) => t.lease === "lessor")!;
     out.push(brings(w, c, () => act(w, c, { type: "return_lease", truckId: leased.id })));
-    expect(w.trailers.filter((t) => t.companyId === c.id && t.launchBasis)).toEqual([]);
     return out;
   }
 
-  it("a thing bought then brings what it brings without the switches", () => {
-    const [on, off] = [ALL, {}].map((levers) => later(launch(cast(levers))));
+  it("a thing bought then with free FD brings free FD, as it does without the switches, and what is bought with spend-only FD brings the same FD in all, no less of it spend-only", () => {
+    const [on, off] = [ALL, {}].map((levers) => later(launch(cast(levers)), 0));
     expect(on).toEqual(off);
-    expect(off!.some((x) => x.spendOnly > 0 && x.spendOnly < x.fd)).toBe(true); // some bought partly with spend-only FD
+    expect(on!.every((x) => x.spendOnly === 0)).toBe(true);
+    const [lockedOn, lockedOff] = [ALL, {}].map((levers) => later(launch(cast(levers)), 900_000));
+    expect(lockedOn!.map((x) => x.fd)).toEqual(lockedOff!.map((x) => x.fd));
+    lockedOn!.forEach((x, i) => expect(x.spendOnly).toBeGreaterThanOrEqual(lockedOff![i]!.spendOnly - 0.02));
+    expect(lockedOff!.some((x) => x.spendOnly > 0 && x.spendOnly < x.fd)).toBe(true); // some bought partly with spend-only FD
   });
 
   it("a world that launched before the switches were on plays by what its launch did", () => {

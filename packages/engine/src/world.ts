@@ -982,6 +982,9 @@ export const loanStakeAccount = (loanId: number): string => `co:loanstake:${loan
  */
 export const lenderHoldsOn = (w: World, companyId: number): boolean => w.cfg.equipmentFinance.lenderHoldsTruck === true && companyId > 0 && w.companies[companyId - 1]?.human === true;
 
+/** equipmentFinance.purchase.loanKeepsLock: a purchase loan leaves its borrower's free FD where it was (purchaseLoans.ts keepLoanLocked, countPrincipal; closePurchaseLoan). */
+export const loanKeepsLock = (w: World): boolean => w.cfg.equipmentFinance.purchase.loanKeepsLock === true;
+
 /** The purchase loan open on a truck, if any. */
 export function purchaseLoanOn(w: World, truckId: number): PurchaseLoan | undefined {
   return w.purchaseLoans.find((l) => l.truckId === truckId && (l.status === "active" || l.status === "defaulted"));
@@ -993,9 +996,11 @@ export function purchaseLoanOn(w: World, truckId: number): PurchaseLoan | undefi
  * back. `stakeFirst` for a default, where the stake is the lender's first recourse. `proceedsFd`
  * (equipmentFinance.lenderHoldsTruck): what the truck itself brought, already in the borrower's account (its sale, its
  * trade-in, its scrap, the insurer's payout): a person's company pays the loan that much before anything else it owes, its
- * cash under zero or not.
+ * cash under zero or not. `freeBeforeFd`: the free FD the borrower held before the truck brought it anything. With
+ * equipmentFinance.purchase.loanKeepsLock on, the free FD that has landed since pays the loan before its spend-only FD does.
+ * Returns the spend-only FD the borrower's cash paid.
  */
-export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = false, proceedsFd = 0): void {
+export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = false, proceedsFd = 0, freeBeforeFd?: number): number {
   const acct = companyAccount(loan.borrowerId);
   const stakeAcct = loanStakeAccount(loan.id);
   let owed = loan.principalFd;
@@ -1007,7 +1012,9 @@ export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = fal
   };
   if (stakeFirst) owed -= fromStake(owed);
   const cash = Math.min(owed, Math.max(0, w.ledger.balance(acct), lenderHoldsOn(w, loan.borrowerId) ? proceedsFd : 0));
-  if (cash > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", cash, `loan:${loan.id}`);
+  const fromFree = freeBeforeFd !== undefined && loanKeepsLock(w) ? Math.min(cash, Math.max(0, w.ledger.free(acct) - freeBeforeFd)) : 0;
+  if (fromFree > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", fromFree, `loan:${loan.id}`, "freeFirst");
+  const carried = cash - fromFree > 0.005 ? w.ledger.post(w.t, acct, "sink:loan_principal", cash - fromFree, `loan:${loan.id}`) : 0;
   owed -= Math.max(0, cash);
   if (!stakeFirst) owed -= fromStake(owed);
   if (owed > 0.005) w.purchaseLending.writtenOffFd += owed;
@@ -1015,6 +1022,7 @@ export function closePurchaseLoan(w: World, loan: PurchaseLoan, stakeFirst = fal
   if (back > 0.005) w.ledger.post(w.t, stakeAcct, acct, back, `loan:${loan.id}`);
   loan.principalFd = 0;
   loan.status = owed > 0.005 ? "closed" : "repaid";
+  return carried;
 }
 
 /** Carrier authority or broker license; paid at formation and renewed each season. */
@@ -1184,15 +1192,19 @@ export function takeSupplyFor(w: World, kind: TruckOrder["kind"], tier: TractorT
   return true;
 }
 
-/** Takes a truck out of its company's fleet (sale, repossession, retirement). */
-export function detachTruck(w: World, truck: Truck, proceedsFd = 0): void {
+/**
+ * Takes a truck out of its company's fleet (sale, repossession, retirement). `proceedsFd` and `freeBeforeFd` as in
+ * closePurchaseLoan. Returns the spend-only FD its owner's cash paid its purchase loan off with.
+ */
+export function detachTruck(w: World, truck: Truck, proceedsFd = 0, freeBeforeFd?: number): number {
   refundLeaseDeposit(w, truck);
   // A truck bought on a purchase loan that leaves its owner (sold, traded in, written off, scrapped, stolen)
   // settles the loan at once.
   // equipmentFinance.lenderHoldsTruck: a person's tractor leased out to another carrier settles its owner's loan too, and
   // `proceedsFd`, what the truck brought, pays a person's loan first.
   const loan = purchaseLoanOn(w, truck.id);
-  if (loan && (loan.borrowerId === truck.companyId || (leasedOutBy(truck, loan.borrowerId) && lenderHoldsOn(w, loan.borrowerId)))) closePurchaseLoan(w, loan, false, proceedsFd);
+  const closes = loan && (loan.borrowerId === truck.companyId || (leasedOutBy(truck, loan.borrowerId) && lenderHoldsOn(w, loan.borrowerId)));
+  const carried = closes ? closePurchaseLoan(w, loan, false, proceedsFd, freeBeforeFd) : 0;
   // The crew stays with the company, without a truck.
   if (truck.coDriverId) unseatDriver(w, staffById(w, truck.coDriverId));
   if (truck.driverId) unseatDriver(w, staffById(w, truck.driverId));
@@ -1215,6 +1227,7 @@ export function detachTruck(w: World, truck: Truck, proceedsFd = 0): void {
   if (truck.moveNotice !== undefined) delete truck.moveNotice; // a posted move is its company's: it goes with the truck
   truck.companyId = 0;
   truck.lessorId = 0; // sold, repossessed or retired: any player lease on it ends with it
+  return carried;
 }
 
 /** The tractor `ownerId` owns runs in another carrier's fleet on a player lease (playerLeases.ts leasedOut). */

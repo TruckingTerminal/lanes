@@ -17,13 +17,12 @@ import { feeOrderRefusal, feeTruckRefusal, payFee, setFeeFromCash } from "./fees
 import { payWithPro, setProTest } from "./pro.js";
 import { payAssetUsd } from "./items.js";
 import { dayOf } from "./clock.js";
-import { assetsLocked } from "./betaLocks.js";
 import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice, truckValue } from "./dealer.js";
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
 import { dealershipPrice, listPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockBasisGoes, stockBlock, stockParts, tradeIn } from "./dealerships.js";
 import { holdCreditScore } from "./credit.js";
-import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financePurchase, keepLoanLocked, loanLandsFd, NEW_TRUCK, payOffLoan } from "./purchaseLoans.js";
+import { boughtBasisFd, cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financePurchase, keepLoanLocked, loanLandsFd, NEW_TRUCK, payOffLoan } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
@@ -672,7 +671,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
         const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK, parts, worth) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
-        const fromStock = assetsLocked(w) && stockBasisGoes(w, b, company.id, kind, action.tier, action.trailer) > 0; // token.launch.betaLocks.assets
+        const goesFd = loan ? stockBasisGoes(w, b, company.id, kind, action.tier, action.trailer) : 0; // what the stock's basis adds to what is paid
         const why = sellFromStock(w, company, b, kind, action.tier, action.trailer);
         const lockedPaid = b.lastSaleLockedFd ?? 0;
         if (why) {
@@ -682,8 +681,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         }
         keepLoanLocked(w, company.id, freeBefore);
         const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, cfg.businesses.kinds.dealership.deliveryDays, b.hub);
-        order.lockedPaidFd = lockedPaid;
-        if (fromStock) order.launchBasis = true;
+        order.lockedPaidFd = loan ? goesFd + boughtBasisFd(w, lockedPaid - goesFd, price, loan.originalFd) : lockedPaid;
         if (expediteOn(w)) order.dealershipId = b.id; // assets.expedite: its own stock and week, not the NPC queue
         if (loan) loan.orderId = order.id;
         company.firstOwnedTruckDay ??= dayOf(w.t, cfg);
@@ -723,7 +721,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         w.usedLot.sold++;
         const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, lotDeliveryDays(w, replacing));
         order.used = lotSpec(w, action.trailer);
-        order.lockedPaidFd = lockedPaid;
+        order.lockedPaidFd = boughtBasisFd(w, lockedPaid, price, loan?.originalFd ?? 0);
         if (loan) loan.orderId = order.id;
         company.firstOwnedTruckDay ??= dayOf(w.t, cfg);
         return { ok: true };
@@ -778,7 +776,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       keepLoanLocked(w, company.id, freeBefore);
       takeSupplyFor(w, kind, action.tier, action.trailer, firstTruck);
       const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, npcDealerDays(w));
-      order.lockedPaidFd = lockedPaid;
+      order.lockedPaidFd = boughtBasisFd(w, lockedPaid, price, loan?.originalFd ?? 0);
       if (expediteOn(w)) order.priceFd = price;
       if (loan) loan.orderId = order.id;
       if (early) expediteOrder(w, company, order.id);
@@ -837,12 +835,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const b = w.businesses[action.dealershipId - 1];
         if (!b) return { ok: false, reason: "no such dealership" };
         if (action.expedite) return { ok: false, reason: "dealership orders always take a week: there's no early delivery" }; // assets.expedite
-        const fromStock = assetsLocked(w) && stockBasisGoes(w, b, company.id, "trailer", "workhorse", action.trailer) > 0; // token.launch.betaLocks.assets
         const why = sellFromStock(w, company, b, "trailer", "workhorse", action.trailer);
         if (why) return { ok: false, reason: why };
         const order = placeOrder(w, company, "workhorse", action.trailer, false, "trailer", cfg.businesses.kinds.dealership.deliveryDays);
         order.lockedPaidFd = b.lastSaleLockedFd ?? 0;
-        if (fromStock) order.launchBasis = true;
         if (expediteOn(w)) order.dealershipId = b.id;
         return { ok: true };
       }
@@ -1048,7 +1044,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const freeBefore = w.ledger.free(acct); // for equipmentFinance.purchase.loanKeepsLock
       const loan = financePurchase(w, company, l.askFd, col, undefined, worth);
       if (typeof loan === "string") return { ok: false, reason: loan };
-      const why = buyListing(w, company.id, action.listingId, freeBefore);
+      const why = buyListing(w, company.id, action.listingId, freeBefore, loan.originalFd);
       if (why) {
         // Undoes the loan if the sale refuses after its checks passed. No order reaches it today: every check runs before the loan lands.
         cancelPurchaseLoan(w, loan);

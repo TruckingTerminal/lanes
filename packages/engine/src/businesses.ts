@@ -13,6 +13,7 @@
  */
 import { layerBlock } from "./ladder.js";
 import { closedHubRefusal } from "./openMap.js";
+import { assetsLocked } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { clamp } from "./economics.js";
 import { payAssetUsd, priceIndex } from "./items.js";
@@ -151,6 +152,12 @@ export function setParkingPrice(w: World, c: Company, businessId: number, fd: nu
   return null;
 }
 
+/** What one purchase of more spaces at a truck stop costs today. */
+export function parkingPriceFd(w: World): number {
+  const p = w.cfg.businesses.parking;
+  return p.spacesPerPurchase * p.spacePriceFd * (w.cfg.token.catalogue.enabled ? priceIndex(w) : 1);
+}
+
 /** More spaces at the owner's truck stop, bought through the catalogue split (a sink), taxed. */
 export function addParking(w: World, c: Company, businessId: number): string | null {
   const b = w.businesses[businessId - 1];
@@ -159,11 +166,11 @@ export function addParking(w: World, c: Company, businessId: number): string | n
   if (c.liquidatingSince !== null) return "in liquidation";
   const site = siteOf(w, b.site);
   if (!site) return "no site";
-  const p = w.cfg.businesses.parking;
-  const price = p.spacesPerPurchase * p.spacePriceFd * (w.cfg.token.catalogue.enabled ? priceIndex(w) : 1);
+  const price = parkingPriceFd(w);
   const paid = pay(w, c, price, 0, `parking:${b.id}`);
   if (paid) return paid;
-  site.spaces += p.spacesPerPurchase;
+  site.spaces += w.cfg.businesses.parking.spacesPerPurchase;
+  if (assetsLocked(w)) b.lockedBasisFd = (b.lockedBasisFd ?? 0) + lockedPaid; // token.launch.betaLocks.assets: spaces bought with spend-only FD sell for the same
   b.netFd -= price;
   b.purchaseFd += price;
   return null;

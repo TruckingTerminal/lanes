@@ -6,12 +6,12 @@ import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { activeLoanOn, closeLoanFromPoolProceeds, loansOwedOn, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
 import { companyAccount, postedFd } from "./ledger.js";
 import { feeTruckRefusal, feesOn } from "./fees.js";
-import { keepLoanLocked } from "./purchaseLoans.js";
+import { boughtBasisFd, keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
-import { basisLeft, partsBasisFd, soldParts } from "./betaLocks.js";
-import { handBack, handRigBasis, handTrailerBasis, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
+import { basisLeft, loanOnSale, partsBasisFd, soldParts } from "./betaLocks.js";
+import { handBack, handRigBasis, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
 import { truckCap } from "./staking.js";
 import { attachTruck, cashWith, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
@@ -146,8 +146,11 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   return null;
 }
 
-/** Buys a listing at its asking price. `freeBeforeLoanFd`: on a purchase loan, the free FD the buyer held before the loan landed (purchaseLoans.ts keepLoanLocked). */
-export function buyListing(w: World, buyerId: number, listingId: number, freeBeforeLoanFd?: number): string | null {
+/**
+ * Buys a listing at its asking price. On a purchase loan, `freeBeforeLoanFd` is the free FD the buyer held before the loan
+ * landed, and `loanFd` the loan (purchaseLoans.ts keepLoanLocked, boughtBasisFd).
+ */
+export function buyListing(w: World, buyerId: number, listingId: number, freeBeforeLoanFd?: number, loanFd = 0): string | null {
   const { cfg } = w;
   const l = w.listings[listingId - 1];
   const why = listingBlock(w, buyerId, listingId);
@@ -169,6 +172,7 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
   const basis = truck.lockedBasisFd ?? 0; // what the seller bought it with in spend-only FD comes back locked (ledger.ts)
   let sellerBefore = 0;
   let left = 0; // what an owner's sale leaves for the truck's purchase loan (detachTruck)
+  let sellerFreeBefore: number | undefined; // the free FD an owner held before the sale paid it (detachTruck)
   let basisLeftFd: number[] = []; // what an owner's sale leaves of the basis on the rig (betaLocks.ts)
   if (l.sellerId === 0) {
     // A repossession: the pool keeps what it's owed, the former owner gets any surplus.
@@ -182,8 +186,9 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
     // An owner's sale: the seller is paid, then repays any loan on the truck from it.
     const sellerAcct = companyAccount(l.sellerId);
     sellerBefore = w.ledger.balance(sellerAcct);
+    sellerFreeBefore = w.ledger.free(sellerAcct);
     const parts = soldParts(w, l);
-    basisLeftFd = basisLeft(w, parts, net);
+    basisLeftFd = basisLeft(w, parts, net, loanOnSale(w, truck.id, l.sellerId));
     const carried = w.ledger.post(w.t, buyerAcct, sellerAcct, net, ref);
     lockedPaid += carried;
     w.ledger.lock(sellerAcct, Math.max(0, Math.min(net, partsBasisFd(parts)) - carried)); // locked up to the basis in all, what the payment carried included
@@ -192,11 +197,11 @@ export function buyListing(w: World, buyerId: number, listingId: number, freeBef
     // equipmentFinance.lenderHoldsTruck: a person's loan is paid from its cash, the sale's net in it, before any is written off.
     if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, lenderHoldsOn(w, l.sellerId) ? Math.max(net, w.ledger.balance(sellerAcct)) : net);
   }
-  handRigBasis(w, truck, lockedPaid, basisLeftFd);
+  handRigBasis(w, truck, boughtBasisFd(w, lockedPaid, l.askFd, loanFd), basisLeftFd);
   keepLoanLocked(w, buyerId, freeBeforeLoanFd); // before a first truck unlocks what the free path earned (below)
 
   if (l.sellerId !== 0) companyById(w, l.sellerId).usedSold++;
-  detachTruck(w, truck, left); // a purchase loan on it closes here, its stake back to the seller
+  detachTruck(w, truck, left, sellerFreeBefore); // a purchase loan on it closes here, its stake back to the seller
   // Client batch 8b item 8 (a listing sold without a word to its seller): the seller hears it on the day, with
   // the price, the fee, what repaid the truck's loans and what it kept. A listener line only; nothing reads it.
   if (l.sellerId !== 0) {
@@ -245,7 +250,7 @@ function buyTrailerListing(w: World, l: Listing, buyerId: number): string | null
   lockedPaid += carried;
   chargeSettlement(w, l.sellerId, buyerId, l.askFd - fee, ref); // token.settlementFee, on the net to the seller
   w.ledger.lock(companyAccount(l.sellerId), Math.max(0, Math.min(l.askFd - fee, tr.lockedBasisFd ?? 0) - carried)); // bought with spend-only FD: sold for the same
-  handTrailerBasis(tr, lockedPaid, leftFd);
+  tr.lockedBasisFd = lockedPaid + leftFd; // its buyer's: the spend-only FD paid, and what the sale left of the old owner's
   companyById(w, l.sellerId).usedSold++;
   transferTrailer(w, tr, buyer);
   const truck = w.trucksByCompany.get(buyerId)!.find((t) => t.status === "idle" && t.hub === buyer.homeHub && hookedTrailer(w, t)?.lease === "rental");

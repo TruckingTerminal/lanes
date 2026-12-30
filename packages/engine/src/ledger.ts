@@ -288,6 +288,21 @@ export class Ledger {
     return cents / 100;
   }
 
+  /**
+   * Takes back up to `fd` of what an account was made to hold spend-only (lockOrOwe): what it still owes of it first, then its
+   * locked balance, as free FD arriving would have left it (settleLocks). Returns what it took back.
+   */
+  unlockOrForgive(account: string, fd: number): number {
+    const want = toCents(fd);
+    const debt = this.lockDebtCents.get(account) ?? 0;
+    const forgiven = Math.max(0, Math.min(want, debt));
+    if (forgiven > 0) {
+      if (debt > forgiven) this.lockDebtCents.set(account, debt - forgiven);
+      else this.lockDebtCents.delete(account);
+    }
+    return forgiven / 100 + this.unlock(account, (want - forgiven) / 100);
+  }
+
   /** Spend-only FD across every company account. */
   lockedSupply(): number {
     let c = 0;

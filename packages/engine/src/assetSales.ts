@@ -117,8 +117,11 @@ export function buyAssetSale(w: World, buyer: Company, s: AssetSale): string | n
     b.boughtDay = today;
     b.netFd = -(s.askFd + tax);
     b.purchaseFd = s.askFd + tax;
-    b.lockedBasisFd = lockedPaid + leftFd;
-    if (stockLeftFd !== undefined) b.stockLockedFd = stockLeftFd;
+    // Its stock's part of the FD paid is its share of what is sold, by worth.
+    const worthFd = parts.reduce((x, p) => x + p.worthFd, 0);
+    const paidStockFd = stockLeftFd !== undefined && worthFd > 0 ? (lockedPaid * parts[1]!.worthFd) / worthFd : 0;
+    b.lockedBasisFd = lockedPaid - paidStockFd + leftFd;
+    if (stockLeftFd !== undefined) b.stockLockedFd = paidStockFd + stockLeftFd;
   } else if (s.kind === "facility") {
     const f = w.facilities[s.refId - 1]!;
     f.ownerId = buyer.id;

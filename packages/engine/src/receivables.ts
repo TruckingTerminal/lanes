@@ -39,6 +39,35 @@ export const HOLDER_NPC_FACTOR = -2;
  */
 export const NPC_ADVANCE = "faucet:npc_advance";
 
+/**
+ * token.payment.advanceKeepsLock, once the token has launched: an NPC's advance on a company's paper (NPC_ADVANCE) lands
+ * spend-only, all of it, before any fee is charged: which part of the invoice its payer pays in spend-only FD shows only on the
+ * day it pays. In an account in the red, what doesn't fit is owed as spend-only FD (ledger.ts lockOrOwe). Returns the invoice's
+ * mark (Receivable.advanceLocked), none when the rule doesn't bind.
+ */
+function lockAdvance(w: World, payer: number, payee: Company, advanceFd: number): { advanceLocked?: true } {
+  if (payer === 0 || w.token.launchDay === null || w.cfg.token.payment.advanceKeepsLock !== true) return {};
+  w.ledger.lockOrOwe(companyAccount(payee.id), advanceFd);
+  return { advanceLocked: true };
+}
+
+/**
+ * The payer of an invoice whose advance landed spend-only (lockAdvance) has paid `paidFd` of it to the NPC that holds it, from
+ * its cash or from its bond, `lockedFd` of that in spend-only FD: as much as was free is freed in its payee's hands, no more
+ * than the payee still holds spend-only. So the payee has the free and the spend-only FD that payment would have brought it.
+ */
+function freeAdvance(w: World, r: Receivable, paidFd: number, lockedFd: number): void {
+  if (r.advanceLocked && paidFd > lockedFd) w.ledger.unlockOrForgive(companyAccount(r.payeeId), paidFd - lockedFd);
+}
+
+/**
+ * A wind-up has written off what this company owed, its spend-only debt with it (solvency.ts): the open invoices it was
+ * advanced on lose their mark, so a payer's later payment leaves the company's FD as it is.
+ */
+export function endAdvanceLocks(w: World, payeeId: number): void {
+  for (const r of w.receivables) if (r.payeeId === payeeId && r.advanceLocked) delete r.advanceLocked;
+}
+
 /** Stakes behind a company's contracts (factoring, the insurance deductible): returned at term, the pool's recourse before that. */
 export const contractAccount = (companyId: number) => `co:contract:${companyId}`;
 
@@ -201,16 +230,19 @@ function paperAheadOfOwn(w: World, payerId: number, exceptId: number): number {
   return s;
 }
 
-/** Pays up to `amountFd` of a broker's paper out of its bond (its stake), to `to`. Returns what it paid. */
-function drawBond(w: World, broker: Company, amountFd: number, to: string, ref: string, npcHolder: boolean): number {
+/**
+ * Pays up to `amountFd` of a broker's paper out of its bond (its stake), to whoever holds it. Returns what it paid. The FD is
+ * what the broker staked, its spend-only FD first.
+ */
+function drawBond(w: World, broker: Company, amountFd: number, r: Receivable): number {
   // In cents, within what the stake account holds, so the bond and its account agree.
   const pay = Math.min(Math.round(amountFd * 100), Math.round(broker.stakedFd * 100), Math.round(Math.max(0, w.ledger.balance(stakeAccount(broker.id))) * 100)) / 100;
   if (pay <= 0.005) return 0;
-  w.ledger.post(w.t, stakeAccount(broker.id), to, pay, ref);
+  freeAdvance(w, r, pay, w.ledger.post(w.t, stakeAccount(broker.id), holderAccount(r), pay, `receivable:${r.id}`));
   broker.stakedFd -= pay;
   const log = factoringLog(w);
   log.bondPaidFd += pay;
-  if (npcHolder) log.bondToNpcFd += pay;
+  if (r.holder === HOLDER_NPC_FACTOR) log.bondToNpcFd += pay;
   return pay;
 }
 
@@ -234,18 +266,18 @@ function settleBrokerPaper(w: World, payer: Company, r: Receivable): void {
   let fromHold = 0;
   const hold = payer.launchBond;
   if (hold && hold.paper.includes(r.id)) {
-    fromHold = drawBond(w, payer, Math.min(amount, Math.max(0, hold.heldFd - hold.drawnFd)), to, ref, npcHolder);
+    fromHold = drawBond(w, payer, Math.min(amount, Math.max(0, hold.heldFd - hold.drawnFd)), r);
     launchDraw(payer, r.id, fromHold, w);
   }
   const fromCash = Math.min(amount - fromHold, Math.max(0, w.ledger.balance(companyAccount(payer.id))));
-  if (fromCash > 0.005) w.ledger.post(w.t, companyAccount(payer.id), to, fromCash, ref);
+  if (fromCash > 0.005) freeAdvance(w, r, fromCash, w.ledger.post(w.t, companyAccount(payer.id), to, fromCash, ref));
   let rest = amount - fromHold - fromCash;
   // Player brokerages (brokerage.ts): its own carrier's paper stands last in the bond's queue, and stays out of credit.
   const own = samePerson(w, payer.id, r.payeeId);
   if (rest > 0.005) {
     // Own paper is paid last from the bond, and never from a beta bond kept across the launch (brokerage.ts launchHold).
     const room = own && payer.launchBond ? 0 : Math.max(0, payer.stakedFd - (npcHolder ? 0 : own ? paperAheadOfOwn(w, payer.id, r.id) : npcPaperOf(w, payer.id, r.id)));
-    const drawn = drawBond(w, payer, Math.min(rest, room), to, ref, npcHolder);
+    const drawn = drawBond(w, payer, Math.min(rest, room), r);
     if (payer.launchBond) launchDraw(payer, r.id, drawn, w); // the beta bond kept behind this paper (brokerage.ts)
     rest -= drawn;
   }
@@ -261,7 +293,7 @@ function settleBrokerPaper(w: World, payer: Company, r: Receivable): void {
   if (npcHolder) log.overdraftFd += rest;
   // insolvency.paysFromHoldings: to a company holder, what the payer holds pays and the rest is held back for it.
   if (r.holder > 0) payCompany(w, payer, r.holder, rest, ref);
-  else w.ledger.post(w.t, companyAccount(payer.id), to, rest, ref);
+  else freeAdvance(w, r, rest, w.ledger.post(w.t, companyAccount(payer.id), to, rest, ref));
 }
 
 /**
@@ -274,7 +306,7 @@ export function callBond(w: World, c: Company): void {
   const own = (r: Receivable) => Number(samePerson(w, c.id, r.payeeId));
   const mine = w.receivables.filter((r) => r.payer === c.id && !r.shipperPaper).sort((a, b) => own(a) - own(b) || Number(b.holder === HOLDER_NPC_FACTOR) - Number(a.holder === HOLDER_NPC_FACTOR) || a.dueDay - b.dueDay);
   for (const r of mine) {
-    const paid = drawBond(w, c, r.amountFd, holderAccount(r), `receivable:${r.id}`, r.holder === HOLDER_NPC_FACTOR);
+    const paid = drawBond(w, c, r.amountFd, r);
     if (paid > 0.005 && !own(r)) recordPayment(c, paid, true);
     r.amountFd -= paid;
   }
@@ -398,7 +430,8 @@ export function bill(w: World, b: Bill): void {
     // broker's) that is an advance the payer repays into sink:npc_factor, tagged apart (NPC_ADVANCE) so the ratio can be read
     // without the wash and the cap's cash column counts NPC shippers' money once.
     w.ledger.post(w.t, b.payer === 0 ? "faucet:npc_lessor" : NPC_ADVANCE, companyAccount(payee.id), b.amountFd, b.ref);
-    w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR });
+    const locked = lockAdvance(w, b.payer, payee, b.amountFd);
+    w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR, ...locked });
     return;
   }
   const f = payee.factoring;
@@ -410,9 +443,10 @@ export function bill(w: World, b: Bill): void {
     if (bought && covered) {
       const fee = b.amountFd * f.rate * sooner;
       w.ledger.post(w.t, b.payer === 0 ? "faucet:npc_factor" : NPC_ADVANCE, companyAccount(payee.id), b.amountFd, b.ref);
+      const locked = lockAdvance(w, b.payer, payee, b.amountFd);
       // The discount is a sink that refills the reserve, as the lessor's share does (never a burn).
       w.ledger.post(w.t, companyAccount(payee.id), "sink:factoring_fee", fee, b.ref);
-      w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR });
+      w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR, ...locked });
       payee.operating.costFd += fee;
       const entry = f.log !== undefined ? factoringLog(w).contracts[f.log] : undefined;
       if (entry) {
@@ -448,7 +482,8 @@ export function bill(w: World, b: Bill): void {
       w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_POOL });
     } else {
       w.ledger.post(w.t, b.payer === 0 ? "faucet:npc_factor" : NPC_ADVANCE, companyAccount(payee.id), advance, b.ref);
-      w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR });
+      const locked = lockAdvance(w, b.payer, payee, advance);
+      w.receivables.push({ ...(b.shipperPaper ? { shipperPaper: true } : {}), id: w.nextReceivableId++, payer: b.payer, faucet: b.faucet, payeeId: payee.id, amountFd: b.amountFd, dueDay, holder: HOLDER_NPC_FACTOR, ...locked });
     }
     payee.operating.costFd += discount;
     return;
@@ -479,7 +514,8 @@ export function cashNowRate(w: World, c: Company, r: Receivable): number | strin
 
 /**
  * Cash now: the NPC factor buys the invoice today, less the fee (a sink); it collects at the due day as factored paper. After a
- * launch with token.launch.betaLocks.paper on, an invoice from before it brings spend-only FD.
+ * launch with token.launch.betaLocks.paper on, an invoice from before it brings spend-only FD, whatever its payer later pays
+ * it with; any other company's invoice goes by token.payment.advanceKeepsLock (lockAdvance).
  */
 export function cashInvoice(w: World, c: Company, receivableId: number): string | null {
   const r = w.receivables.find((x) => x.id === receivableId);
@@ -490,6 +526,7 @@ export function cashInvoice(w: World, c: Company, receivableId: number): string 
   const fee = r.amountFd * rate;
   w.ledger.post(w.t, r.payer === 0 ? "faucet:npc_factor" : NPC_ADVANCE, companyAccount(c.id), r.amountFd, ref);
   if (fromBeforeLaunch(w, r)) w.ledger.lockOrOwe(companyAccount(c.id), r.amountFd);
+  else if (lockAdvance(w, r.payer, c, r.amountFd).advanceLocked) r.advanceLocked = true;
   w.ledger.post(w.t, companyAccount(c.id), "sink:factoring_fee", fee, ref);
   c.operating.costFd += fee;
   r.holder = HOLDER_NPC_FACTOR;
@@ -603,7 +640,7 @@ export function settleReceivable(w: World, r: Receivable): void {
   if (!own) recordPayment(payer, r.amountFd, w.ledger.balance(companyAccount(payer.id)) < r.amountFd);
   // insolvency.paysFromHoldings: to a company holder, what the payer holds pays and the rest is held back for it.
   if (r.holder > 0) payCompany(w, payer, r.holder, r.amountFd, `receivable:${r.id}`);
-  else w.ledger.post(w.t, companyAccount(payer.id), toAcct, r.amountFd, `receivable:${r.id}`);
+  else freeAdvance(w, r, r.amountFd, w.ledger.post(w.t, companyAccount(payer.id), toAcct, r.amountFd, `receivable:${r.id}`));
 }
 
 /**

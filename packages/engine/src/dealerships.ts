@@ -21,7 +21,7 @@ import type { Business, Company, Truck, TruckOrder } from "./types.js";
 import { cashWith, detachTruck, lenderHoldsOn, type World } from "./world.js";
 import { chargeSettlement } from "./settlement.js";
 import { feeIdle } from "./fees.js";
-import { assetsLocked, basisLeft, partsBasisFd, rigParts } from "./betaLocks.js";
+import { assetsLocked, basisLeft, loanOnSale, partsBasisFd, rigParts } from "./betaLocks.js";
 import { handRigBasis } from "./trailers.js";
 
 const TIERS: TractorTier[] = ["workhorse", "highwayPro", "flagship"];
@@ -292,8 +292,9 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   if (loan && offer < loan.principalFd) return "the offer doesn't cover the loan on the truck";
   const sellerAcct = companyAccount(seller.id);
   const ref = `tradein:${b.id}:${truck.id}`;
+  const freeBefore = w.ledger.free(sellerAcct);
   const parts = rigParts(w, truck);
-  const basisLeftFd = basisLeft(w, parts, offer); // what stays on the rig (betaLocks.ts)
+  const basisLeftFd = basisLeft(w, parts, offer, loanOnSale(w, truck.id, seller.id)); // what stays on the rig (betaLocks.ts)
   const lockedPaid = w.ledger.post(w.t, ownerAcct, sellerAcct, offer, ref);
   chargeSettlement(w, seller.id, b.ownerId, offer, ref); // token.settlementFee, from the truck's owner
   w.ledger.lock(sellerAcct, Math.max(0, Math.min(offer, partsBasisFd(parts)) - lockedPaid)); // bought with spend-only FD: traded in for the same
@@ -306,7 +307,7 @@ export function tradeIn(w: World, seller: Company, truck: Truck, b: Business): s
   listing.sellerId = b.ownerId;
   listing.formerOwnerId = seller.id;
   listing.loanId = null;
-  detachTruck(w, truck, left);
+  detachTruck(w, truck, left, freeBefore);
   seller.usedSold++;
   w.metrics.onTradeIn();
   return null;

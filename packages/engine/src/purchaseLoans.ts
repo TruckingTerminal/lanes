@@ -12,6 +12,7 @@
  * Risk pricing (equipmentFinance.purchase.risk, off by default): the rate also follows the borrower's leverage, and
  * a bust covenant brings a thin borrower's default forward (riskPremium below).
  */
+import { rigParts } from "./betaLocks.js";
 import { dayOf } from "./clock.js";
 import { clamp, fmtInt } from "./economics.js";
 import { creditScore, recordPayment } from "./credit.js";
@@ -21,7 +22,8 @@ import { salesTaxOn } from "./salesTax.js";
 import { newEquipmentTaxFd, type NewParts } from "./newEquipmentTax.js";
 import { reopenLoad } from "./safety.js";
 import type { Company, Load, PurchaseLoan, Truck } from "./types.js";
-import { cashWith, closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanStakeAccount, truckById, type World } from "./world.js";
+import { countsWithRig, hookedTrailer } from "./trailers.js";
+import { cashWith, closePurchaseLoan, companyById, detachTruck, lenderHoldsOn, loanKeepsLock, loanStakeAccount, truckById, type World } from "./world.js";
 import { endPlayerLease } from "./playerLeases.js";
 
 const lerp = (a: number, b: number, s: number) => a + (b - a) * s;
@@ -171,6 +173,7 @@ export function financePurchase(w: World, c: Company, priceFd: number, truck?: C
     stakeFd: loanFd * k.stakeShare,
     missed: 0,
     status: "active",
+    ...(loanKeepsLock(w) ? { lockedPaidFd: 0 } : {}), // its count begins (countPrincipal)
   };
   w.purchaseLoans.push(loan);
   w.ledger.post(w.t, "faucet:npc_finance", companyAccount(c.id), loanFd, `loan:${loan.id}`);
@@ -182,12 +185,52 @@ export function financePurchase(w: World, c: Company, priceFd: number, truck?: C
 /**
  * equipmentFinance.purchase.loanKeepsLock: once a financed purchase is paid, the free FD its buyer holds over what it held
  * just before the loan landed (`freeBeforeFd`; undefined for a purchase without a loan) is made spend-only. The free FD the
- * buyer already had stays free.
+ * buyer already had stays free. While the loan is open its payments add to the truck's spend-only basis (countPrincipal), and
+ * what the truck brings when it leaves pays the loan free FD first (world.ts closePurchaseLoan).
  */
 export function keepLoanLocked(w: World, companyId: number, freeBeforeFd: number | undefined): void {
-  if (freeBeforeFd === undefined || w.cfg.equipmentFinance.purchase.loanKeepsLock !== true) return;
+  if (freeBeforeFd === undefined || !loanKeepsLock(w)) return;
   const acct = companyAccount(companyId);
   w.ledger.lock(acct, w.ledger.free(acct) - freeBeforeFd);
+}
+
+/**
+ * The spend-only basis a purchase starts its truck with: the spend-only FD paid for it (`paidFd`). With loanKeepsLock on and a
+ * loan of `loanFd` behind the price, no more than the price less the loan: the rest of the price is the lender's until it is
+ * repaid.
+ */
+export function boughtBasisFd(w: World, paidFd: number, priceFd: number, loanFd: number): number {
+  return loanFd > 0 && loanKeepsLock(w) ? Math.min(paidFd, Math.max(0, priceFd - loanFd)) : paidFd;
+}
+
+/**
+ * equipmentFinance.purchase.loanKeepsLock: `paidFd` of a loan's principal has just been paid in spend-only FD (its balance
+ * already less the payment). It counts in the basis of the truck the loan is on, or of the order while that is on its way, and
+ * no further than the principal is down from what was lent: a missed payment's interest, which joins the balance, adds
+ * nothing. Only a loan whose count has begun counts (PurchaseLoan.lockedPaidFd): one made with the key on, or open at a launch
+ * that ran with betaLocks.assets and the key on. Of a rig whose trailer's basis counts with it (trailers.ts countsWithRig),
+ * each part takes its share of what it is worth over its own basis.
+ */
+function countPrincipal(w: World, loan: PurchaseLoan, paidFd: number): void {
+  const before = loan.lockedPaidFd;
+  if (!loanKeepsLock(w) || before === undefined) return;
+  const fd = Math.min(paidFd, loan.originalFd - loan.principalFd - before);
+  if (!(fd > 0)) return;
+  loan.lockedPaidFd = before + fd;
+  if (loan.truckId === 0) {
+    const order = w.orders.find((o) => o.id === loan.orderId);
+    if (order) order.lockedPaidFd = (order.lockedPaidFd ?? 0) + fd;
+    return;
+  }
+  const truck = truckById(w, loan.truckId);
+  const tr = hookedTrailer(w, truck);
+  let trailerFd = 0;
+  if (countsWithRig(w, tr) && tr.companyId === loan.borrowerId) {
+    const [tractorRoom, room] = rigParts(w, truck).map((p) => Math.max(0, p.worthFd - p.basisFd)) as [number, number];
+    if (room > 0) trailerFd = Math.min(room, (fd * room) / (room + tractorRoom));
+    tr.lockedBasisFd = (tr.lockedBasisFd ?? 0) + trailerFd;
+  }
+  truck.lockedBasisFd = (truck.lockedBasisFd ?? 0) + fd - trailerFd;
 }
 
 /**
@@ -305,9 +348,10 @@ export function weeklyPurchaseLoans(w: World): void {
           riskTally.get(w)!.premiumFd += premium;
         }
         if (interest - premium > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", interest - premium, `loan:${loan.id}`);
-        if (principal > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", principal, `loan:${loan.id}`);
+        const carried = principal > 0.005 ? w.ledger.post(w.t, acct, "sink:loan_principal", principal, `loan:${loan.id}`) : 0;
         w.purchaseLending.interestFd += interest;
         loan.principalFd -= principal;
+        countPrincipal(w, loan, carried);
         loan.missed = 0;
         if (loan.missedOwed) delete loan.missedOwed; // what it missed stays in the balance, as the missed interest does
         repaidIfClear(w, loan);
@@ -402,10 +446,11 @@ export function cureLoan(w: World, c: Company, loanId: number): string | null {
     premiumPaid(w, m.premiumFd);
   }
   if (m.interestFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", m.interestFd, `loan:${loan.id}`);
-  if (m.principalFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", m.principalFd, `loan:${loan.id}`);
+  const carried = m.principalFd > 0.005 ? w.ledger.post(w.t, acct, "sink:loan_principal", m.principalFd, `loan:${loan.id}`) : 0;
   if (feeFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", feeFd, `loan:${loan.id}`);
   w.purchaseLending.interestFd += m.interestFd + m.premiumFd + feeFd;
   loan.principalFd -= m.interestFd + m.premiumFd + m.principalFd;
+  countPrincipal(w, loan, carried);
   loan.missed = 0;
   delete loan.missedOwed;
   delete loan.cureByDay;
@@ -447,9 +492,10 @@ export function payOffLoan(w: World, c: Company, loanId: number): string | null 
     premiumPaid(w, premiumFd);
   }
   if (interestFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_interest", interestFd, `loan:${loan.id}`);
-  if (balanceFd > 0.005) w.ledger.post(w.t, acct, "sink:loan_principal", balanceFd, `loan:${loan.id}`);
+  const carried = balanceFd > 0.005 ? w.ledger.post(w.t, acct, "sink:loan_principal", balanceFd, `loan:${loan.id}`) : 0;
   w.purchaseLending.interestFd += interestFd + premiumFd;
   loan.principalFd = 0;
+  countPrincipal(w, loan, carried);
   loan.missed = 0;
   if (loan.missedOwed) delete loan.missedOwed;
   repaidIfClear(w, loan);

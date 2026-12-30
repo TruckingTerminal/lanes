@@ -655,6 +655,11 @@ export interface Receivable {
    * the NPC factor with no advance made on it. The payer's payment is no repayment of an advance: it goes to sink:unpaid.
    */
   noAdvance?: true;
+  /**
+   * token.payment.advanceKeepsLock: the NPC's advance on it landed spend-only with its payee. As the payer pays it, what it
+   * pays in free FD frees as much in the payee's hands (receivables.ts freeAdvance).
+   */
+  advanceLocked?: true;
 }
 export interface Pool {
   shares: Map<number, number>;
@@ -1082,13 +1087,6 @@ export interface Trailer {
   companyId: number;
   /** Spend-only FD it was bought with: a sale, a write-off or scrap returns proceeds locked up to it. */
   lockedBasisFd?: number;
-  /**
-   * token.launch.betaLocks.assets: the token's launch set its basis (its company had it, or had it on order), or its basis came
-   * to it from an older owner's or a dealership's stock's (betaLocks.ts basisLeft, TruckOrder.launchBasis). That basis counts
-   * with its tractor's when one sum pays for both (trailers.ts rigBasisFd). When the trailer is sold, it ends, or stays for as
-   * much of it as the sale leaves. Absent otherwise.
-   */
-  launchBasis?: true;
   type: Equipment;
   lease: "owned" | "rental" | "npc";
   status: TrailerStatus;
@@ -1476,8 +1474,6 @@ export interface TruckOrder {
   dueDay: number;
   /** Spend-only FD the order was paid with: the delivered asset's locked basis (ledger.ts). */
   lockedPaidFd?: number;
-  /** After a launch with token.launch.betaLocks.assets on: part of that basis came with the unit from a dealership's stock (dealerships.ts stockBasisGoes), so its trailer's part counts with its rig's (Trailer.launchBasis). */
-  launchBasis?: true;
   /** From the NPC used lot (usedMarket.npcLot): the worn rig it delivers, as priced. */
   used?: { odometer: number; milesSinceRebuild: number; rebuilds: number; builtDay: number; trailerMilesSinceRefurb: number };
   /** assets.expedite: the price paid at the order (the fee reads it), a player dealership's order's dealership (not expeditable), and the fees paid on it. Set only with the switch on. */
@@ -1533,6 +1529,13 @@ export interface PurchaseLoan {
    * the loan (cure_loan).
    */
   cureByDay?: number;
+  /**
+   * equipmentFinance.purchase.loanKeepsLock: how much of its principal, paid in spend-only FD, is in its truck's spend-only
+   * basis (purchaseLoans.ts countPrincipal). It begins at 0 when the loan is made with the key on, and at a launch that ran
+   * with betaLocks.assets and the key on, which gave the truck its value less what was owed as its basis, at all that was
+   * repaid by then. Absent on any other loan, whose payments add nothing.
+   */
+  lockedPaidFd?: number;
 }
 
 /** A truck for sale on the used market. sellerId 0 = Equipment Finance selling a repossession. */

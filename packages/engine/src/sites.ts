@@ -63,10 +63,9 @@ export function buildSites(w: World): void {
       max = Math.max(max, traffic[ei]!);
     }
   });
-  const [loSp, hiSp] = w.cfg.businesses.parking.spaces;
   for (const s of sites) {
     s.traffic = max > 0 ? s.traffic / max : 0;
-    s.spaces = Math.round(loSp + (hiSp - loSp) * s.traffic); // a public rest area at every site, sized by its traffic
+    s.spaces = restAreaSpaces(w, s); // a public rest area at every site, sized by its traffic
     s.theftRisk = theftRiskAt(w, s.lat, s.lon);
   }
   const order = [...sites].sort((a, b) => b.traffic - a.traffic || a.id - b.id);
@@ -93,6 +92,15 @@ export function monthlySites(w: World): void {
     open++;
   }
 }
+
+/** The parking spaces a site has before anyone adds to them, by its traffic. */
+function restAreaSpaces(w: World, site: TruckStopSite): number {
+  const [lo, hi] = w.cfg.businesses.parking.spaces;
+  return Math.round(lo + (hi - lo) * site.traffic);
+}
+
+/** The spaces added to a site's own (businesses.ts addParking). */
+export const addedSpaces = (w: World, site: TruckStopSite): number => Math.max(0, site.spaces - restAreaSpaces(w, site));
 
 export const siteOf = (w: World, id: number): TruckStopSite | null => w.sites[id - 1] ?? null;
 

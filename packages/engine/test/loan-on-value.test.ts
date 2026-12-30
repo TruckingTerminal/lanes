@@ -361,23 +361,28 @@ describe("equipmentFinance.purchase.loanKeepsLock", () => {
       setCash(w, c, 400_000);
       expect(buy(c)).toEqual({ ok: true });
       expect(locked(w, c)).toBe(0);
+      const loan = w.purchaseLoans[0]!;
+      expect(loan.lockedPaidFd).toBe(levers === LOCK ? 0 : undefined); // the loan's count begins with the switch on (purchaseLoans.ts countPrincipal)
+      delete loan.lockedPaidFd;
       return text(w);
     });
-    expect(ends[1] === ends[0]).toBe(true);
+    expect(ends[1] === ends[0]).toBe(true); // and nothing else in the world differs
   });
 
-  it("changes no payment: the ledger's entries, the truck's spend-only basis and what the seller holds are the same with the switch on or off", () => {
+  it("changes no payment: the ledger's entries and what the seller holds are the same with the switch on or off, and the truck's spend-only basis is no more than the price less the loan", () => {
     for (const [, setUp] of PATHS) {
       const [on, off] = [LOCK, {}].map((levers) => {
         const w = world(levers);
-        const { buy } = setUp(w);
+        const { price, buy } = setUp(w);
         const c = company(w, "Buyer");
         setCash(w, c, 400_000, 200_000);
         expect(buy(c)).toEqual({ ok: true });
         const basis = ordersOf(w, c.id)[0]?.lockedPaidFd ?? truckById(w, w.purchaseLoans[0]!.truckId).lockedBasisFd!;
-        return JSON.stringify([w.ledger.entries, basis, w.companies.filter((x) => x.id !== c.id).map((x) => [cash(w, x), locked(w, x)])]);
-      });
-      expect(on === off).toBe(true);
+        return { basis, own: price - w.purchaseLoans[0]!.originalFd, paid: JSON.stringify([w.ledger.entries, w.companies.filter((x) => x.id !== c.id).map((x) => [cash(w, x), locked(w, x)])]) };
+      }) as [{ basis: number; own: number; paid: string }, { basis: number; own: number; paid: string }];
+      expect(on.paid === off.paid).toBe(true);
+      expect(off.basis).toBeGreaterThan(off.own);
+      expect(on.basis).toBeCloseTo(on.own, 6);
     }
   });
 
