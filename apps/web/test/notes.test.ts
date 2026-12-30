@@ -20,6 +20,7 @@ const NOT_NOTES: Record<string, string> = {
   "books.ts BOOKS": "the month books, in cutExtras",
   "trucknos.ts NOS": "the truck numbers, in cutExtras",
   "trucknos.ts BY_ID": "the truck numbers, in cutExtras",
+  "server/notes.ts FROM": "the minute the notes begin at, in each of the browser's own cuts of a server's world",
   // Caches: worked out again from the world when asked.
   "hubcard.ts measured": "a hub's reading for the minute",
   "intel.ts cache": "the intel rows for the hour",

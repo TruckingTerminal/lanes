@@ -2,20 +2,41 @@
 // preview page with the document skeleton around it.
 //   node apps/web/build.mjs [entry]      (entry defaults to main)
 //   node apps/web/build.mjs --site       the test build for GitHub Pages → dist/site/index.html, plus docs.html
+//   node apps/web/build.mjs --server     the page apps/server serves → dist/server-site; with --if-old, only when a file it is made of has changed since
 import { build } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { notesBuild, replayBuild } from "./replay-build.mjs";
+import { worldBuild } from "./server-build.mjs";
 import { pageNames, renderWikiFiles, writeWiki } from "./wiki-build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = process.argv.includes("--site");
+const served = process.argv.includes("--server");
+if (site && served) throw new Error("build.mjs: --site and --server are two builds; run it once for each");
+/** The folder the build writes under dist/ besides the local page's own files. */
+const folder = site ? "site" : served ? "server-site" : ".";
+// The server's page, made of what it was made of: a list of its files with their sizes and times, kept beside the folder.
+const stampFile = join(here, "dist", "server-site.stamp");
+const stamp = served ? madeOf() : null;
+if (served && process.argv.includes("--if-old") && existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp && ["index.html", "version.json"].every((f) => existsSync(join(here, "dist", folder, f)))) {
+  console.log("dist/server-site is up to date");
+  process.exit(0);
+}
+if (served) {
+  rmSync(stampFile, { force: true });
+  // The wiki is rendered in this process (wiki-build.mjs): its articles read the build's flag here (copy-server.ts).
+  globalThis.__LANES_SERVER__ = true;
+}
+/** Stands in the server's page where its build id goes, until that is known: a hash of the page itself. */
+const ID_LATER = "lanes-build-id-goes-here";
 // The site build's id (version.ts): CI's commit, or LANES_BUILD; "local" never checks for a newer deploy.
-const buildId = site ? (process.env.LANES_BUILD ?? process.env.GITHUB_SHA?.slice(0, 7) ?? "local") : "local";
+const buildId = site ? (process.env.LANES_BUILD ?? process.env.GITHUB_SHA?.slice(0, 7) ?? "local") : served ? ID_LATER : "local";
 // Where the game finds the wiki (wikilink.ts): beside the page on the test site; for any other build only an address
 // its builder gives in LANES_WIKI_URL (the folder, ending in "/"), else none, and the game's Wiki entry opens the Guide.
-const wikiBase = site ? "wiki/" : (process.env.LANES_WIKI_URL ?? "").replace(/([^/])$/, "$1/");
+const wikiBase = site || served ? "wiki/" : (process.env.LANES_WIKI_URL ?? "").replace(/([^/])$/, "$1/");
 // The wiki as this build renders it, and the pages it holds: the game links only a page that is there.
 const wikiRendered = wikiBase ? await renderWikiFiles({ buildId }) : null;
 const wikiPages = wikiRendered ? pageNames(wikiRendered.files) : [];
@@ -37,7 +58,7 @@ const result = await build({
   target: "es2020",
   write: false,
   legalComments: "none",
-  define: { __LANES_TEST__: site ? "true" : "false", __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes), __LANES_WIKI__: JSON.stringify(wikiBase), __LANES_WIKI_PAGES__: JSON.stringify(wikiPages) },
+  define: { __LANES_TEST__: site ? "true" : "false", "globalThis.__LANES_SERVER__": served ? "true" : "false", ...(served ? { __LANES_WORLD__: JSON.stringify(worldBuild()) } : {}), __LANES_BUILD__: JSON.stringify(buildId), __LANES_REPLAY__: JSON.stringify(replay), __LANES_NOTES__: JSON.stringify(notes), __LANES_WIKI__: JSON.stringify(wikiBase), __LANES_WIKI_PAGES__: JSON.stringify(wikiPages) },
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 // A replacer function, so `$&`, `$'` and `$$` in the bundle are kept as written.
@@ -48,7 +69,7 @@ const page = readFileSync(join(here, "src", "page.html"), "utf8")
 // The big paintings and the city sprites ride next to the page, not inside it (mapart.ts loads
 // them from assets/): dist/site/assets for the test site, dist/assets for the local page, and the
 // artifact's published files on claude.ai.
-const assetsOut = join(here, "dist", site ? "site" : ".", "assets");
+const assetsOut = join(here, "dist", folder, "assets");
 rmSync(assetsOut, { recursive: true, force: true });
 let copied = 0;
 // The map layers and the sprites ride outside the page whole; the scenes, people and the loading
@@ -95,9 +116,45 @@ if (site) {
   const html = renderDocs();
   writeFileSync(join(here, "dist", "site", "docs.html"), html);
   console.log(`dist/site/docs.html: ${(html.length / 1024).toFixed(0)} KB`);
+} else if (served) {
+  const out = join(here, "dist", folder);
+  // Its build id: a hash of everything in the folder, so the same files are the same build, and any other is another.
+  const h = createHash("sha256").update(skeleton);
+  for (const [name, text] of Object.entries(wikiRendered.files)) h.update(`\0${name}\0`).update(text);
+  for (const f of filesUnder(assetsOut)) h.update(`\0${f}\0`).update(readFileSync(join(assetsOut, f)));
+  const id = h.digest("hex").slice(0, 16);
+  const named = (text) => text.replaceAll(ID_LATER, id);
+  for (const [name, text] of Object.entries(wikiRendered.files)) wikiRendered.files[name] = named(text);
+  const wiki = await writeWiki(join(out, "wiki"), { buildId: id }, wikiRendered);
+  for (const p of wiki.problems) console.warn(`wiki: ${p}`);
+  writeFileSync(join(out, "index.html"), named(skeleton));
+  // The server gives this as its page's build, and the page compares the two (src/version.ts, src/server/world.ts).
+  writeFileSync(join(out, "version.json"), JSON.stringify({ build: id }));
+  writeFileSync(stampFile, stamp);
+  console.log(`dist/server-site/index.html: ${(skeleton.length / 1024).toFixed(0)} KB, build ${id}; wiki: ${wiki.files.length} files`);
 } else {
   const out = entry === "main" ? "lanes.html" : `${entry}.html`;
   writeFileSync(join(here, "dist", out), page);
   writeFileSync(join(here, "dist", `local-${out}`), skeleton);
   console.log(`dist/${out}: ${(page.length / 1024).toFixed(0)} KB`);
+}
+
+/** Every file under a folder, by its path from there, in order. */
+function filesUnder(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile() && f.name !== ".DS_Store")
+    .map((f) => join(f.parentPath, f.name).slice(dir.length + 1))
+    .sort();
+}
+/** What the server's page is made of: the page's source and pictures, the packages, the builders and the libraries' versions. */
+function madeOf() {
+  const root = join(here, "..", "..");
+  const dirs = ["apps/web/src", "apps/web/assets", ...readdirSync(join(root, "packages")).map((p) => `packages/${p}/src`)].filter((d) => existsSync(join(root, d)));
+  const files = [...dirs.flatMap((d) => filesUnder(join(root, d)).map((f) => `${d}/${f}`)), "package-lock.json", ...readdirSync(here).filter((f) => f.endsWith(".mjs")).map((f) => `apps/web/${f}`)];
+  const h = createHash("sha256");
+  for (const f of files) {
+    const s = statSync(join(root, f));
+    h.update(`${f}\0${s.size}\0${s.mtimeMs}\n`);
+  }
+  return h.digest("hex");
 }

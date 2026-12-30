@@ -1,7 +1,7 @@
 import { applyKitFrames } from "../kitcss.js";
 import { moving } from "../motion.js";
 import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { drawLoadingRoad, drawTitleScene, TITLE_H, TITLE_W } from "../art.js";
 import { drawTitleShots, TITLE_FRAME_H, TITLE_FRAME_W, titleFrame } from "../title.js";
 import { RULESET } from "../game.js";
@@ -10,8 +10,10 @@ import { drawText } from "../font.js";
 import { loadingStrip, LOOP_FPS } from "../mapart.js";
 import { LOGO_TITLE, LOGO_TITLE_H, LOGO_W } from "../assets.js";
 import { GameScreen } from "./Shell.js";
-import { fsActive, fsEnabled, S, TEST_BUILD, toggleFullscreen, useData } from "../state.js";
+import { fsActive, fsEnabled, S, TEST_BUILD, toggleFullscreen, useData, type SignInRefusal, type TitleMenu } from "../state.js";
 import { LOGIN } from "../copy.js";
+import { JOIN, NOTICE, PLAY, SIGN_IN, TITLE } from "../copy-server.js";
+import { isFinal, noticeNow, SERVED } from "../server/boot.js";
 import { PENDING } from "../copy-pending.js";
 import { weekdayDate } from "../format.js";
 import { Btn } from "./bits.js";
@@ -29,7 +31,141 @@ export function App(): JSX.Element {
   const s = S.screen;
   if (s.kind === "title") return <TitleScreen />;
   if (s.kind === "loading") return <LoadingScreen />;
+  if (globalThis.__LANES_SERVER__)
+    return (
+      <>
+        <GameScreen />
+        <ServerNotice />
+      </>
+    );
   return <GameScreen />;
+}
+
+// --- The server's page: what stands over the game, and the join screen --------------------------------------------------
+
+/** Loads the page again: a new version's page comes with it, since the server lets nobody keep index.html. */
+const reload = (): void => location.reload();
+
+/** What is wrong between this page and the server (server/boot.ts noticeNow), under the top bar for as long as it is true. */
+export function ServerNotice(): JSX.Element | null {
+  useData();
+  const n = noticeNow();
+  const box = useRef<HTMLDivElement>(null);
+  const text = n?.text ?? null;
+  // The toasts stand under it: its height is the page's --srvnote-h while it does.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const el = box.current;
+    if (!root?.style || !el || text === null) return;
+    const set = (): void => root.style.setProperty("--srvnote-h", `${Math.round(el.getBoundingClientRect?.().height ?? 0) + 8}px`);
+    set();
+    window.addEventListener("resize", set);
+    return () => {
+      window.removeEventListener("resize", set);
+      root.style.removeProperty("--srvnote-h");
+    };
+  }, [text]);
+  if (!n) return null;
+  return (
+    <div class="srvnote" role="status" ref={box}>
+      <style>{NOTICE_CSS}</style>
+      <p>{n.text}</p>
+      {n.button === "reload" ? (
+        <Btn primary onClick={reload} help="server.reload">
+          {PLAY.reload}
+        </Btn>
+      ) : n.button === "here" ? (
+        <Btn primary onClick={H.takeover} help="server.here">
+          {PLAY.here}
+        </Btn>
+      ) : null}
+    </div>
+  );
+}
+/** Where the toasts stand on every width (page.html): over the map, clear of the panel and of the map's own buttons. */
+const NOTICE_CSS = `
+.srvnote { position: fixed; z-index: 19; top: calc(53px + 14px + env(safe-area-inset-top)); left: 16px; right: calc(var(--deck-side) + 180px); max-width: 520px; margin: 0 auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; background: var(--bg-panel); border: 1px solid var(--border); border-left: 4px solid var(--accent-warn); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.4; }
+.srvnote p { margin: 0; flex: 1 1 200px; }
+:root:has(.feeband) .srvnote { top: calc(53px + 14px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+@media (min-width: 900px) {
+  :root:has(.deck .boardtable) .srvnote { top: calc(53px + 58px + env(safe-area-inset-top)); right: calc(var(--deck-side) + 8px); }
+  :root:has(.feeband):has(.deck .boardtable) .srvnote { top: calc(53px + 58px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+}
+:root:has(.srvnote) .toasts { margin-top: var(--srvnote-h, 0px) !important; }
+@media (max-width: 899px) {
+  .srvnote { top: calc(48px + 4px + env(safe-area-inset-top)); left: 8px; right: 8px; padding: 8px 12px; font-size: 13px; }
+  :root:has(.feeband) .srvnote { top: calc(48px + 4px + var(--feeband-h, 0px) + env(safe-area-inset-top)); }
+}
+`;
+
+/** A panel over the painting with words, and what to press under it. */
+function TitleWords({ text, children }: { text: string; children?: ComponentChildren }): JSX.Element {
+  return (
+    <>
+      <p class="titlepanel" role="status">{text}</p>
+      {children}
+    </>
+  );
+}
+const TryAgain = (): JSX.Element => <TitleMain text={TITLE.again} onClick={H.retry} helpKey="title.again" />;
+
+/** The join screen: what this is, what a player accepts, and one button. An invite that doesn't work says why instead. */
+function JoinPanel({ busy, why }: { busy: boolean; why: SignInRefusal | null }): JSX.Element {
+  if (why && isFinal(why))
+    return (
+      <TitleWords text={SIGN_IN[why]}>
+        <TryAgain />
+      </TitleWords>
+    );
+  return (
+    <>
+      <div class="titlepanel" style="max-height: calc(100vh - 250px); overflow: auto; text-align: left; font-size: 13px; line-height: 1.45;">
+        <p style="margin: 0 0 8px;">
+          {JOIN.lead} {JOIN.back}
+        </p>
+        <p style="margin: 0 0 8px;">
+          <b>{NOTICE.title}</b> {NOTICE.body.join(" ")}
+        </p>
+        <p style="margin: 0;">{JOIN.agree}</p>
+      </div>
+      {why ? <p class="titlepanel" role="alert" style="font-size: 13px;">{SIGN_IN[why]}</p> : null}
+      {busy ? <TitleMain wait text={JOIN.busy} helpKey="title.connecting" /> : <TitleMain text={JOIN.button} onClick={() => void SERVED.boot?.join()} helpKey="title.join" />}
+    </>
+  );
+}
+
+/** The title's states on the server's page that read differently there, or are its alone; null for the rest. */
+function servedAction(m: TitleMenu): JSX.Element | null {
+  switch (m.kind) {
+    case "join":
+      return <JoinPanel busy={m.busy} why={m.why} />;
+    case "suspended":
+      return <TitleWords text={SIGN_IN.suspended} />;
+    case "old":
+      return <TitleWords text={TITLE.old} />;
+    case "signin":
+      return (
+        <TitleWords text={TITLE.noInvite}>
+          <TitleMain text={TITLE.again} onClick={H.retry} helpKey="title.signIn" />
+        </TitleWords>
+      );
+    case "update":
+      return (
+        <TitleWords text={TITLE.updating}>
+          <TryAgain />
+        </TitleWords>
+      );
+    case "connecting": {
+      const n = noticeNow();
+      return n ? (
+        <TitleWords text={n.text}>
+          <TitleMain wait text={LOGIN.connecting} helpKey="title.connecting" />
+        </TitleWords>
+      ) : null;
+    }
+    default:
+      return null;
+  }
 }
 
 // --- Title -------------------------------------------------------------------------------
@@ -172,6 +308,10 @@ export function TitleMain({ text, sub, label, onClick, wait, shut, helpKey }: { 
 function TitleAction({ asking: confirm, setAsking: setConfirm }: { asking: boolean; setAsking: (v: boolean) => void }): JSX.Element {
   const m = (S.screen as Extract<typeof S.screen, { kind: "title" }>).menu;
   const lw = S.live;
+  if (globalThis.__LANES_SERVER__) {
+    const served = servedAction(m);
+    if (served) return served;
+  }
   switch (m.kind) {
     case "connecting":
       return <TitleMain wait text={LOGIN.connecting} helpKey="title.connecting" />;

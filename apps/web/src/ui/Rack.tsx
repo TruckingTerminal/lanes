@@ -7,7 +7,7 @@ import { iuliiaFirst } from "../iuliia.js";
 import { ExplainSheet } from "./Explain.js";
 import { hhmm, realUntil } from "../format.js";
 import { H } from "../handlers.js";
-import { bumpData, isPhone, S, setTab, useData } from "../state.js";
+import { bumpData, isLate, isPhone, isUnsure, S, setTab, useData } from "../state.js";
 import { navOf, tabLabel, tabOpen, teaserTabs, type Tab } from "../tabs.js";
 import { kindInView, navFor, switchWhenFormed } from "../companies.js";
 import { Book, BrokerageTab, BrokerMoney, Carriers } from "./panels/Brokerage.js";
@@ -45,6 +45,9 @@ import { School } from "../school/School.js";
 import { schoolOpen } from "../school/run.js";
 import { FeeShutLine, feesPageOpen, feesShown } from "./FeeNotice.js";
 import { FeesPage } from "./panels/Fees.js";
+import { WATCH } from "../copy-server.js";
+import { mayStart, noticeNow } from "../server/boot.js";
+import type { LiveSession } from "../shared/session.js";
 
 /** Each tab's panel (tabs.ts holds the order, labels, icons and teasers). A Record, so a tab can't be added without one. */
 const PANELS: Record<Tab, () => JSX.Element> = {
@@ -254,9 +257,27 @@ export function ScreenBack({ tab }: { tab: Tab }): JSX.Element {
 /** Help's front, as its Back names it. */
 const GUIDE_FRONT = "All help";
 
+/** On the server's page, where nobody only watches: the join on its way, or what keeps the player from joining now. */
+function ServedWatchPanel({ lw }: { lw: LiveSession }): JSX.Element {
+  const join = lw.pending().find((r) => r.a.type === "join");
+  const joining = join !== undefined;
+  const n = noticeNow(); // it stands over the game with the rest (ui/App.tsx ServerNotice)
+  const say = join && isUnsure(join) && mayStart() ? WATCH.unsure : join && isLate(join) && mayStart() ? WATCH.saved : n && n.kind !== "offline" ? WATCH.over : joining ? WATCH.registering : WATCH.waiting;
+  return (
+    <div class="stack">
+      <h2>The live world</h2>
+      <Card title={say.title}>
+        <p>{say.text}</p>
+      </Card>
+      <p class="muted">Tap a city on the map to see its open loads on the Loads tab.</p>
+    </div>
+  );
+}
+
 /** For a page with no company on screen: joining, watching from another tab, or a viewer who can't play. */
 export function WatchPanel(): JSX.Element {
   const lw = S.live!;
+  if (globalThis.__LANES_SERVER__) return <ServedWatchPanel lw={lw} />;
   const joining = lw.pending().find((r) => r.a.type === "join");
   return (
     <div class="stack">
@@ -285,7 +306,7 @@ export function WatchPanel(): JSX.Element {
           <p>Sign in to claude.ai to run a company.</p>
         </Card>
       )}
-      <p class="muted">Click a hub on the map to see its open loads on the Loads tab.</p>
+      <p class="muted">Tap a city on the map to see its open loads on the Loads tab.</p>
     </div>
   );
 }

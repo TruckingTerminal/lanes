@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { WIKI_SERVER } from "../../../copy-server.js";
 import { article, clock, days, h2, h3, hours, inLanes, julia, link, list, num, p, steps, table, term, timeline } from "../../kit.js";
 
 /** R9: the game's clock: hours, rounds, days, weeks, months and the year, and the order an hour's work is done in. */
@@ -74,7 +75,7 @@ export default (cfg: EconomyConfig) => {
       p(`The order within the week is worth knowing. The bills come first and the insolvency check comes last, so your company has already been charged for the week's costs by the time it's judged on them (${link("going-broke")}). The month's close happens every ${days(t.daysPerMonth)}, counted from the world's first day, so it doesn't always land on the last day of a calendar month.`),
       h2("Live and test"),
       list([
-        `<b>The live world</b> runs on the real clock, with a game day every ${hours(t.realHoursPerGameDayLive)}. It never pauses and nothing resets. When you give an order, it takes effect about half a real minute later, at the same game minute on every screen (${link("one-fair-world")}).`,
+        `<b>The live world</b> runs on the real clock, with a game day every ${hours(t.realHoursPerGameDayLive)}. ${globalThis.__LANES_SERVER__ ? "It keeps running while you're away." : "It never pauses and nothing resets."} ${globalThis.__LANES_SERVER__ ? WIKI_SERVER.gameTime(link("one-fair-world")) : `When you give an order, it takes effect about half a real minute later, at the same game minute on every screen (${link("one-fair-world")}).`}`,
         `<b>A test world</b> is your own copy. You can pause it, run it at the live world's pace, or speed it up until a game day takes a few real seconds. The speed only changes how fast the hours go by, never what happens in them.`,
       ]),
       julia(`People ask me what time it is in LANES. It's always the same time for everyone, which is more than I can say for the wall clocks in my old dispatch office.`, "proud"),

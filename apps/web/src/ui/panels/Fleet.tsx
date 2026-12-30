@@ -11,7 +11,8 @@ import { GAME_CONFIG } from "../../game.js";
 import { attentionItems, AttentionCard, CrewLine, goLoads, goStaff, idleHours, idleTitle, idleWhy, satTruck, seatBack, StatusLine, stuckTrucks, tiredTrucks, wallAt, wallFarther, wallLine, wallTrucks, waysOut } from "../../logic.js";
 import { freeDriverFor, isFreeDriver } from "../../nextstep.js";
 import { focusTruck } from "../../mapview.js";
-import { act, describe, isPhone, me, myTrucks, ownerOf, S, selectTruck, truckNo, useData, todaysTicker } from "../../state.js";
+import { saying } from "../../server/saying.js";
+import { act, describe, isPhone, isUnsure, me, myTrucks, ownerOf, S, selectTruck, truckNo, useData, todaysTicker } from "../../state.js";
 import { Bar, Btn, Card, Num, Panel, Pixel } from "../bits.js";
 import { Rig } from "../Loop.js";
 import { Window } from "../Window.js";
@@ -47,6 +48,7 @@ import { expediteOn, expediteQuote, expediteWaitParts } from "@lanes/engine";
 import { expediteLines, waitSentence } from "../../expediteui.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { FIXES } from "../../copy-fixes.js";
+import { PLAY } from "../../copy-server.js";
 import { nearestRider, rideWords, riderLine, seatHeld } from "../../busui.js";
 import { heldHireLines, loanTakeLine, truckDefault } from "../../ruleslines.js";
 import { busToTruckOn } from "@lanes/engine";
@@ -487,6 +489,7 @@ function TodayCard(): JSX.Element | null {
   );
 }
 
+const capped = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** Live orders on their way, with when each takes effect. */
 export function PendingCard(): JSX.Element | null {
   const g = S.game;
@@ -497,7 +500,7 @@ export function PendingCard(): JSX.Element | null {
     <Card title="Orders on the way">
       {p.map((r) => (
         <p key={r.s}>
-          {describe(r.a)} · <span class="muted">at {hhmm(r.at)}, in {realUntil(g.msUntil(r.at))}</span>
+          {globalThis.__LANES_SERVER__ ? capped(saying(g.w, r.a)) : describe(r.a)} · {globalThis.__LANES_SERVER__ ? <span class="muted">{isUnsure(r) ? PLAY.findingOut : PLAY.onItsWay}</span> : <span class="muted">at {hhmm(r.at)}, in {realUntil(g.msUntil(r.at))}</span>}
         </p>
       ))}
     </Card>

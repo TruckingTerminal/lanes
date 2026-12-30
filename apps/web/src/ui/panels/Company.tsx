@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Equipment } from "@lanes/config";
 import { activeContracts, creditBand, creditScore, fuelPrice, homeCrowding, homeEdge, lossRatio, offeredContracts, operatingTrucks, PERMANENT_BAR, ratingLabel, resting, seasonality, windowsOn, yardPerTruck, type Basic, type Company as CompanyT, type CompliancePolicy, type Truck, type World } from "@lanes/engine";
 import { cls, dateLabel, fd, fdFull, monthName, pct, shortDate, signedPct, TRAILER_NAME } from "../../format.js";
+import { DEVICE } from "../../copy-server.js";
 import { cityName } from "../../placewords.js";
+import { olderThanNotes, partlyCounted } from "../../server/notes.js";
 import { H } from "../../handlers.js";
 import { act, clockMin, openIntel, S, selectTruck, setTab, truckNo, truckWords, useData } from "../../state.js";
 import { BROKERAGE, INTEL, POLICY, policyOthers } from "../../copy.js";
@@ -107,7 +109,8 @@ function WeekFilm({ c }: { c: CompanyT }): JSX.Element | null {
   const hour = Math.floor(w.t / 60);
   const spec = weekSpec(w, c);
   if (spec.toT - spec.fromT < 360) return null;
-  return <ReplayTile key={hour} make={() => filmOf(w, c, weekSpec(w, c))} name={`lanes-week-${Math.floor(w.t / 1440)}`} head={HQ.week(Math.max(1, Math.round((spec.toT - spec.fromT) / 1440)))} figure={`${spec.totalFd < -0.5 ? "−" : "+"}${fdFull(Math.abs(spec.totalFd))} FD`} bad={spec.totalFd < -0.5} />;
+  const from = partlyCounted(w, c, Math.floor(w.t / 1440) - 7);
+  return <ReplayTile key={hour} make={() => filmOf(w, c, weekSpec(w, c))} name={`lanes-week-${Math.floor(w.t / 1440)}`} head={from !== null ? DEVICE.since(shortDate(from)) : HQ.week(Math.max(1, Math.round((spec.toT - spec.fromT) / 1440)))} figure={`${spec.totalFd < -0.5 ? "−" : "+"}${fdFull(Math.abs(spec.totalFd))} FD`} bad={spec.totalFd < -0.5} />;
 }
 
 /** The miles a company has earned (the seasons closed and this one): the Miles figure every screen shows. */
@@ -250,6 +253,7 @@ export function Company(): JSX.Element {
 function BrokerCompany({ c, day }: { c: CompanyT; day: number }): JSX.Element {
   const w = S.game!.w;
   const month = deskToday(w, c, 30);
+  const from = partlyCounted(w, c, day - 29);
   const asked = month.covered + month.lost;
   const score = Math.round(creditScore(w, c));
   return (
@@ -271,7 +275,7 @@ function BrokerCompany({ c, day }: { c: CompanyT; day: number }): JSX.Element {
           <b class={cls("num", month.fd < -0.5 && "bad")}>{`${month.fd < -0.5 ? "−" : ""}${fd(Math.abs(Math.round(month.fd)))}`}</b>
         </div>
       </div>
-      <p class="muted small">{HQ.thirtyDays}</p>
+      <p class="muted small">{from !== null ? DEVICE.since(shortDate(from)) : HQ.thirtyDays}</p>
       <Card>
         <Kv
           rows={[
@@ -462,7 +466,8 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
     if (many) rows.push({ k: HQ.dearest, v: `${r.rate.toFixed(2)} FD/mi`, sub: lane(w, r), day: r.day, fresh: isNew(r.day, many), lane: r });
   }
   if (bestMonth && bestMonth.kept > 0) rows.push({ k: HQ.bestMonth, v: `${fdFull(bestMonth.kept)} FD`, sub: `${HQ.kept} · ${monthName(Math.floor((bestMonth.m.fromDay + bestMonth.m.closedDay) / 2))}`, day: bestMonth.m.closedDay, fresh: isNew(bestMonth.m.closedDay, months.length > 1) });
-  const partial = L !== null && L.since > c.createdDay + 1;
+  const from = olderThanNotes(w, c);
+  const partial = L !== null && (L.since > c.createdDay + 1 || from !== null);
   return (
     <Card class="hqrecords" title={HQ.records} right={partial ? <span class="small muted">{HQ.recordsSince(shortDate(L!.since))}</span> : undefined}>
       {rows.length ? (
@@ -485,7 +490,7 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
           ))}
         </ul>
       ) : (
-        <p class="muted small">{HQ.recordsNone}</p>
+        <p class="muted small">{partial ? DEVICE.recordsNone(shortDate(L!.since)) : HQ.recordsNone}</p>
       )}
       <WeeksAllThree c={c} />
     </Card>
@@ -496,14 +501,14 @@ function RecordsCard({ c, day }: { c: CompanyT; day: number }): JSX.Element {
 function Plate({ t, fresh, next, on, pick }: { t: Trophy; fresh: boolean; next: boolean; on: boolean; pick: () => void }): JSX.Element {
   const won = t.day !== null;
   return (
-    <button type="button" class={cls("trplate", won ? "won" : "dim", on && "on")} aria-pressed={on} aria-label={`${t.name}: ${won ? HQ.won(shortDate(t.day!)) : t.left}`} {...help("company.trophy", { arg: t.name })} onClick={pick}>
+    <button type="button" class={cls("trplate", won ? "won" : "dim", on && "on")} aria-pressed={on} aria-label={`${t.name}: ${won ? (t.undated ? DEVICE.won : HQ.won(shortDate(t.day!))) : t.left}`} {...help("company.trophy", { arg: t.name })} onClick={pick}>
       {fresh ? <i class="trtag new">{HQ.newMark}</i> : next ? <i class="trtag next">{HQ.nextMark}</i> : null}
       <svg class="trmark" width="33" height="33" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
         <path d={markPath(t.mark)} fill="currentColor" />
       </svg>
       <span class="trname">{t.name}</span>
       {won ? (
-        <span class="trdate">{shortDate(t.day!)}</span>
+        <span class="trdate">{t.undated ? DEVICE.won : shortDate(t.day!)}</span>
       ) : (
         <span class="trbar" aria-hidden="true">
           <i style={{ width: `${Math.round(t.share * 100)}%` }} />
@@ -523,14 +528,15 @@ function TrophyWall({ c, day }: { c: CompanyT; day: number }): JSX.Element {
   const list = trophiesOf(w, c);
   const scope = trophyScope(w, c);
   // New on this visit: won in the last day, or won and not yet seen on this device; kept for the visit once drawn.
-  const [fresh] = useState(() => new Set(list.filter((t) => t.day !== null && (day - t.day <= 1 || !trophySeen(scope, t.key))).map((t) => t.key)));
+  const [fresh] = useState(() => new Set(list.filter((t) => t.day !== null && !t.before && (day - t.day <= 1 || !trophySeen(scope, t.key))).map((t) => t.key)));
   useEffect(() => markTrophiesSeen(scope, list.filter((t) => t.day !== null).map((t) => t.key)));
   // One won while the screen is open is new too, for its day.
-  const isFresh = (t: Trophy): boolean => fresh.has(t.key) || (t.day !== null && day - t.day <= 1);
+  const isFresh = (t: Trophy): boolean => fresh.has(t.key) || (t.day !== null && !t.before && day - t.day <= 1);
   const next = new Set(withinReach(list).map((t) => t.key));
   const [pick, setPick] = useState<string | null>(null);
   const shown = list.find((t) => t.key === pick) ?? list.find(isFresh) ?? list.find((t) => next.has(t.key)) ?? list[0]!;
   const won = list.filter((t) => t.day !== null).length;
+  const from = olderThanNotes(w, c);
   return (
     <Card class="hqwall" title={HQ.trophies} right={<span class="small muted">{HQ.trophiesCount(won)}</span>}>
       <div class="trwall" role="group" aria-label={HQ.wall}>
@@ -539,9 +545,10 @@ function TrophyWall({ c, day }: { c: CompanyT; day: number }): JSX.Element {
         ))}
       </div>
       <p class="trline small" aria-live="polite">
-        <b>{shown.name}</b> · {shown.line} <span class={shown.day !== null ? "good" : "muted"}>{shown.day !== null ? HQ.won(shortDate(shown.day)) : shown.left}</span>
+        <b>{shown.name}</b> · {shown.line} <span class={shown.day !== null ? "good" : "muted"}>{shown.day !== null ? (shown.undated ? DEVICE.wonEarlier : HQ.won(shortDate(shown.day))) : shown.left}</span>
       </p>
-      {shown.day !== null ? <PostcardButton make={() => trophySpec(w, c, { ...shown, day: shown.day! })} name={`lanes-trophy-${shown.key}.png`} class="trpc" /> : null}
+      {from !== null ? <p class="small muted">{DEVICE.trophies(shortDate(from))}</p> : null}
+      {shown.day !== null && !shown.undated ? <PostcardButton make={() => trophySpec(w, c, { ...shown, day: shown.day! })} name={`lanes-trophy-${shown.key}.png`} class="trpc" /> : null}
     </Card>
   );
 }

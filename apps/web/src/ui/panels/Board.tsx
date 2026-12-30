@@ -745,7 +745,7 @@ async function withdraw(truck: Truck): Promise<void> {
     toast(ROUND.toastWithdrawn);
     iuliiaSay("load:withdraw");
   }
-  else toast(r.reason, true);
+  else if (r.reason) toast(r.reason, true);
 }
 
 /** The results that have turned over on this page: each one turns once, when it is first drawn. Page memory. */
@@ -982,7 +982,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     S.bookedBe.set(l.id, r.be);
     S.bookedSit.set(l.id, bookedSitOf(w, truck, r));
     const res = await order({ type: "book_load", truckId: truck.id, loadId: l.id }, ROUND.toastBooked);
-    if (!res.ok) return setNote({ text: refusal(res.reason), bad: true });
+    if (!res.ok) return setNote(res.reason ? { text: refusal(res.reason), bad: true } : null);
     iuliiaSay("load:book");
     markStamp(`booked:${truck.id}`); // the menu system §2.3: BOOKED lands on the truck card
     sent(res.at);
@@ -1010,7 +1010,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     if (under) return setNote({ text: under, bad: true });
     const answer = ANSWER.bid(bid.toFixed(2), w.net.places[l.originPlace]!.name, w.net.places[l.destPlace]!.name, nextRoundHour());
     const res = await order({ type: "place_bid", truckId: truck.id, loadId: l.id, rate: bid }, answer);
-    if (!res.ok) return setNote({ text: refusal(res.reason), bad: true });
+    if (!res.ok) return setNote(res.reason ? { text: refusal(res.reason), bad: true } : null);
     // Filed for a locals-first load's opening round: the director's line, with its hub and hour.
     if (r.files) iuliiaSayText(PENDING_RULES.bidFiled(w.net.hubs[l.origin]!.name, localOpensWords(w, l))); // page batch P30, item 9
     else iuliiaSay("load:bid");

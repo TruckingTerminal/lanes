@@ -2,6 +2,7 @@ import type { EconomyConfig } from "@lanes/config";
 import { CAPTION, CONFIRM, FIGURE_ACT, LOGIN, NEEDS, NOW, ROLLING } from "../../../copy.js";
 import { MENUS } from "../../../copy-menus.js";
 import { PENDING } from "../../../copy-pending.js";
+import { PLAY, WIKI_SERVER } from "../../../copy-server.js";
 import { article, h2, h3, inLanes, julia, link, list, num, p, table, term, type Html } from "../../kit.js";
 import { controls, said, screenFirst, screenIntro, ui } from "../../w6b-shared.js";
 
@@ -58,9 +59,9 @@ export default (cfg: EconomyConfig) => {
       h3("Watching"),
       screenIntro("watch"),
       p(
-        "You can only run your company in one tab at a time. If it's open in another tab or on another device, this tab just watches. Press one button and your company moves here.",
+        globalThis.__LANES_SERVER__ ? WIKI_SERVER.watching : "You can only run your company in one tab at a time. If it's open in another tab or on another device, this tab just watches. Press one button and your company moves here.",
       ),
-      controls([[said("Play here instead", "ui/Rack.tsx"), "watch.takeover"]]),
+      controls([globalThis.__LANES_SERVER__ ? [ui(PLAY.here), "server.here"] : [said("Play here instead", "ui/Rack.tsx"), "watch.takeover"]]),
       h2("The top bar"),
       p(
         "Across the top, you'll find your company's name, which opens Company. Next to it are a list of what needs you, when anything does, and a small chip when money has just gone out. You'll also see Julia's What now? chip, the clock and the menu button. If you own both a carrier and a brokerage, the name opens a switch between them. In a test world, the clock has the speed control too.",

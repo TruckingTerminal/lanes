@@ -20,6 +20,9 @@ import { STAFF } from "../copy-staff.js";
 import { bookedBetween, colourOf, dispatcherBill, milesWith, moodTerms, nextStar, payForTarget, personLog, poachRaise, quitOdds, roadOf, weeksWith, workBetween, type MoodTerm } from "../people.js";
 import { homeDaysOf } from "../sitsui.js";
 import { busRowLine } from "../busui.js";
+import { DEVICE } from "../copy-server.js";
+import { partlyCounted, sinceDate } from "../server/notes.js";
+import { CountedSince } from "./CountedSince.js";
 
 const dayNow = (w: World): number => Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
 const TONE: Record<string, string> = { good: "var(--accent-success)", warn: "var(--accent-warn)", bad: "var(--accent-danger)" };
@@ -286,6 +289,7 @@ function RoadCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
   if (!memo.current || memo.current.t !== hour || memo.current.id !== s.id) memo.current = { t: hour, id: s.id, strokes: roadOf(w, c, s) };
   const strokes = memo.current.strokes;
   const day = dayNow(w);
+  const from = partlyCounted(w, c, Math.max(day - 35, s.hiredDay));
   const season = seasonOf(Math.min(11, Math.floor((day % 365) / 30)) + 1);
   const art = mapLevel(season, 1);
   const pts = (k: (typeof strokes)[number]) => {
@@ -307,7 +311,7 @@ function RoadCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
           <i class="loaded" aria-hidden="true" /> {PEOPLE.roadLoaded} <i class="empty" aria-hidden="true" /> {PEOPLE.roadEmpty} · {PEOPLE.roadSince}
         </p>
       ) : (
-        <p class="small muted">{PEOPLE.roadNone}</p>
+        <p class="small muted">{from !== null ? DEVICE.roadNone(sinceDate(from)) : PEOPLE.roadNone}</p>
       )}
     </Card>
   );
@@ -338,7 +342,9 @@ export function LeaveCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
       const day = dayNow(w);
       const from = Math.max(day - 27, Math.floor(L.seenT / w.cfg.time.gameMinutesPerDay));
       const made = workBetween(L, day - 27, day + 1).profitFd / Math.max(1, day + 1 - from);
-      if (made >= 0.5) lines.push({ text: PEOPLE.lostProfit(fdFull(made)) });
+      // Where this device saw only a part of those weeks: from its first day on, once it has a week.
+      const since = partlyCounted(w, c, Math.max(day - 27, s.hiredDay));
+      if (made >= 0.5 && (since === null || day - since >= 7)) lines.push({ text: since === null ? PEOPLE.lostProfit(fdFull(made)) : DEVICE.lostProfit(fdFull(made), sinceDate(since)) });
     }
   }
   lines.push({ text: hall ? PEOPLE.hallAsks(hall.name, staffPay(hall, ask), vs) : PEOPLE.hallNone });
@@ -396,6 +402,7 @@ export function WeekCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
       <Card class="pweek" title={PEOPLE.weekTitle}>
         <b class="pbig num">{PEOPLE.booked(b.loads)}</b>
         <p class="small muted">{PEOPLE.dispTeam}</p>
+        <CountedSince day={partlyCounted(w, c, day - 6)} />
         {b.loads ? (
           <p class="small">
             <span class={b.profitFd < 0 ? "bad" : "good"}>{PEOPLE.bookedProfit(fdFull(b.profitFd))}</span>
@@ -432,6 +439,7 @@ export function JobsCard({ s, c }: { s: Staff; c: Company }): JSX.Element {
       <p class="small">
         {PEOPLE.youBooked(b.you.loads)} · {PEOPLE.dispBooked(b.disp.loads)}
       </p>
+      <CountedSince day={partlyCounted(w, c, day - 6)} />
     </Card>
   );
 }
@@ -530,6 +538,7 @@ export function DriverOfWeek({ c }: { c: Company }): JSX.Element | null {
   const one = drivers.length === 1;
   const last = one ? workBetween(best.L, day - 13, day - 6) : null;
   const lastFrom = Math.floor(best.L.seenT / w.cfg.time.gameMinutesPerDay);
+  const from = partlyCounted(w, c, Math.max(day - 13, best.s.hiredDay));
   const lastDays = Math.max(0, day - 6 - Math.max(day - 13, lastFrom));
   return (
     <button type="button" class="card dotw" aria-label={best.s.owner ? PEOPLE.openYourPage : PEOPLE.openPage(best.s.name)} {...(best.s.owner ? help("person.openYou") : help("person.dotw", { arg: best.s.name }))} onClick={() => openPersonPage(best.s.id)}>
@@ -539,7 +548,7 @@ export function DriverOfWeek({ c }: { c: Company }): JSX.Element | null {
         <b>{best.s.owner ? PEOPLE.you : best.s.name}</b>
         <b class={cls("dotwfig num", best.perDay < 0 ? "bad" : "good")}>{PEOPLE.dotwFig(`${best.perDay >= 0 ? "+" : "−"}${fdFull(Math.abs(best.perDay))}`)}</b>
         <span class="small">{PEOPLE.dotwDid(best.x.loads, fdFull(best.x.mi), best.x.late)}</span>
-        {one ? <span class="small muted">{last && lastDays > 0 ? PEOPLE.weekVs(`${last.profitFd / lastDays >= 0 ? "+" : "−"}${fdFull(Math.abs(last.profitFd / lastDays))}`) : PEOPLE.firstWeek}</span> : <span class="small muted">{PEOPLE.dotwKey}</span>}
+        {one ? <span class="small muted">{last && lastDays > 0 ? PEOPLE.weekVs(`${last.profitFd / lastDays >= 0 ? "+" : "−"}${fdFull(Math.abs(last.profitFd / lastDays))}`) : from !== null ? DEVICE.counted(sinceDate(from)) : PEOPLE.firstWeek}</span> : <span class="small muted">{PEOPLE.dotwKey}</span>}
       </div>
       <span class="dotwgo" aria-hidden="true">
         ›

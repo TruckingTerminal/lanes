@@ -15,6 +15,7 @@
  * the other screens in help/desk.ts, help/office.ts, help/world.ts and help/school.ts. A new control takes a new key; the guard tests
  * (apps/web/test/help-lines*.test.ts) fail for a control with no key, and for a key with no line.
  */
+import { HELP_SERVER, HELP_SERVER_SIGN_IN } from "./copy-server.js";
 import { HELP_DESK } from "./help/desk.js";
 import { HELP_OFFICE } from "./help/office.js";
 import { HELP_SCHOOL } from "./help/school.js";
@@ -34,7 +35,7 @@ export const HELP = {
   // --- The title screen (ui/App.tsx) -------------------------------------------------------------------------------
   "title.continue": "Takes you back to your company, right where you left it. The trucks missed you. Probably.",
   "title.enter": "Takes you into the live world, the one every player shares. Start your company there, or run the one you have.",
-  "title.signIn": "Sign in to claude.ai so this page can run a company in your name. Anyone can watch, but you need a name to drive.",
+  "title.signIn": globalThis.__LANES_SERVER__ ? HELP_SERVER_SIGN_IN : "Sign in to claude.ai so this page can run a company in your name. Anyone can watch, but you need a name to drive.",
   "title.retry": "Tries the live world again. Most of the time, the connection only dropped for a moment.",
   "title.connecting": "We're connecting to the world now. This button wakes up by itself as soon as it answers.",
   "title.notOpen": "The live world hasn't opened yet. Its owner has to open it, and until then there's nothing to drive.",
@@ -80,6 +81,8 @@ export const HELP = {
   ...HELP_FEES,
   ...HELP_SALE,
   ...HELP_LOT,
+  // The controls of the server's page alone (copy-server.ts): left out of a build that has none of them.
+  ...((globalThis.__LANES_SERVER__ === false ? {} : HELP_SERVER) as typeof HELP_SERVER),
 } satisfies Record<string, HelpEntry>;
 
 export type HelpKey = keyof typeof HELP;

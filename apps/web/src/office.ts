@@ -21,6 +21,8 @@ import { brokeredLoads } from "./books.js";
 import { deskMoney, deskToday } from "./brokerdesk.js";
 import type { Tab } from "./tabs.js";
 import { startRefusal } from "./ui/panels/Brokerage.js";
+import { DEVICE } from "./copy-server.js";
+import { partlyCounted, sinceDate, weekCountedFrom } from "./server/notes.js";
 
 /**
  * More as the office: each screen a tile with its painting, its name and one live line worth knowing before it opens. Every
@@ -72,7 +74,10 @@ export function tileLine(w: World, x: OfficeCtx, id: Tab): string | null {
   const desk = x.view === "brokerage" ? x.brokerage : null;
   if (desk && id === "company") {
     const m = deskToday(w, desk, 7);
-    return m.covered + m.lost ? OFFICE.margin(`${m.fd < -0.5 ? "−" : "+"}${fdFull(Math.abs(m.fd))}`) : null;
+    if (!(m.covered + m.lost)) return null;
+    const margin = `${m.fd < -0.5 ? "−" : "+"}${fdFull(Math.abs(m.fd))}`;
+    const from = partlyCounted(w, desk, day - 6);
+    return from !== null ? DEVICE.marginTile(margin, sinceDate(from)) : OFFICE.margin(margin);
   }
   if (desk && id === "finance") {
     const dip = cashDipAhead(w, desk);
@@ -82,7 +87,7 @@ export function tileLine(w: World, x: OfficeCtx, id: Tab): string | null {
   }
   switch (id) {
     case "company": {
-      const won = trophiesOf(w, c).filter((t) => t.day !== null && day - t.day <= 1).sort((a, b) => b.day! - a.day!)[0];
+      const won = trophiesOf(w, c).filter((t) => t.day !== null && !t.before && day - t.day <= 1).sort((a, b) => b.day! - a.day!)[0];
       if (won) return OFFICE.trophy(won.name);
       const s = weekSpec(w, c);
       // The week's film shows from six hours of notes (Company.tsx WeekFilm); its figure the same.
@@ -113,6 +118,8 @@ export function tileLine(w: World, x: OfficeCtx, id: Tab): string | null {
         if (res === "won") ahead++;
         else if (res === "lost") behind++;
       }
+      const from = weekCountedFrom(w);
+      if (from !== null) return any ? DEVICE.raceTile(ahead, behind, ids.length, sinceDate(from)) : DEVICE.raceNoneTile(sinceDate(from));
       if (!any) return OFFICE.raceNone;
       return OFFICE.race(ahead, behind, ids.length);
     }

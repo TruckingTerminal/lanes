@@ -34,6 +34,9 @@ import { HelpNote, HelpQ } from "./HelpDoor.js";
 import { help } from "../helplines.js";
 import { Stamp } from "./Stamp.js";
 import { citySatWords, satShown } from "../leaves.js";
+import { DEVICE } from "../copy-server.js";
+import { olderThanNotes, sinceDate } from "../server/notes.js";
+import { CountedSince } from "./CountedSince.js";
 
 /**
  * The pane that opens when a city or town is tapped on the map. The hub's painting fills its head (688 × 384,
@@ -406,6 +409,8 @@ export function CityStampCard({ hub }: { hub: number }): JSX.Element {
   const rec = cityRec(w, c, hub);
   const all = w.net.hubs.length;
   const n = companyLog(w, c)?.cities.size ?? 0;
+  const from = olderThanNotes(w, c);
+  const none = from !== null ? DEVICE.cityRing : CITY.notYet;
   const name = w.net.hubs[hub]!.name;
   const where = (p: number) => w.net.places[p]?.name ?? "";
   return (
@@ -414,20 +419,20 @@ export function CityStampCard({ hub }: { hub: number }): JSX.Element {
         {rec ? (
           <Stamp word={name.toUpperCase()} id={`city:${hub}`} size={88} />
         ) : (
-          <span class="cityring" role="img" aria-label={CITY.notYet}>
-            {CITY.notYet}
+          <span class="cityring" role="img" aria-label={none}>
+            {none}
           </span>
         )}
       </div>
       <div class="citystamptext">
         {rec ? (
           <>
-            <b>{CITY.first(shortDate(rec.first))}</b>
+            <b>{from !== null ? DEVICE.cityFirst(shortDate(rec.first)) : CITY.first(shortDate(rec.first))}</b>
             <span class="small">{CITY.outIn(rec.out, rec.in)}</span>
             {rec.best ? <span class="small muted">{CITY.best(fdFull(rec.best.payFd), where(rec.best.from), where(rec.best.to))}</span> : null}
           </>
         ) : (
-          <span class="small muted">{CITY.never}</span>
+          <span class="small muted">{from !== null ? DEVICE.cityNone(sinceDate(from)) : CITY.never}</span>
         )}
         <span class="citystampcount small">
           <span class="citystampbar" aria-hidden="true">
@@ -435,6 +440,7 @@ export function CityStampCard({ hub }: { hub: number }): JSX.Element {
           </span>
           {CITY.stamped(n, all)}
         </span>
+        <CountedSince day={from} />
       </div>
     </section>
   );

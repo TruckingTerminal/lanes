@@ -25,6 +25,7 @@ import { PixelMark, type MarkName } from "./PixelMark.js";
 import { Window } from "./Window.js";
 import { bookStates } from "./panels/Brokerage.js";
 import { DESK } from "../copy-broker.js";
+import { SERVER_WORDS } from "../copy-server.js";
 import { TILE_WINDOW } from "../office.js";
 import { openReport } from "./Walkthrough.js";
 import { help, type HelpKey } from "../helplines.js";
@@ -99,7 +100,7 @@ export function TopBar(): JSX.Element {
           {c.authority.status === "revoked" ? <><span class="laptop-only">Authority revoked</span><span class="phone-only">Revoked</span></> : "Suspended"}
         </button>
       ) : null}
-      {g.kind === "live" && g.broken ? <Badge tone="alert" title={g.broken.reason}>World stopped</Badge> : null}
+      {g.kind === "live" && g.broken ? <Badge tone="alert" title={globalThis.__LANES_SERVER__ ? SERVER_WORDS.broken : g.broken.reason}>World stopped</Badge> : null}
       <span class="grow" />
       {g.kind === "test" ? <Speeds /> : null}
       <Menu />

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { dayOf, type Action, type Company, type GameEvent, type World } from "@lanes/engine";
 import { FEES } from "../copy-fees.js";
 import { perFd } from "../copy-sale.js";
+import { PLAY } from "../copy-server.js";
 import { cls, hhmm, pct, weekdayDate } from "../format.js";
 import { airdropSpendOnly, backPay, backWait, backWith, billCovered, billPay, brokerageAt, brokerHold, cantPay, closureTakes, coverWords, fdc, fdLater, fdPay, feeIsShut, feeRules, feeShutWords, feeView, fromCash, heldForBack, launchEnds, leaseDepositOn, leftWords, moneySources, needsMoney, noticeState, oldSafetyDays, ownsPlaces, PAY, payWays, pctOf, prepayPrice, setFeeRefusedHook, stakingOn, usdc, waitWords, windingHolds, windWords, type BrokerageAt, type FeeView, type NoticeState, type PayPlan, type Source, type SourceKey } from "../feeview.js";
 import { help, type HelpKey } from "../helplines.js";
@@ -95,7 +96,7 @@ export async function payFees(a: Action, ok: string): Promise<string | null> {
     toast(r.at === null ? ok : `Sent · in effect ${hhmm(r.at)}`);
     return null;
   }
-  toast(r.reason, true);
+  if (r.reason) toast(r.reason, true);
   return r.reason;
 }
 
@@ -610,6 +611,7 @@ export function FeeNotice(): JSX.Element | null {
               {l}
             </span>
           ))}
+          {globalThis.__LANES_SERVER__ ? <span class="feeline">{PLAY.fees}</span> : null}
         </div>
         <PayButtons v={v} />
       </div>
@@ -652,6 +654,7 @@ export function FeeSheet(): JSX.Element | null {
         {words.first.map((l) => (
           <p key={l}>{l}</p>
         ))}
+        {globalThis.__LANES_SERVER__ && (v.state === "stopped" || v.comeback) ? <p>{PLAY.fees}</p> : null}
         <PayButtons v={v} sheet />
         <PayShort v={v} pay={payWays(g.w)[0]!} />
         {words.then.map((l) => (
@@ -890,7 +893,7 @@ function feedLine(v: FeeView | null, was: NoticeState | null, now: NoticeState):
     if (v.windUp) return null;
     if (was === "stopped") return { text: FEES.feedPaid, cls: "good" };
     if (was === "closed") return { text: FEES.feedBack(feeRules(S.game!.w).includedTrucks, v.live), cls: "good" };
-    if (was === null && v.first && n && n.usd > 0.005) return { text: FEES.feedFirst(usdc(n.usd), weekdayDate(n.day), payWords(v)), cls: "" };
+    if (was === null && v.first && n && n.usd > 0.005) return { text: FEES.feedFirst(usdc(n.usd), weekdayDate(n.day), globalThis.__LANES_SERVER__ ? `${PLAY.fees} ${payWords(v)}` : payWords(v)), cls: "" };
     return null;
   }
   // A stop that ends with the next bill already close: that it runs again comes first.

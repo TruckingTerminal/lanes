@@ -175,6 +175,7 @@ function CashSheet({ c, r, rate, lane, onDone }: { c: Company; r: Receivable; ra
   const [note, setNote] = useState<string | null>(null);
   const send = async () => {
     const res = await order({ type: "cash_invoice", receivableId: r.id }, CASHNOW.button(fd(lands)));
+    if (!res.ok && res.unsent) return setNote(res.reason);
     if (!res.ok) return setNote(refusal(res.reason.charAt(0).toLowerCase() + res.reason.slice(1)));
     S.cashed = [...S.cashed, { id: r.id, companyId: c.id, day: today, landsFd: lands, dueDay: r.dueDay, lane }];
     S.cashPlan = S.cashPlan.filter((id) => id !== r.id);
