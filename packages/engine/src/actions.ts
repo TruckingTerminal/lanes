@@ -29,7 +29,7 @@ import { facilitiesOf, facilityEquipment } from "./demand.js";
 import { borrow, deposit, loanHoldBlock, repayLoan, withdraw } from "./finance.js";
 import { companyAccount, postedFd } from "./ledger.js";
 import { rebrokerLoad, stealLoad, vettingBlock } from "./fraud.js";
-import { centUp, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
+import { centUp, clearsAt, declineHeld, formBrokerage, ownLoadBlock, partnerOf, passTender, postHeld, tenderOwn, transferCapital } from "./brokerage.js";
 import { depositReserve, withdrawReserve } from "./cashReserve.js";
 import { finiteIn } from "./economics.js";
 import { callOffHome, fmtPay, offerStaff, payFloor, releaseStaff, seatBlock, sendByBus, setPay, severance, startHomeTime } from "./labor.js";
@@ -1109,6 +1109,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const below = handBidFloorBlock(w, company, load, action.rate); // board.handBidFloor
       if (below) return { ok: false, reason: below };
       if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `it's above the ceiling of ${load.ceiling.toFixed(2)}/mi` }; // R17
+      const most = clearsAt(w, load, company.id, action.rate); // brokerage.tenderWalk: on its own brokerage's load
+      if (most < action.rate - 1e-9) return { ok: false, reason: `your own brokerage's load pays you at most ${(Math.floor(most * 100 + 1e-6) / 100).toFixed(2)}/mi` };
       const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
       if (own) return { ok: false, reason: own };
       w.manualBids.set(truck.id, { loadId: load.id, rate: action.rate });

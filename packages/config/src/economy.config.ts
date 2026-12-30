@@ -1437,8 +1437,9 @@ export const economyConfig = {
     fullOpenDay: false as boolean | "move",
     // The urgency walk (the director's call 3): flat while more than this many rounds of slack remain before the pickup
     // closes; in these last rounds the ceiling steps as a rollover does (board.rolloverCeilingStep) and book-now walks to
-    // it, one step a round, at most this many steps. A player poster's pay never walks. Batch 4: 4 (from 2), the same walk
-    // over a 48-hour life's last two days (about +46%), never over the walked ceiling.
+    // it, one step a round, at most this many steps. A player poster's load stays as posted, but for a shipper's tender to
+    // a person's brokerage with brokerage.tenderWalk on. Batch 4: 4 (from 2), the same walk over a 48-hour life's last two
+    // days (about +46%), never over the walked ceiling.
     urgencyRounds: 4,
     // Batch 4, unserved demand prices the next posting (the economy's sizing, the director's amendment): loads lost at their
     // pickup's close are remembered per hub and trailer, decayed with this half-life, and join the open loads in the hub's
@@ -3069,6 +3070,20 @@ export const economyConfig = {
     // factor (token.circular.reserveFactor) and the balance dial (rateStabilizer) on the haul's pay, as a spot load's
     // price does, with the emission cap's rate lever both take. Off (and absent): the emission cap's lever alone.
     ...({ tenderAtSpotLevel: false } as { tenderAtSpotLevel?: boolean }),
+    // tenderWalk (engine windows.ts walkTender): in the last rounds before its pickup closes (windows.urgencyRounds), a load
+    // a shipper tendered to a person's brokerage walks: each round Book now goes on from where it opened to the ceiling.
+    // overOwn: how far the shipper's pay may rise with it. A number: each round the shipper pays the brokerage
+    // board.rolloverCeilingStep more, but no more than overOwn times the ceiling the same load would have by that round had
+    // the shipper posted it itself; where it pays that or more already, nothing is raised. 0: the pay never rises. null: no
+    // limit. Absent: 1. The ceiling rises by the same part as the pay, so the brokerage keeps the margin it posted at.
+    // minPassOn: over 0, the shipper's pay rises in a round only where the load's ceiling, before that round's raise, is at
+    // least minPassOn times the ceiling its own load would have then; elsewhere the round moves Book now alone. 0 (and
+    // absent): no test. The raises are for other people's carriers: a haul by the brokerage's own carrier is billed at what
+    // the shipper tendered the load at and pays the carrier no more than the ceiling posted against that (engine brokerage.ts
+    // ownMost), a load the own carrier turns down goes back on the board at the tendered pay, and the charge for one that
+    // falls off is counted on it. A brokerage stopped for a fee or being wound up walks nothing. Off (and absent): the
+    // shipper's pay, the ceiling and Book now stay where the brokerage posted them.
+    ...({ tenderWalk: { enabled: false, overOwn: 1, minPassOn: 0 } } as { tenderWalk?: { enabled: boolean; overOwn?: number | null; minPassOn?: number } }),
     // Batch scenario (ruleBots.ts), not a rule: the share of carrier bots that form a brokerage when they can, and
     // where their brokerage prices a tender to its own carrier inside the band (0 the floor, 1 the ceiling; null: its
     // posted book-now, held inside the band).

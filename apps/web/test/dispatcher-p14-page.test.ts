@@ -341,7 +341,10 @@ describe("2: a losing bid says what set it", () => {
     expect(so).toContain("const eased = ask * (1 - desperate * 0.5) + least * desperate * 0.5;");
     expect(so).toContain("const plain = Math.max(least, Math.min(eased, hardCap(w, load)));");
     // With dispatcher.limits.bookNowFirst off the rate is `plain`; on, an ask under the load's Book now is raised to it.
-    expect(so).toContain("const rate = atLeastBookNow && eased < load.bookNow ? Math.max(least, Math.min(load.bookNow, hardCap(w, load))) : plain;");
+    expect(so).toContain("const asked = atLeastBookNow && eased < load.bookNow ? Math.max(least, Math.min(load.bookNow, hardCap(w, load))) : plain;");
+    // brokerage.tenderWalk: on its own brokerage's load the rate is what the carrier clears at there, and still never under the floor.
+    expect(so).toContain("const rate = clearsAt(w, load, truck.companyId, asked);");
+    expect(so).toContain("if (rate < least) continue;");
     expect(so).toContain("if (w.cfg.board.refuseOverCeiling && rate > load.ceiling + 1e-9) continue;");
     expect(so).toContain("return { rate, breakEven, least, order: o, atFloor: rate === least, raised: rate > plain };");
   });

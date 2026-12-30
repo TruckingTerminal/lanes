@@ -22,6 +22,7 @@ import { clamp, fmtInt, fuelPrice, tripCost, ownerDrawFd, weeklyMinimumRentFd } 
 import { carryNoLoadClock, clearStop, clockStopsAtTakeOn, noLoadClockOn, noteStop, rentCreditOn } from "./dispatcherLimits.js";
 import { noteEmissionCommitment, npcPayKind } from "./emission.js";
 import { settleDoubleBroker } from "./fraud.js";
+import { tenderedRate } from "./tenderCover.js";
 import { chargeSettlement } from "./settlement.js";
 import { bill, factoringLog } from "./receivables.js";
 import { lockCost, locksOn, peekDiscount, stakeDiscount } from "./staking.js";
@@ -1195,9 +1196,10 @@ function collectUpstream(w: World, load: Load, payee: Company, gross: number, fa
     const { brokerRisk } = cfg;
     const slump = Math.max(0, 1 - w.feeds.cycle(dayOf(w.t, cfg)));
     const defaulted = w.rng.ops.next() < brokerRisk.defaultRate * (1 + brokerRisk.downturnSensitivity * slump);
-    const billed = load.shipperRate * load.miles * factor;
     // Player brokerages (brokerage.ts): a load its owner's own carrier hauled counts once per person, for the carrier.
     const ownHaul = samePerson(w, broker.id, payee.id);
+    // brokerage.tenderWalk: on its own carrier's haul the brokerage is paid what the shipper tendered the load at.
+    const billed = (ownHaul ? tenderedRate(load) : load.shipperRate) * load.miles * factor;
     if (!defaulted) {
       bill(w, { payer: 0, faucet: "faucet:npc_shipper", payee: broker, amountFd: billed, ref, npcKind: npcPayKind(load) });
       w.ledger.post(w.t, brokerAcct, "sink:board_fee", lockCost(w, broker, cfg.board.posterFeePct * billed, () => cfg.board.posterFeePct * billed * (1 - stakeDiscount(w, broker))), ref);

@@ -10,7 +10,7 @@ import { clearsNear, expectedReloadDeadheadMi, expectedWaitDays, reloadGrade, ty
 import { companyAccount } from "./ledger.js";
 import { emptyRunCost, leaseHoldFd, loadLegCash } from "./trips.js";
 import { vettingBlock } from "./fraud.js";
-import { centUp, ownFloor, ownLoadBlock } from "./brokerage.js";
+import { centUp, clearsAt, ownFloor, ownLoadBlock } from "./brokerage.js";
 import { tapRule } from "./ruleTap.js";
 import { homeEdge } from "./home.js";
 import { dispatchProfile, standingAtHome, type DispatchProfile } from "./labor.js";
@@ -1345,8 +1345,8 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
             const p = priceBackhaul(w, load, dh, bidOrders, cashBe ?? card, ordinary + wait, least + wait, desperate, mult, capMi, first);
             // brokerage.bidAtLaneFloor: an ask the lane's floor refuses is raised to that floor where the load allows it.
             const up = p && ownLoadBlock(w, company, load, p.rate) !== null ? laneFloorBid(w, company, load, p.rate) : null;
-            const rate = p && (up ?? (ownLoadBlock(w, company, load, p.rate) === null ? p.rate : null));
-            if (p && rate) {
+            const rate = p && (up ?? (ownLoadBlock(w, company, load, p.rate) === null ? clearsAt(w, load, company.id, p.rate) : null));
+            if (p && rate && rate >= least + wait) {
               cheap.push({
                 order: lim ? company.orders.indexOf(p.order) : -1,
                 atFloor: rate === least + wait,
@@ -1977,7 +1977,8 @@ function priceLoad(
     const plain = Math.max(least, Math.min(eased, hardCap(w, load)));
     // dispatcher.limits.bookNowFirst (ruling 1 rule 1): the ask after the easing is at least the load's Book now, which is
     // never over the ceiling, so the poster's cap never takes it back under.
-    const rate = atLeastBookNow && eased < load.bookNow ? Math.max(least, Math.min(load.bookNow, hardCap(w, load))) : plain;
+    const asked = atLeastBookNow && eased < load.bookNow ? Math.max(least, Math.min(load.bookNow, hardCap(w, load))) : plain;
+    const rate = clearsAt(w, load, truck.companyId, asked); // brokerage.tenderWalk: its own brokerage's load at no more than its ceiling as tendered
     if (!(rate > 0)) continue; // nobody hauls for nothing
     if (rate < least) continue;
     if (w.cfg.board.refuseOverCeiling && rate > load.ceiling + 1e-9) continue; // R17: a floor above the ceiling means no bid

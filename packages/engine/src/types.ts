@@ -1168,6 +1168,8 @@ export interface Load {
   saleValue: number;
   /** What the NPC shipper pays per mile (to the broker, or to the carrier if direct). For brokered loads, the broker's contract rate. */
   shipperRate: number;
+  /** brokerage.tenderWalk: the shipperRate the load was tendered to a person's brokerage at, kept once the walk has raised it (windows.ts walkTender). */
+  tenderedAt?: number;
   /** What an NPC shipper would pay per mile on the spot market when this was posted. */
   spotShipperRate: number;
   refRate: number;
@@ -1175,7 +1177,7 @@ export interface Load {
   ceiling: number;
   /** Take-it-now price per mile the poster set (board.ts bookLoad); a sealed bid never pays more. */
   bookNow: number;
-  /** R11 (bookNow.towardCeilingRounds): the book-now it opened at, kept at its first rollover. */
+  /** The book-now it opened at, kept at its first rollover (R11, bookNow.towardCeilingRounds) or at the first step of its urgency walk (windows.ts urgencyStep, walkTender), and counted up from. */
   bookNowOpen?: number;
   postedRound: number;
   roundsUnfilled: number;

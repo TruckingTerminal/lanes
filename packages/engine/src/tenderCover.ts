@@ -120,5 +120,8 @@ export function fallOffShareOf(w: World, load: Load, noShow = load.status !== "o
 
 /** What a brokered load would cost its broker if it fell off now, in FD: an open one as lost at its pickup's close, a booked one as a no-show. Reads only. */
 export function fallOffFdNow(w: World, load: Load): number {
-  return fallOffShareOf(w, load) * load.shipperRate * load.miles;
+  return fallOffShareOf(w, load) * tenderedRate(load) * load.miles;
 }
+
+/** What the load's shipper pays per mile as it was tendered: shipperRate, before any raise of brokerage.tenderWalk (Load.tenderedAt). */
+export const tenderedRate = (load: Load): number => load.tenderedAt ?? load.shipperRate;
