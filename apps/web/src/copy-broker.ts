@@ -56,12 +56,13 @@ export const DESK = withGrammar({
   near: (n: number) => (n === 0 ? "No truck free near the pickup" : `${n} trucks free near the pickup`),
   decideIn: (h: string) => `Decide in ${h}`,
   lostIn: (h: string) => `Lost in ${h}`,
-  under: "This is less than trucks are asking, so the load will wait, and each round's raise comes out of your margin.",
+  under: "This is less than trucks are asking, and the pay won't go up after you post it. You could lose the load.",
   // Why nobody takes a load: vetting no carrier passes yet (brokerdesk.ts vetShutsAll), a hot load's window (a team's).
   vetShut: (tier: string) => `No carrier here passes ${tier} vetting yet, because every authority is too new. This load waits until one does. To let anyone haul the loads you post next, pick Open under Carriers.`,
   hotTeam: "This one's hot. Only a team can deliver it on time and stay legal, so a solo driver can't take it.",
   vetShutTier: "No carrier here passes this yet, because every authority is too new. Loads vetted this way will wait. Open lets anyone haul.",
-  walks: (hh: string) => `If nobody takes it, its pay goes up 10% at ${hh}, up to what the shipper pays.`,
+  // A posted load's pay stays as posted (engine windows.ts urgencyStep); lost at its pickup's close, it costs `fd` (board.ts giveUp).
+  stays: (fd: string) => `The pay won't go up. If no truck takes it in time, it costs you ${fd} FD.`,
   postAt: (pct: string) => `Post at ${pct}`,
   marginLabel: (pct: string) => `Margin ${pct}`,
   details: "Fees and terms",

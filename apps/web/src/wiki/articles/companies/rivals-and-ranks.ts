@@ -78,7 +78,7 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Race", "Ranked by"],
         [
-          ["Miles", `${milesWord}, which you earn on every load you deliver.`],
+          ["Miles", `${milesWord}, which you earn by hauling loads well.`],
           ["Fleet", "How many trucks each company has, including parked ones."],
           ["Last month", "What each company kept in the last month that closed: what it brought in minus what it spent."],
         ],

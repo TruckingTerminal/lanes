@@ -18,7 +18,7 @@ export const RANKS = {
   of: (n: number) => `of ${grouped(n)} carriers`,
   race: { miles: "Miles", trucks: "Fleet", month: "Last month" } as Record<Race, string>,
   help: {
-    miles: "Miles earned this season. Every delivered load adds some.",
+    miles: "Miles earned this season from loads, up to a daily limit.",
     trucks: "All the trucks each company has, parked or not.",
     month: "What each one kept in its last closed month.",
   } as Record<Race, string>,

@@ -75,7 +75,7 @@ export default (cfg: EconomyConfig) => {
           ["Rates", "When you make your first delivery."],
           ["Dealer and Finance", `When you can afford your first truck, or when the walkthrough reaches it${on ? `. If your company started by day ${num(biz.afterDays + cfg.guide.milestoneWindowDays)}, both are open from day ${num(biz.afterDays)} on either way` : ""}.`],
           ["Economy", `When the first monthly report comes out, on day ${num(month)}.`],
-          ["Logbook", `When the token launches, ${num(tokenDay)} days into the world.`],
+          ["Logbook", `When the token launches, ${num(tokenDay)} game days into the world.`],
           ["Standing", "When you make your first on-time delivery straight for a shipper."],
         ],
         "Once a screen opens for you, it stays open.",

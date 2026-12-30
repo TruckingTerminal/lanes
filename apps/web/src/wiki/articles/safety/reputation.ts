@@ -95,7 +95,7 @@ export default (cfg: EconomyConfig) => {
       p(`When shippers offer contracts, they look at your reputation and at how often you've accepted their tenders, the loads they've offered you (${link("contracts-and-tenders")}).`),
 
       h2("Your level"),
-      p(`You also have a <b>level</b>, which is separate from the percentage. It's the square root of (loads delivered ÷ ${num(rp.loadsPerLevelSq)}), rounded down, up to ${num(rp.maxLevel)}. Level ${num(levelAt(loadsFor(5)))} takes ${num(loadsFor(5))} loads, and level ${num(rp.maxLevel)} takes ${num(loadsFor(rp.maxLevel))}. Your level multiplies the ${link("miles", "Miles")} each delivery earns, from ×${num(cfg.miles.reputationRange[0], 1)} to ×${num(cfg.miles.reputationRange[1], 1)}.`),
+      p(`You also have a <b>level</b>, which is separate from the percentage. It's the square root of (loads delivered ÷ ${num(rp.loadsPerLevelSq)}), rounded down, up to ${num(rp.maxLevel)}. Level ${num(levelAt(loadsFor(5)))} takes ${num(loadsFor(5))} loads, and level ${num(rp.maxLevel)} takes ${num(loadsFor(rp.maxLevel))}. Your level multiplies the ${link("miles", "Miles")} a delivery earns, from ×${num(cfg.miles.reputationRange[0], 1)} to ×${num(cfg.miles.reputationRange[1], 1)}.`),
       p(`If you go broke, your level resets and your experience starts over, but service failures stay until they fade. ${three ? `If your company loses its authority, it starts again, but for ${num(k.refileLookbackDays)} days the safety part can't be any better than it was before (${link("shutdowns")}).` : ""}`),
       julia(`Reputation is slow to build and quick to dent, like every good name. The good news is that most dents fade within a season.`),
 

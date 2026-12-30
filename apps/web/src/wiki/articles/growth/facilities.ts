@@ -102,7 +102,7 @@ export default (cfg: EconomyConfig) => {
         `<b>Who hauls.</b> ${haulers}`,
         `<b>Delivery.</b> When the load arrives, the market buys the goods. The ${term("goods-value", "goods value")} is the lane's reference rate × the miles × ${num(T.warehouse.saleValueOfRef, 2)} for a warehouse, ${num(T.coldStorage.saleValueOfRef, 2)} for cold storage and ${num(T.factory.saleValueOfRef, 2)} for a factory.`,
         `<b>The bill.</b> You owe the carrier its rate for the haul. The board also charges you, as the poster, a fee of ${pct(fee)} of the goods value.`,
-        `<b>Miles.</b> You earn ${num(F.shipperMilesPerMile, 2)} ${link("miles", "Miles")} for each mile another carrier hauls your freight.`,
+        `<b>Miles.</b> When others haul your freight, you earn up to ${num(F.shipperMilesPerMile, 2)} ${link("miles", "Miles")} per mile.`,
         `<b>Your own trucks.</b> They can haul your freight too. You don't pay yourself for the haul, and the goods still sell. You don't earn shipper Miles on those loads.`,
       ]),
       example({

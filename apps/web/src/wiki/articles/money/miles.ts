@@ -28,7 +28,7 @@ export default (cfg: EconomyConfig) => {
     section: "money",
     title: "Miles",
     level: "game",
-    summary: on ? "How each load earns Miles, what limits them, and how they become your share of the airdrop when the token launches." : "How each load earns Miles, what limits them, and where they count.",
+    summary: on ? "How your loads earn Miles, what limits them, and how they become your share of the airdrop when the token launches." : "How your loads earn Miles, what limits them, and where they count.",
     body: [
       p(`Miles are points you earn for hauling well. They aren't money, and you can't spend, sell or trade them.${on ? ` When the game's ${term("crypto-token")}, ${term("fd")}, launches, your Miles help decide your share of the ${term("airdrop")}. That's FD the game pays to companies for what they did before the launch.` : ""}`),
       p(`Miles with a capital M aren't the same as miles on the road. A mile on the road is a distance. Miles are your score for how you hauled it.`),

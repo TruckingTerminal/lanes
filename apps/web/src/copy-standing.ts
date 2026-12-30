@@ -225,6 +225,9 @@ export const STANDING_EXPLAIN: Record<string, { what: string; how: string; moves
   },
 };
 
+/** A count of truck-days, as contractsui.ts fleetFit gives it: in halves, from 0.5. */
+const truckDays = (n: string): string => `${n} ${n === "1" ? "truck-day" : "truck-days"}`;
+
 /** The contracts on the shippers screen and the Company card (contracts.ts): offers as cards, the ones held, what opens one. */
 export const CONTRACT_UX = {
   head: "Contracts",
@@ -234,9 +237,9 @@ export const CONTRACT_UX = {
   noBoard: (rate: string) => `${rate}/mi · nothing on the board to compare it with today`,
   asks: (cut: number) => `Take ${cut}% of its tenders`,
   fit: {
-    ok: (days: string, n: number, trailer: string) => `About ${days} truck-days per week, there and back: fits your ${n} ${trailer}`,
-    tight: (days: string, n: number, trailer: string) => `About ${days} truck-days per week, there and back: most of your ${n} ${trailer}`,
-    over: (days: string, n: number, trailer: string) => `About ${days} truck-days per week, there and back: more than your ${n} ${trailer} can run`,
+    ok: (days: string, n: number, trailer: string) => `About ${truckDays(days)} per week, there and back: fits your ${n} ${trailer}`,
+    tight: (days: string, n: number, trailer: string) => `About ${truckDays(days)} per week, there and back: most of your ${n} ${trailer}`,
+    over: (days: string, n: number, trailer: string) => `About ${truckDays(days)} per week, there and back: more than your ${n} ${trailer} can run`,
     none: (trailer: string) => `You don't run any ${trailer}`,
   },
   stake: (fd: string) => `Stake ${fd} FD, back at the end`,

@@ -174,7 +174,7 @@ export default (cfg: EconomyConfig) => {
         `On delivery, the shipper owes you its rate for the miles, and you owe the carrier its rate. The board charges you ${pct(boardFee)} of what the shipper pays.`,
         `Shippers never pay for about ${pct(risk.defaultRate)} of loads, and it's more than that in a slump. You still owe your carrier.`,
         `If nobody hauls a load before its pickup closes, you pay a fall-off charge of ${pct(risk.fallOffShare)} of what the shipper would have paid.`,
-        `You earn ${num(cfg.miles.brokerPerMile, 2)} ${link("miles", "Miles")} per mile on loads other carriers haul.`,
+        `You earn up to ${num(cfg.miles.brokerPerMile, 2)} ${link("miles", "Miles")} per mile others haul for you.`,
       ]),
       example({
         title: `A ${mi(miles)} load, shipper paying ${perMile(shipper)}, posted at a ${pct(k.defaultMarginPct)} margin`,

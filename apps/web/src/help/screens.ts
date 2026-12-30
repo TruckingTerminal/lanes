@@ -320,7 +320,7 @@ export const SCREEN_NOTES = {
   },
   logbook: {
     name: "The Logbook",
-    what: "The Logbook shows what your Miles turn into, and when. You earn Miles for every load you deliver.",
+    what: "The Logbook shows what your Miles turn into, and when. You earn them by hauling loads well.",
     does: "Follow your milestones and see what you have to do to unlock the share in each one.",
     first: "Keep hauling on time. The work fills in this page by itself.",
     guide: "miles",

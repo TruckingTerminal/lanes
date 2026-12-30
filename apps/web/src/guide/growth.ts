@@ -184,7 +184,7 @@ export function growthPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Facilities: becoming a shipper",
       html:
-        p(`Any company can buy a facility and post its own freight. The NPC market buys the goods when they're delivered. You pay the carrier and keep the margin, plus ${cfg.facilities.shipperMilesPerMile} Miles for every mile shipped.`) +
+        p(`Any company can buy a facility and post its own freight. The NPC market buys the goods when they're delivered. You pay the carrier and keep the margin, plus up to ${cfg.facilities.shipperMilesPerMile} Miles per mile shipped.`) +
         table(
           ["", "Price", "Upkeep/week", "Loads/round", "Freight"],
           (["warehouse", "coldStorage", "factory"] as const).map((t) => {

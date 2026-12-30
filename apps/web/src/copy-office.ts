@@ -20,8 +20,8 @@ export const OFFICE = {
   week: (fd: string, days: number) => `${fd} FD in ${days} ${days === 1 ? "day" : "days"}`,
   // Ranks: the place in Miles and its move since yesterday.
   place: (rank: string, move: number | null) => (move ? `#${rank}, ${move > 0 ? "up" : "down"} ${Math.abs(move)}` : `#${rank}`),
-  // Intel: the week's race against the three rivals.
-  race: (ahead: number, behind: number, of: number) => (ahead === of ? `Ahead of all ${of} this week` : ahead > 0 ? `Ahead of ${ahead} of ${of} this week` : behind > 0 ? `Behind ${behind} of ${of} this week` : `Tied with all ${of} this week`),
+  // Intel: the week's race against the three rivals, or the one a young world has.
+  race: (ahead: number, behind: number, of: number) => (of === 1 ? `${ahead ? "Ahead of" : behind ? "Behind" : "Tied with"} your rival this week` : ahead === of ? `Ahead of all ${of} this week` : ahead > 0 ? `Ahead of ${ahead} of ${of} this week` : behind > 0 ? `Behind ${behind} of ${of} this week` : `Tied with all ${of} this week`),
   raceNone: "The week's race starts with a load",
   // Standing: who is about to move.
   onNotice: (n: number) => (n === 1 ? "1 city on notice" : `${n} cities on notice`),

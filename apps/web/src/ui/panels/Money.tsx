@@ -111,7 +111,10 @@ export const MONEY_NOW = {
   weekNone: "Nothing in or out yet this week",
   cashFold: "Cash in detail",
   cushionShort: (weeks: number) => `${weeks.toFixed(1)} weeks' cushion`,
-  cashDaysShort: (n: number) => `last ${n} days`,
+  // `n`: the days of cash on record with today; on a company's first day, today alone.
+  cashDaysShort: (n: number) => (n === 1 ? "today" : `last ${n} days`),
+  /** The FD exchange card's title before the launch: the game days left. */
+  opensIn: (n: number) => `FD exchange · opens in ${n} game ${n === 1 ? "day" : "days"}`,
   owedShort: (n: number, fd: string) => `${n === 1 ? "1 invoice" : `${n} invoices`} · ${fd} FD`,
   owedLease: "the lessor pays on delivery",
   owedNone: "nothing yet",
@@ -378,7 +381,7 @@ export function Money(): JSX.Element {
     const allBids = w.token.auctionBids.reduce((s, b) => s + b.usd, 0);
     const uw = w.cfg.token.catalogue.usdWindow;
     token = (
-      <Card title={`FD exchange · opens in ${daysLeft} days`}>
+      <Card title={MONEY_NOW.opensIn(daysLeft)}>
         <p class="muted small">
           At the end of Year 2, FD launches on the exchange, where it's bought and sold for dollars. Any FD you have above your working capital goes back to the game's reserve. The FD you keep is locked, so you can only spend it on running your company. Your Miles help decide your share of the airdrop. It's paid into your account right away, and the Logbook's milestones unlock it for withdrawal.
           {uw.enabled && uw.assets.enabled ? " Until then, you can buy rigs, trailers, facilities and businesses with dollars. Every dollar goes into the exchange's pool for opening day." : ""}

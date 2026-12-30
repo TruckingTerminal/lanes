@@ -761,7 +761,7 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
         <span class="muted">{DESK.ask(rate(t.askPerMi))}</span>
         <span class="muted">{DESK.ship(rate(t.shipPerMi))}</span>
       </div>
-      {under ? <p class="small warn">{DESK.walks(nextRoundHour())}</p> : null}
+      {under ? <p class="small warn">{DESK.stays(fd(fallOffOf(w, load)))}</p> : null}
       {vetShutsAll(w, load.vet) ? <p class="small warn vetshut">{DESK.vetShut(BROKERAGE.vetting[load.vet] ?? "")}</p> : null}
       {load.hot > 0 ? <p class="small muted hotteam">{DESK.hotTeam}</p> : null}
       {children}
@@ -974,8 +974,8 @@ function CoveredRun({ c, moving, owed, partner }: { c: Company; moving: Load[]; 
                     {a}
                     <b class={shipper - carrierPay - fee < 0 ? "bad" : ""}>{b}</b>
                   </span>
-                  {/* Client batch 8b item 32: the margin given up in the rounds' walk, said so (it's the design, not a fault). */}
-                  {carrierPay >= shipper - fee - 0.5 ? <span class="muted small">{PENDING.marginWalked}</span> : null}
+                  {/* Client batch 8b item 32: no margin left once the carrier and the board's fee are paid, said so. */}
+                  {carrierPay >= shipper - fee - 0.5 ? <span class="muted small">{PENDING.marginGone}</span> : null}
                 </div>
               );
             })}

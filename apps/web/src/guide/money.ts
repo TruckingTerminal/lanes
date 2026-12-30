@@ -173,7 +173,7 @@ export function moneyPages(cfg: EconomyConfig): GuidePage[] {
       section: S,
       title: "Miles",
       html:
-        p(`Miles are points for hauling well, and they become the airdrop at launch. Each load you deliver earns its loaded miles, multiplied by each of these:`) +
+        p(`Miles are points for hauling well, and they become the airdrop at launch. A load earns its loaded miles, multiplied by each of these, within limits:`) +
         ul([
           cfg.windows.enabled && cfg.windows.oneDeadline
             ? `<b>On time:</b> by the delivery deadline ×${m.onTime.onTime}, late ×${m.onTime.late};`

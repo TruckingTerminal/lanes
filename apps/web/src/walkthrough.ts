@@ -247,9 +247,9 @@ function buildSteps(cfg: EconomyConfig, hub: string): WalkStep[] {
       title: "Miles",
       tab: "money",
       mood: "wave",
-      brief: "Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money. The Report button comes straight to me, and I read every report.",
+      brief: "Hauling well earns you Miles. They're your standing in the beta, and you'll find them on Money. The Report button comes straight to me, and I read every report.",
       say: [
-        `Every loaded mile earns Miles. They're your standing in the beta, and you'll find them on Money, under Standing. When the token launches, at the end of the world's year ${cfg.token.betaYears}, your Miles help decide your share of the airdrop, which is FD the game hands out that day. Until then they're the score, and the score is how you get on my clipboard in ink instead of pencil.`,
+        `Hauling well earns you Miles. They're your standing in the beta, and you'll find them on Money, under Standing. When the token launches, at the end of the world's year ${cfg.token.betaYears}, your Miles help decide your share of the airdrop, which is FD the game hands out that day. Until then they're the score, and the score is how you get on my clipboard in ink instead of pencil.`,
         `Two more things. The locked tabs are the parts of the game that are still on the way, and the road ahead in the Guide has the plan. And the Report button sends me a bug or an idea with everything I need already attached. I read every one. Some of them I read twice, with one eyebrow up.`,
       ],
       do: "Open Standing on Money, then read the road ahead.",
