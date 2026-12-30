@@ -6,6 +6,7 @@ import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
 import { activeLoanOn, closeLoanFromPoolProceeds, loansOwedOn, POOL_ACCOUNT, settleLoanFromSale, writeOffLoan } from "./finance.js";
 import { companyAccount } from "./ledger.js";
 import { feeTruckRefusal, feesOn } from "./fees.js";
+import { keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
 import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
@@ -141,7 +142,8 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   return null;
 }
 
-export function buyListing(w: World, buyerId: number, listingId: number): string | null {
+/** Buys a listing at its asking price. `freeBeforeLoanFd`: on a purchase loan, the free FD the buyer held before the loan landed (purchaseLoans.ts keepLoanLocked). */
+export function buyListing(w: World, buyerId: number, listingId: number, freeBeforeLoanFd?: number): string | null {
   const { cfg } = w;
   const l = w.listings[listingId - 1];
   const why = listingBlock(w, buyerId, listingId);
@@ -184,6 +186,7 @@ export function buyListing(w: World, buyerId: number, listingId: number): string
     if (loanOpen) settleLoanFromSale(w, loan, sellerAcct, lenderHoldsOn(w, l.sellerId) ? Math.max(net, w.ledger.balance(sellerAcct)) : net);
   }
   truck.lockedBasisFd = lockedPaid;
+  keepLoanLocked(w, buyerId, freeBeforeLoanFd); // before a first truck unlocks what the free path earned (below)
 
   if (l.sellerId !== 0) companyById(w, l.sellerId).usedSold++;
   detachTruck(w, truck, left); // a purchase loan on it closes here, its stake back to the seller

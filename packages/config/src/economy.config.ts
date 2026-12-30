@@ -1090,6 +1090,17 @@ export const economyConfig = {
       // (purchaseLoans.ts weeklyPurchaseLoans, cureLoan). A bot's loans are unchanged. Off: the truck is taken from the
       // check that defaults the loan. Optional in the type, so a config written before it reads as off.
       ...({ cure: { enabled: false, lateFeeShare: 0.05 } } as { cure?: { enabled: boolean; lateFeeShare: number } }),
+      // What a loan is written on (purchaseLoans.ts lentOnFd). loanOnValue: a listed truck's loan, and a new unit's from a
+      // person's dealership, is written on the lower of the price and the value of exactly what is sold times 1 +
+      // valueSlack: the tractor with its trailer when both go, the tractor alone when not, and for a new unit the game
+      // dealer's list price. The buyer brings the rest in cash, and the sales tax is on the full price. The slack is there
+      // because a truck's value falls a little with age after it is listed. At the game's own dealer and used lot a loan is
+      // written on the price.
+      // loanKeepsLock (purchaseLoans.ts keepLoanLocked), wherever a truck can be financed: once the purchase is paid, the
+      // free FD the buyer holds over what it held just before the loan landed is spend-only. The free FD it already had
+      // stays free, and a purchase that falls through leaves its cash as it was, free and spend-only.
+      // All three are optional in the type.
+      ...({ loanOnValue: false, valueSlack: 0.02, loanKeepsLock: false } as { loanOnValue?: boolean; valueSlack?: number; loanKeepsLock?: boolean }),
     },
   },
 

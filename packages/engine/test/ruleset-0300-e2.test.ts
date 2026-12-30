@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { gameRunWorld } from "./game-run-world.js";
+import { LOAN_WAYS } from "./loan-switches.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import {
@@ -138,8 +139,9 @@ describe("the tax on each purchase path", () => {
     expect(kept - cash(w, owner)).toBeCloseTo(tax, 1);
   });
 
-  it("writes it into a purchase loan with the price: the down payment and the stake on both, the sales tax in cash", () => {
-    const w = world(BARE);
+  it.each(LOAN_WAYS)("writes it into a purchase loan with the price: the down payment and the stake on both, the sales tax in cash (%s)", (_way, levers) => {
+    const BOTH = applyLevers(BARE, levers);
+    const w = world(BOTH);
     const c = company(w, "Financed");
     setCash(w, c, 100_000);
     expect(applyAction(w, c.id, { ...rig, finance: true }).ok).toBe(true);
@@ -152,7 +154,7 @@ describe("the tax on each purchase path", () => {
     // The tax itself is paid in full at the purchase, as with cash.
     expect(flow(w, "sink:new_equipment_tax")).toBeCloseTo(9_100, 6);
     // One FD short of it, the lender is refused before anything moves.
-    const w2 = world(BARE);
+    const w2 = world(BOTH);
     const d = company(w2, "Short");
     setCash(w2, d, 73_127);
     expect(applyAction(w2, d.id, { ...rig, finance: true }).ok).toBe(false);
@@ -166,8 +168,8 @@ describe("the tax on each purchase path", () => {
     expect(financedBase(w3, e, P(), newPartsOf(w3, "rig", "workhorse", "van", P()))).toBe(P());
   });
 
-  it("with `financed` off, counts it in a purchase loan's cash at signing", () => {
-    const CASH = applyLevers(BARE, { "costs.newEquipmentTax.financed": false });
+  it.each(LOAN_WAYS)("with `financed` off, counts it in a purchase loan's cash at signing (%s)", (_way, levers) => {
+    const CASH = applyLevers(BARE, { ...levers, "costs.newEquipmentTax.financed": false });
     const w = world(CASH);
     const c = company(w, "Loan");
     setCash(w, c, 100_000);

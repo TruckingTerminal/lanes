@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { economyConfig as cfg, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig as cfg, type EconomyConfig } from "@lanes/config";
 import { neutralFeeds, syntheticCassCycle, PLACE_OF_HUB } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { addTruck, applyAction, companyAccount, createWorld, runDays } from "@lanes/engine";
@@ -31,6 +31,7 @@ import { stealCargo } from "../src/risk.js";
 import { dockWaitTheft } from "../src/trips.js";
 import type { Contract } from "../src/types.js";
 import { net, calm, fund, carrier, testLoad } from "./engine-kit.js";
+import { LOAN_WAYS } from "./loan-switches.js";
 
 describe("trucks and the money behind them (2026-10-31): leases by value, purchase loans, the free tier", () => {
   // Dear trucks (ten times the base list), so a lease's value floor and a loan's sizes stand out.
@@ -162,8 +163,8 @@ describe("trucks and the money behind them (2026-10-31): leases by value, purcha
     w.ledger.assertBalanced();
   });
 
-  it("settles a purchase loan from the owner's cash when its truck leaves (a sale, a trade-in, a write-off), and gives the stake back", () => {
-    const w = createWorld({ cfg: lending, net, feeds: neutralFeeds, seed: 74, keepLedgerEntries: true });
+  it.each(LOAN_WAYS)("settles a purchase loan from the owner's cash when its truck leaves (a sale, a trade-in, a write-off), and gives the stake back (%s)", (_way, levers) => {
+    const w = createWorld({ cfg: applyLevers(lending, levers), net, feeds: neutralFeeds, seed: 74, keepLedgerEntries: true });
     const c = carrier(w);
     const acct = companyAccount(c.id);
     fund(w, c.id, 300_000);

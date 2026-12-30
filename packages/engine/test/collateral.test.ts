@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { type EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { gameRunWorld } from "./game-run-world.js";
+import { LOAN_WAYS } from "./loan-switches.js";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { companyAccount, createWorld, financeBlock, financedCashNeed, formCompany, NEW_TRUCK, purchaseTerms, stepHour, type World } from "@lanes/engine";
@@ -84,9 +85,9 @@ describe("the lender reads the truck (equipmentFinance.purchase.collateral)", ()
     expect(purchaseTerms(w, c, NEW_TRUCK).weeklyRate).toBeCloseTo(base.weeklyRate, 12);
   });
 
-  it("asks QA's day-2 company far more cash for a 502k-mile listing, and a new rig 10 points more down", () => {
-    const { w, c } = newcomer(ON);
-    const off = newcomer(OFF);
+  it.each(LOAN_WAYS)("asks QA's day-2 company far more cash for a 502k-mile listing, and a new rig 10 points more down (%s)", (_way, levers) => {
+    const { w, c } = newcomer(applyLevers(ON, levers));
+    const off = newcomer(applyLevers(OFF, levers));
     const worn = { ageYears: 4, odometer: 502_339 };
     const stake = ON.equipmentFinance.purchase.stakeShare;
     const before = financedCashNeed(off.w, off.c, 17_800, worn);
@@ -96,8 +97,8 @@ describe("the lender reads the truck (equipmentFinance.purchase.collateral)", ()
     expect(dDown).toBeGreaterThan(0.19);
   });
 
-  it("the bots borrow under it for a month, and the ledger balances", () => {
-    const w = createWorld({ cfg: ON, net, feeds: neutralFeeds, seed: 11 });
+  it.each(LOAN_WAYS)("the bots borrow under it for a month, and the ledger balances (%s)", (_way, levers) => {
+    const w = createWorld({ cfg: applyLevers(ON, levers), net, feeds: neutralFeeds, seed: 11 });
     populate(w, { freeOwnerOperators: 60, fleets: 10, brokers: 6 });
     for (let h = 0; h < 30 * 24; h++) stepHour(w, ruleBotHook);
     w.ledger.assertBalanced();

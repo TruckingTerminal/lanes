@@ -17,11 +17,11 @@ import { feeOrderRefusal, feeTruckRefusal, payFee, setFeeFromCash } from "./fees
 import { payWithPro, setProTest } from "./pro.js";
 import { payAssetUsd } from "./items.js";
 import { dayOf } from "./clock.js";
-import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice } from "./dealer.js";
+import { dealerPrice, lotPrice, lotSpec, ordersOf, placeOrder, tractorOrdersOf, tractorPrice, trailerOrdersOf, trailerPrice, truckValue } from "./dealer.js";
 import { fitTrailer, hook, hookedTrailer, ownedTrailers, rentTrailer, scrapTrailer, syncTrailer, trailerById, trailerCap, trailerCondition, trailerRefurbishable, unhook } from "./trailers.js";
 import { scrapOwnedTractor } from "./assets.js";
-import { dealershipPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockParts, tradeIn } from "./dealerships.js";
-import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedCashNeed, financePurchase, NEW_TRUCK, payOffLoan, purchaseTerms } from "./purchaseLoans.js";
+import { dealershipPrice, listPrice, lotDeliveryDays, npcDealerDays, npcDealerMult, sellFromStock, stockParts, tradeIn } from "./dealerships.js";
+import { cancelPurchaseLoan, collateralOf, cureLoan, financeBlock, financedBase, financedCashNeed, financePurchase, keepLoanLocked, NEW_TRUCK, payOffLoan, purchaseTerms } from "./purchaseLoans.js";
 import { endPlayerLease, leasedOut, offerLease, ownsTruck, takeLease, withdrawLeaseOffer } from "./playerLeases.js";
 import { buyAssetSale, listAssetSale, withdrawAssetSale } from "./assetSales.js";
 import { facilitiesOf, facilityEquipment } from "./demand.js";
@@ -658,8 +658,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const b = w.businesses[action.dealershipId - 1];
         if (!b) return { ok: false, reason: "no such dealership" };
         if (action.expedite) return { ok: false, reason: "dealership orders always take a week: there's no early delivery" }; // assets.expedite
-        // On a purchase loan: the lender's share lands first, so the dealership is paid in full.
-        const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK, stockParts(w, b, company.id, kind, action.tier, action.trailer)) : null;
+        // On a purchase loan: the lender's share lands first, so the dealership is paid in full. With
+        // equipmentFinance.purchase.loanOnValue on, the unit is worth the game dealer's list price to the lender.
+        const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
+        const loan = action.finance ? financePurchase(w, company, dealershipPrice(w, b, company.id, kind, action.tier, action.trailer), NEW_TRUCK, stockParts(w, b, company.id, kind, action.tier, action.trailer), listPrice(w, kind, action.tier, action.trailer)) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
         const why = sellFromStock(w, company, b, kind, action.tier, action.trailer);
         const lockedPaid = b.lastSaleLockedFd ?? 0;
@@ -667,6 +669,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
           if (loan) cancelPurchaseLoan(w, loan);
           return { ok: false, reason: why };
         }
+        keepLoanLocked(w, company.id, freeBefore);
         const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, cfg.businesses.kinds.dealership.deliveryDays, b.hub);
         order.lockedPaidFd = lockedPaid;
         if (expediteOn(w)) order.dealershipId = b.id; // assets.expedite: its own stock and week, not the NPC queue
@@ -691,6 +694,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
           if (why) return { ok: false, reason: why };
         }
         if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, lotCol) : price + salesTaxOn(w, price));
+        const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
         const loan = action.finance ? financePurchase(w, company, price, lotCol) : null;
         if (typeof loan === "string") return { ok: false, reason: loan };
         if (w.ledger.balance(acct) < price) {
@@ -701,6 +705,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         const lockedPaid = w.ledger.post(w.t, acct, "sink:used_lot", price, ref);
         noteDiscount(w, company, lotSave);
         chargeSalesTax(w, company.id, price, ref);
+        keepLoanLocked(w, company.id, freeBefore);
         w.usedLot.stock--;
         w.usedLot.sold++;
         const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, lotDeliveryDays(w, replacing));
@@ -742,6 +747,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (why) return { ok: false, reason: why };
       }
       if (replacing) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, price, NEW_TRUCK, parts) : price + salesTaxOn(w, price) + newTax);
+      const freeBefore = action.finance ? w.ledger.free(acct) : undefined; // for equipmentFinance.purchase.loanKeepsLock
       const loan = action.finance ? financePurchase(w, company, price, NEW_TRUCK, parts) : null;
       if (typeof loan === "string") return { ok: false, reason: loan };
       // With the new-equipment tax on, the cash covers the price and both taxes (and an early delivery's fee) or nothing moves.
@@ -755,6 +761,7 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       noteDiscount(w, company, dealerSave);
       chargeSalesTax(w, company.id, price, ref);
       chargeNewEquipmentTax(w, company, parts.tractorFd, parts.trailerFd, ref);
+      keepLoanLocked(w, company.id, freeBefore);
       takeSupplyFor(w, kind, action.tier, action.trailer, firstTruck);
       const order = placeOrder(w, company, action.tier, action.trailer, replacing, kind, npcDealerDays(w));
       order.lockedPaidFd = lockedPaid;
@@ -1007,21 +1014,24 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const credit = l && l.status === "open" && !l.trailerId ? depositCredit(w, company) : 0;
       // The lender reads the listed truck's age and miles (equipmentFinance.purchase.collateral).
       const col = l && l.truckId > 0 ? collateralOf(w, w.trucks[l.truckId - 1]!) : undefined;
+      // What the listing sells is worth, for equipmentFinance.purchase.loanOnValue: the tractor, and its own trailer when it goes with it.
+      const worth = action.finance && l && l.truckId > 0 ? truckValue(w, w.trucks[l.truckId - 1]!) : undefined;
       if (action.finance) {
         if (!l || l.status !== "open" || l.trailerId) return { ok: false, reason: "no such truck listing" };
-        const why = financeBlock(w, company, l.askFd, credit, col) ?? listingBlock(w, company.id, action.listingId, credit + l.askFd * (1 - purchaseTerms(w, company, col).downShare));
+        const why = financeBlock(w, company, l.askFd, credit, col, undefined, worth) ?? listingBlock(w, company.id, action.listingId, credit + financedBase(w, company, l.askFd, undefined, worth) * (1 - purchaseTerms(w, company, col).downShare));
         if (why) return { ok: false, reason: why };
       } else {
         const why = listingBlock(w, company.id, action.listingId, credit);
         if (why) return { ok: false, reason: why };
       }
-      if (credit > 0.005) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, l!.askFd, col) : l!.askFd + salesTaxOn(w, l!.askFd));
+      if (credit > 0.005) releaseDepositFor(w, company, action.finance ? financedCashNeed(w, company, l!.askFd, col, undefined, worth) : l!.askFd + salesTaxOn(w, l!.askFd));
       if (!action.finance) return result(buyListing(w, company.id, action.listingId));
       // On a purchase loan: a used truck (not a trailer alone), secured by itself once it's bought.
       if (!l || l.status !== "open" || l.trailerId) return { ok: false, reason: "no such truck listing" };
-      const loan = financePurchase(w, company, l.askFd, col);
+      const freeBefore = w.ledger.free(acct); // for equipmentFinance.purchase.loanKeepsLock
+      const loan = financePurchase(w, company, l.askFd, col, undefined, worth);
       if (typeof loan === "string") return { ok: false, reason: loan };
-      const why = buyListing(w, company.id, action.listingId);
+      const why = buyListing(w, company.id, action.listingId, freeBefore);
       if (why) {
         cancelPurchaseLoan(w, loan);
         return { ok: false, reason: why };
