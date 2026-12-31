@@ -1187,8 +1187,8 @@ export interface Load {
   clearedRate: number;
   /**
    * windows.claimsOnBookNow: the rate a release, no-show or late claim on the load is priced on (windows.ts claimOn), when
-   * it is not the rate won: the load's Book now, where a person's hand bid won it under Book now in the round (board.ts
-   * assign). Absent: claims read clearedRate.
+   * it is not the rate won: the load's Book now (on its own brokerage's load, what a booking there clears at), where a
+   * person's hand bid won it under that in the round (board.ts assign). Absent: claims read clearedRate.
    */
   claimRate?: number;
   dueT: number;

@@ -1,4 +1,4 @@
-import { ownLoadBlock } from "./brokerage.js";
+import { clearsAt, ownLoadBlock } from "./brokerage.js";
 import { dayOf } from "./clock.js";
 import { cheapOutBelow, limitsOn, MANUAL_BID_MAX_DEADHEAD_MI, reachLimit, readersFloorOn, readyAheadDaysOf } from "./dispatcherLimits.js";
 import { fuelPrice, ownerDrawFd } from "./economics.js";
@@ -264,7 +264,10 @@ function openByOrigin(w: World, trailer: Truck["trailer"], day: number, later = 
   return out;
 }
 
-/** repositionPays: the loads that pay an idle truck, read once a round for the truck (each figure worked out on first use). */
+/**
+ * repositionPays: the loads that pay an idle truck, read once a round for the truck (each figure worked out on first use).
+ * A load's ceiling is read, on the carrier's own brokerage's load, as what it clears at there (brokerage.ts clearsAt).
+ */
 export interface PayingMoves {
   /**
    * Whether a load within the truck's current empty-mile limit (dispatcher.limits.reach) pays it where it stands: its
@@ -355,7 +358,7 @@ export function payingMoves(w0: World, c: Company, truck0: Truck, at: SitsAt = s
         if (pastLimit(w, c, from, l.originPlace, lim) || !takeableOn(w, c, truck, l, hub, false, free, allowed, home, from, at)) continue;
         const be = trueBreakEven(w, truck, l, runMi + emptyMiles(w, c, from, l.originPlace), placeToll(w, from, l.originPlace), team.foresightDays, team.reloadWeight, fuel);
         const wait = readyWaitPerMile(w, c, l, emptyMiles(w, c, from, l.originPlace), team, fromT, day);
-        if (l.ceiling >= truckFloor(w, c, truck, l, be, desperate) + wait) n++;
+        if (clearsAt(w, l, c.id, l.ceiling) >= truckFloor(w, c, truck, l, be, desperate) + wait) n++;
       }
     }
     counts.set(hub, n);
@@ -377,7 +380,7 @@ export function payingMoves(w0: World, c: Company, truck0: Truck, at: SitsAt = s
       for (const hub of scanMarkets(w, truck, lim.currentMi)) {
         for (const l of byOrigin.get(hub) ?? []) {
           if (pastLimit(w, c, truck.place, l.originPlace, lim.currentMi) || !takeableOn(w, c, truck, l, truck.hub, false, free, allowed, home, truck.place, at)) continue;
-          if (l.ceiling >= truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) return (here = true);
+          if (clearsAt(w, l, c.id, l.ceiling) >= truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) return (here = true);
         }
       }
       return here;
@@ -479,7 +482,8 @@ export interface WhySits {
 }
 
 /**
- * For the page: why an idle truck sits, the first limit that holds it in this order: nothing in reach, the region, the
+ * For the page: why an idle truck sits (a ceiling read, on its own brokerage's load, as what it clears at there: brokerage.ts
+ * clearsAt), the first limit that holds it in this order: nothing in reach, the region, the
  * floor (break-even, then the margin), and none (the load pays the truck at its ceiling: its bids are losing). Every load
  * the dispatcher could take (takeable, the region aside, the home rules counted apart in `home`) within the truck's current
  * empty-mile limit (dispatcher.limits.reach, the bid and bookNow orders') of where it stands; the best by profit at its
@@ -506,8 +510,8 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
   const hold = ordersWaitForHand(w, c) ? { hold: "firstByHand" as const } : {};
   const team = teamOf(w, c);
   const fuel = fuelPrice(w);
-  let inRegion: { load: Load; profit: number; be: number } | null = null;
-  let any: { load: Load; profit: number; be: number } | null = null;
+  let inRegion: { load: Load; most: number; profit: number; be: number } | null = null; // `most`: its ceiling, or what the truck clears at on its own brokerage's load
+  let any: { load: Load; most: number; profit: number; be: number } | null = null;
   const readyDay = readyDayOf(w, c, truck, at);
   const byOrigin = openByOrigin(w, truck.trailer, readyDay);
   const free = windowsOn(w) ? freeOf(w, truck) : undefined;
@@ -522,7 +526,8 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
         continue;
       }
       const be = cardBreakEvenAt(w, truck, l, team, fuel);
-      const x = { load: l, profit: profitAt(w, truck, l.ceiling, be, l.miles, l), be };
+      const most = clearsAt(w, l, c.id, l.ceiling);
+      const x = { load: l, most, profit: profitAt(w, truck, most, be, l.miles, l), be };
       const better = (b: typeof x | null) => !b || x.profit > b.profit || (x.profit === b.profit && l.id < b.load.id);
       if (better(any)) any = x;
       if ((!limitsOn(w, c) || placeEndsInRegion(w, c, truck.place, l.destPlace)) && better(inRegion)) inRegion = x;
@@ -553,14 +558,14 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
   // load at the ordinary floor; while it does (the loop's own read, loopBidsOrdinary), the best load is read against the
   // ordinary floor (the loop's answer for it is "floor", with the rule's price noted, or, where the loop may bid over a
   // ceiling, its bid on this load at the ordinary floor).
-  if (inRegion && best.load.ceiling >= floor + wait) {
+  if (inRegion && best.most >= floor + wait) {
     const ordinary = truckFloor(w, c, truck, best.load, best.be, undefined, false);
-    if (ordinary > floor && best.load.ceiling < ordinary + wait && loopBidsOrdinary(w, c, truck, at)) floor = ordinary;
+    if (ordinary > floor && best.most < ordinary + wait && loopBidsOrdinary(w, c, truck, at)) floor = ordinary;
   }
   // Under the floor (with the wait): under break-even, or over it and under the margin. A floor eased under break-even
   // (dispatcher.limits.readersFloor, the cheap way out) leaves a load between the floor and break-even paying.
-  const limit: SitLimit | null = !inRegion ? "region" : best.load.ceiling >= floor + wait ? null : best.load.ceiling < best.be ? "breakEven" : "margin";
-  const shortPerMile = limit === "breakEven" || limit === "margin" ? floor + wait - best.load.ceiling : 0;
+  const limit: SitLimit | null = !inRegion ? "region" : best.most >= floor + wait ? null : best.most < best.be ? "breakEven" : "margin";
+  const shortPerMile = limit === "breakEven" || limit === "margin" ? floor + wait - best.most : 0;
   const out: WhySits = { load: best.load, profitAtCeilingFd: best.profit, clearsNear: clearsNear(w, best.load), breakEven: best.be, floor, limit, shortPerMile, ...hold };
   if (wait > 0) out.readyWaitPerMile = wait;
   if (home) out.home = home;
@@ -572,7 +577,8 @@ export function whySits(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w
  * For the page (nothing in reach): the nearest load past the truck's current empty-mile limit (reachLimit.currentMi) and
  * within twice it, by the empty miles from the town the truck stands in to the pickup (world.ts emptyMiles, the miles
  * `emptyMi` gives; with board.roadMilesHuman on, past the reach by the estimate or the road, as the scan holds it), that the dispatcher could take
- * (takeable, its home rules as it stands) and that pays the truck where it stands (its ceiling at or over the truck's floor for it, with
+ * (takeable, its home rules as it stands) and that pays the truck where it stands (its ceiling, or what the truck clears at on its own
+ * brokerage's load (brokerage.ts clearsAt), at or over the truck's floor for it, with
  * dispatcher.limits.readyWaitFloor's wait added for a load ready on a later day, waitHere); ties to the lower load id. Null with none, or for a company with no bid or bookNow order. Read for `at` as whySits reads it.
  */
 export function nearestPayingLoad(w0: World, truck0: Truck, at: SitsAt = sitsAtNextRound(w0)): { load: Load; emptyMi: number } | null {
@@ -596,7 +602,7 @@ export function nearestPayingLoad(w0: World, truck0: Truck, at: SitsAt = sitsAtN
       if (!pastLimit(w, c, truck.place, l.originPlace, lim.currentMi) || est > 2 * lim.currentMi || mi > 2 * lim.currentMi) continue;
       if (best && (mi > best.emptyMi || (mi === best.emptyMi && l.id > best.load.id))) continue;
       if (!takeableOn(w, c, truck, l, truck.hub, false, free, allowed, home, truck.place, at)) continue;
-      if (l.ceiling < truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) continue;
+      if (clearsAt(w, l, c.id, l.ceiling) < truckFloor(w, c, truck, l, cardBreakEvenAt(w, truck, l, team, fuel)) + waitHere(w, c, truck, l, team, at)) continue;
       best = { load: l, emptyMi: mi };
     }
   }

@@ -1109,10 +1109,10 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const below = handBidFloorBlock(w, company, load, action.rate); // board.handBidFloor
       if (below) return { ok: false, reason: below };
       if (cfg.board.refuseOverCeiling && action.rate > load.ceiling + 1e-9) return { ok: false, reason: `it's above the ceiling of ${load.ceiling.toFixed(2)}/mi` }; // R17
+      const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor: first, so a load whose limit is under the floor gets one answer at any rate
+      if (own) return { ok: false, reason: own };
       const most = clearsAt(w, load, company.id, action.rate); // brokerage.tenderWalk: on its own brokerage's load
       if (most < action.rate - 1e-9) return { ok: false, reason: `your own brokerage's load pays you at most ${(Math.floor(most * 100 + 1e-6) / 100).toFixed(2)}/mi` };
-      const own = ownLoadBlock(w, company, load, action.rate); // brokerage.ownCarrierFloor
-      if (own) return { ok: false, reason: own };
       w.manualBids.set(truck.id, { loadId: load.id, rate: action.rate });
       company.firstHandBidDay ??= dayOf(w.t, cfg); // the owner's first call on the board (freeEntry.firstBidByHand)
       return { ok: true };

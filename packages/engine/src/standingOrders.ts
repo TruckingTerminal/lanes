@@ -296,7 +296,8 @@ const mostBid = (w: World, load: Load): number => (w.cfg.board.refuseOverCeiling
 /**
  * brokerage.bidAtLaneFloor: the rate a dispatcher bids on a load whose floor (brokerage.ts ownLoadBlock: another person's
  * brokerage's load, or the carrier's own brokerage's) refuses its ask `rate`: the lane's floor rounded up to the cent
- * (centUp ownFloor), where the most a bid may be (mostBid) is at or over it and the floor takes it. Null with the switch
+ * (centUp ownFloor), where the most a bid may be (mostBid; on its own brokerage's load no more than it clears at there,
+ * brokerage.ts clearsAt) is at or over it and the floor takes it. Null with the switch
  * off, for a company that is neither a person's nor a test world's stand-in (Company.standIn), where the ask is not refused,
  * or where the floor is over the most a bid may be or refuses the load at any rate (a load the carrier passed to its
  * brokerage). Reads only.
@@ -305,7 +306,7 @@ export function laneFloorBid(w: World, c: Company, load: Load, rate: number): nu
   if (w.cfg.brokerage.bidAtLaneFloor !== true || !(c.human || c.standIn === true)) return null;
   if (ownLoadBlock(w, c, load, rate) === null) return null;
   const floor = centUp(ownFloor(w, load));
-  if (!(floor > rate) || floor > mostBid(w, load) + 1e-9 || ownLoadBlock(w, c, load, floor) !== null) return null;
+  if (!(floor > rate) || floor > clearsAt(w, load, c.id, mostBid(w, load)) + 1e-9 || ownLoadBlock(w, c, load, floor) !== null) return null;
   return floor;
 }
 
@@ -814,7 +815,7 @@ export function backhaulHolds(w: World, c: Company, truck: Truck, target: number
     if (!bh) continue;
     const card = trueBreakEven(w, truck, load, dh, tolls, team.foresightDays, team.reloadWeight, fuel);
     const ordinary = basisFloor(w, load, card, onCash ? bh.cashBe : undefined, floor, desperate, 0);
-    if (Math.min(load.ceiling, hardCap(w, load)) >= Math.min(ordinary, bh.floorRate)) return true;
+    if (clearsAt(w, load, c.id, Math.min(load.ceiling, hardCap(w, load))) >= Math.min(ordinary, bh.floorRate)) return true;
   }
   return false;
 }
@@ -1331,7 +1332,7 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
           const profit = (old.rate - old.breakEven) * load.miles;
           if (!passed || profit > passed.profit) passed = { load, profit, limit: "floor", rate: old.rate, breakEven: old.breakEven, floorRate: basisFloor(w, load, cardBe!, cashBe, floor, desperate, low), by: old.order };
         }
-        if (wont) wont.set(load.id, priceMiss(w, load, dh, bidOrders, basisFloor(w, load, cardBe!, cashBe, floor, desperate, low), mult, capMi, wait));
+        if (wont) wont.set(load.id, priceMiss(w, company, load, dh, bidOrders, basisFloor(w, load, cardBe!, cashBe, floor, desperate, low), mult, capMi, wait));
         // dispatcher.backhaul: a load under the ordinary floor that saves the truck waiting, priced as the rule prices it
         // (not undercut: the ceiling, or the ordinary ask where lower, never under the rule's least) and ranked by its cash
         // result and the days it saves (backhaulRank).
@@ -1435,10 +1436,11 @@ function readTruck(w: World, company: Company, ctx: BidCtx, truck: Truck, handTr
 
 /**
  * Why priceLoad gave no rate for a load the bid orders were read for (NoBidWhy): no order covers it ("order"); the floor
- * `least`, with `wait` (dispatcher.limits.readyWaitFloor's readyWaitPerMile) added, over the most a bid may be ("floor");
+ * `least`, with `wait` (dispatcher.limits.readyWaitFloor's readyWaitPerMile) added, over the most a bid of `c`'s may be ("floor":
+ * mostBid, on its own brokerage's load no more than it clears at there, brokerage.ts clearsAt);
  * else an order's ask over the ceiling with board.refuseOverCeiling on.
  */
-function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<StandingOrder, { kind: "bid" }>[], least: number, reachMultiple: number, capMi: number, wait = 0): NoBidWhy {
+function priceMiss(w: World, c: Company, load: Load, dh: number, bidOrders: Extract<StandingOrder, { kind: "bid" }>[], least: number, reachMultiple: number, capMi: number, wait = 0): NoBidWhy {
   const hubId = w.net.hubs[load.origin]!.id;
   const covers = bidOrders.some((o) => {
     if (o.equipment && !o.equipment.includes(load.equipment)) return false;
@@ -1448,7 +1450,7 @@ function priceMiss(w: World, load: Load, dh: number, bidOrders: Extract<Standing
     return o.minCeilingPerMile === undefined || load.ceiling >= o.minCeilingPerMile;
   });
   if (!covers) return { kind: "order" };
-  const most = w.cfg.board.refuseOverCeiling ? Math.min(load.ceiling, hardCap(w, load)) : hardCap(w, load);
+  const most = clearsAt(w, load, c.id, mostBid(w, load));
   if (!(least + wait <= most) || !(most > 0)) return wait > 0 ? { kind: "floor", mostRate: most, floorRate: least, readyWaitPerMile: wait } : { kind: "floor", mostRate: most, floorRate: least };
   return { kind: "overCeiling" };
 }

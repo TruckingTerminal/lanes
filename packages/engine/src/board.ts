@@ -216,7 +216,8 @@ function manualRoundBids(w: World): Bid[] {
  * Assigns `load` to `truck` at `bid.rate`. `handBid`: a hand bid cleared in the round (clearRound, from manualRoundBids).
  * For a person's company's hand bid, with a Book now on the load: board.handBidLearnFloor, "clears near" and the lane and
  * hub rates learn at least that share of Book now as the clear; windows.claimsOnBookNow, under Book now, the load's claims
- * are priced on Book now (Load.claimRate). The pay (clearedRate) is the rate won either way.
+ * are priced on Book now (Load.claimRate), on its own brokerage's load on what a booking there clears at (clearsAt). The
+ * pay (clearedRate) is the rate won either way.
  */
 function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false, handBid = false): void {
   const { cfg } = w;
@@ -241,7 +242,8 @@ function assign(w: World, load: Load, truck: Truck, bid: Bid, byHand = false, ha
   const personsHand = handBid && load.bookNow > 0 && companyById(w, bid.companyId).human;
   const learnShare = cfg.board.handBidLearnFloor ?? 0;
   const learned = personsHand && learnShare > 0 ? Math.max(bid.rate, learnShare * load.bookNow) : bid.rate;
-  if (personsHand && cfg.windows?.claimsOnBookNow === true && bid.rate < load.bookNow) load.claimRate = load.bookNow;
+  const claimed = clearsAt(w, load, bid.companyId, load.bookNow); // Book now, or less on its own brokerage's load (brokerage.tenderWalk)
+  if (personsHand && cfg.windows?.claimsOnBookNow === true && bid.rate < claimed) load.claimRate = claimed;
   else if (load.claimRate !== undefined) delete load.claimRate;
   if (load.firstCall) firstCallTaken(w, load, bid.companyId); // standing.ts: a first call booked or won by its carrier
   noteClear(w, load, learned, bid.companyId); // what loads really clear at (freight.ts clearsNear)

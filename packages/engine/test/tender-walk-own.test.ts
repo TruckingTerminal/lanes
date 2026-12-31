@@ -3,8 +3,8 @@ import { applyLevers, withLiveLevers } from "@lanes/config";
 import { populate, ruleBotHook } from "@lanes/agents";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import {
-  applyAction, bidsFromStandingOrders, clearsAt, companyAccount, createWorld, dayOf, expireTenders, feeCeased, formCompany, indexOpenLoads, openWindow, ownBand, ownFloor, ownLoadBlock, ownMost, partnerOf, runBoardRound,
-  startLiquidation, stepHour, tenderedRate, type Load, type World,
+  applyAction, backhaulHolds, bidsFromStandingOrders, clearsAt, companyAccount, createWorld, dayOf, dispatcherWouldBid, expireTenders, feeCeased, formCompany, indexOpenLoads, laneFloorBid, nearestPayingLoad, openWindow, ownBand,
+  ownFloor, ownLoadBlock, ownMost, partnerOf, payingMoves, releaseLoad, runBoardRound, startLiquidation, stepHour, tenderedRate, whySits, EQUIPMENT, type Company, type Load, type Truck, type World,
 } from "../src/index.js";
 import { EVERY_CITY_OPEN } from "./freight-ways.js";
 import { load, must, pair, price, ROUNDS, step, steps, UP, vanOf, walk } from "./tender-walk-world.js";
@@ -90,6 +90,9 @@ describe("a tender the own carrier turns down", () => {
 });
 
 describe("the own carrier on a raised load", () => {
+  /** The NPC shippers' pay the emission budget has counted, of every kind. */
+  const sum = (w: World): number => Object.values(w.emission.pay).reduce((x, k) => x + k.fd, 0);
+
   it.each([[0.1], [0.32]])("at a margin of %d, booked at Book now after any round, it clears at no more than the ceiling posted against the tendered pay, and another person's carrier at Book now", (margin) => {
     for (const [, levers] of FORMS) {
       for (let raises = 0; raises <= ROUNDS; raises++) {
@@ -121,6 +124,23 @@ describe("the own carrier on a raised load", () => {
       expect((b.operating.revenueFd - got) / l.miles).toBeCloseTo(3, 9);
       expect((b.operating.costFd - cost) / l.miles).toBeCloseTo(paid + 3 * w.cfg.board.posterFeePct, 9);
       expect(paid).toBeLessThanOrEqual(2.7 + 1e-9);
+    }
+  });
+
+  it("the emission budget counts the raised pay on another person's carrier's haul, and the tendered pay on the own carrier's", () => {
+    for (const own of [true, false]) {
+      const { w, c, b, other } = pair({ ...walk({ overOwn: null }), ...NO_FLOOR });
+      const l = load(w, b);
+      openWindow(w, l, 1);
+      steps(w, l, ROUNDS);
+      const pay = own ? 3 : 3 * UP ** ROUNDS;
+      const x = own ? c : other;
+      must(applyAction(w, x.id, { type: "book_load", loadId: l.id, truckId: vanOf(w, x).id }));
+      const [all, spot] = [w.emission.committedFd, sum(w)];
+      for (let h = 0; h < 6 * 24 && w.loads.has(l.id); h++) stepHour(w);
+      expect(w.loads.has(l.id)).toBe(false);
+      expect((w.emission.committedFd - all) / l.miles).toBeCloseTo(pay, 9);
+      expect((sum(w) - spot) / l.miles).toBeCloseTo(pay, 9);
     }
   });
 
@@ -160,7 +180,10 @@ describe("the own carrier on a raised load", () => {
     steps(w, l, ROUNDS);
     expect(l.bookNow).toBeGreaterThan(floor);
     const reason = `your own brokerage's load has to pay you at least the lane's floor of ${floor.toFixed(2)}/mi`;
-    for (const rate of [l.bookNow, ownMost(l), floor]) expect(ownLoadBlock(w, c, l, rate)).toBe(reason);
+    for (const rate of [l.bookNow, ownMost(l), floor]) {
+      expect(ownLoadBlock(w, c, l, rate)).toBe(reason);
+      expect(applyAction(w, c.id, { type: "place_bid", truckId: vanOf(w, c).id, loadId: l.id, rate })).toEqual({ ok: false, reason }); // one answer, whatever is bid
+    }
     expect(applyAction(w, c.id, { type: "book_load", loadId: l.id, truckId: vanOf(w, c).id })).toEqual({ ok: false, reason });
     expect(l.status).toBe("open");
   });
@@ -177,6 +200,119 @@ describe("the own carrier on a raised load", () => {
     expect(got[0]!.length).toBe(1);
     expect(got[0]![0]).toBeCloseTo(3.6, 9); // the raised ceiling is 5.27
     expect(got[1]).toEqual([]);
+  });
+
+  it("its dispatcher's bid raised to the lane's floor, to the cent, is made only where that is within the limit; another person's carrier's goes by the raised ceiling", () => {
+    const bids = (w: World, x: Company, l: Load) => {
+      x.firstHandBidDay = 0;
+      must(applyAction(w, x.id, { type: "set_standing_orders", orders: [{ kind: "floor", breakEvenPlusPct: 0 }, { kind: "bid", maxDeadheadMi: 250, price: { mode: "ceilingPct", pct: 0.5 } }] }));
+      return bidsFromStandingOrders(w, x, indexOpenLoads(w)).filter((y) => y.loadId === l.id).map((y) => y.rate);
+    };
+    for (const [ceiling, made] of [[5.106, false], [5.11, true]] as const) {
+      const { w, c, b, other } = pair(walk({ overOwn: null }));
+      const l = load(w, b, { refRate: 6.005, spotShipperRate: 6.6, shipperRate: 5.7, ceiling }); // the lane's floor is 5.10425: 5.11 to the cent
+      expect(ownFloor(w, l)).toBeCloseTo(5.10425, 9);
+      expect(laneFloorBid(w, c, l, 3)).toBe(made ? 5.11 : null);
+      step(w, l);
+      expect(ownMost(l)).toBeCloseTo(ceiling, 9);
+      expect(laneFloorBid(w, c, l, 3)).toBe(made ? 5.11 : null); // as before the raise
+      expect([bids(w, c, l), bids(w, other, l)]).toEqual([made ? [5.11] : [], [5.11]]);
+      must(applyAction(w, other.id, { type: "set_standing_orders", orders: [] }));
+      runBoardRound(w);
+      expect([l.carrierId, l.clearedRate]).toEqual(made ? [c.id, 5.11] : [null, 0]);
+    }
+  });
+
+  it("a load it won by a hand bid and released costs it the same claim however many rounds had raised it, and another person's carrier's goes by the raised Book now", () => {
+    const claim = (raises: number, own: boolean) => {
+      const { w, c, b, other } = pair({ ...walk({ overOwn: null }), ...NO_FLOOR });
+      const l = load(w, b, { bookNow: 2.7 }); // Book now at the ceiling: 2.70 before the raises, 3.95 after four
+      openWindow(w, l, 1);
+      steps(w, l, raises);
+      const x = own ? c : other;
+      must(applyAction(w, x.id, { type: "place_bid", truckId: vanOf(w, x).id, loadId: l.id, rate: 2.6 }));
+      const now = l.bookNow;
+      runBoardRound(w);
+      expect([l.carrierId, l.clearedRate]).toEqual([x.id, 2.6]);
+      expect(l.claimRate).toBeCloseTo(own ? 2.7 : now, 9);
+      const cash = w.ledger.balance(companyAccount(x.id));
+      expect(releaseLoad(w, x, l)).toBeNull();
+      const paid = cash - w.ledger.balance(companyAccount(x.id));
+      expect(paid / l.miles).toBeCloseTo(w.cfg.windows.cancelClaimShare.early * (own ? 2.7 : now), 4);
+      return paid;
+    };
+    expect(claim(ROUNDS, true)).toBe(claim(0, true));
+    expect(claim(ROUNDS, false)).toBeCloseTo(claim(0, false) * UP ** ROUNDS, 1);
+  });
+
+  /** What the engine reads of an idle van whose owner's dispatcher bids within `mi` miles: whether the one load on the board, from Dallas to Houston, pays it. */
+  const READS: [string, "origin" | "dest", number, (w: World, x: Company, van: Truck, l: Load) => boolean][] = [
+    ["payingMoves, where it stands", "origin", 250, (w, x, van) => payingMoves(w, x, van).here()],
+    ["payingMoves, at a hub an empty run away", "dest", 250, (w, x, van, l) => payingMoves(w, x, van).count(l.origin) > 0],
+    ["whySits", "origin", 250, (w, _x, van) => whySits(w, van).limit === null],
+    ["nearestPayingLoad, past its reach", "dest", 150, (w, _x, van) => nearestPayingLoad(w, van) !== null],
+    ["backhaulHolds, on a run to the load's own market", "origin", 250, (w, x, van, l) => backhaulHolds(w, x, van, l.dest)],
+  ];
+  it.each(READS)("%s: a load whose limit is under what pays the truck doesn't pay the own carrier's once its raised ceiling is over that, and pays another person's", (_name, at, mi, pays) => {
+    for (const own of [true, false]) {
+      const { w, c, b, other } = pair({ ...walk({ overOwn: null }), ...NO_FLOOR, "brokerage.playerCarrierFloor": false });
+      const l = load(w, b, { bookNow: 0.1 });
+      const [x, k] = [own ? c : other, EQUIPMENT.length];
+      w.reloadMean.fill(1);
+      [w.reloadIndex[l.origin * k], w.reloadIndex[l.dest * k]] = [0.3, 0.6]; // vans wait longer at Dallas than at Houston
+      x.homeHub = w.net.hubs.findIndex((h) => h.id === "ATL"); // away from home at both
+      x.firstHandBidDay = 0;
+      must(applyAction(w, x.id, { type: "set_standing_orders", orders: [{ kind: "floor", breakEvenPlusPct: 0, cheapOut: true }, { kind: "bid", maxDeadheadMi: mi, price: { mode: "breakEvenPlus", pct: 0 } }] }));
+      const van = vanOf(w, x);
+      if (at === "dest") [van.hub, van.place] = [l.dest, l.destPlace];
+      const payAt = (ceiling: number) => {
+        l.ceiling = ceiling;
+        return pays(w, x, van, l);
+      };
+      let [no, least] = [0.1, 40];
+      expect([payAt(no), payAt(least)]).toEqual([false, true]);
+      while (least - no > 1e-9) {
+        const mid = (no + least) / 2;
+        if (payAt(mid)) least = mid;
+        else no = mid;
+      }
+      [l.shipperRate, l.ceiling] = [least * 1.05, least * 0.95];
+      expect(pays(w, x, van, l)).toBe(false);
+      step(w, l);
+      expect(l.ceiling).toBeCloseTo(least * 0.95 * UP, 9);
+      expect(pays(w, x, van, l)).toBe(!own);
+      if (at === "origin" && mi === 250) expect(whySits(w, van).shortPerMile > 0).toBe(own);
+    }
+  });
+
+  it("the dispatcher's reason for no bid on a load whose limit is under the truck's floor and whose raised ceiling is over it is the floor, with the limit as the most it may bid; another person's carrier's bids", () => {
+    for (const own of [true, false]) {
+      const { w, c, b, other } = pair({ ...walk({ overOwn: null }), ...NO_FLOOR, "brokerage.playerCarrierFloor": false });
+      const l = load(w, b, { bookNow: 0.1, ceiling: 0.2 });
+      const x = own ? c : other, van = vanOf(w, x);
+      x.firstHandBidDay = 0;
+      must(applyAction(w, x.id, { type: "set_standing_orders", orders: [{ kind: "floor", breakEvenPlusPct: 0 }, { kind: "bid", maxDeadheadMi: 250, price: { mode: "breakEvenPlus", pct: 0 } }] }));
+      const reads = () => {
+        const r = dispatcherWouldBid(w, x, van)!;
+        return { why: r.wont.get(l.id), bids: r.bids.length };
+      };
+      const first = reads().why;
+      if (first?.kind !== "floor") throw new Error("no floor to read");
+      const { floorRate } = first;
+      [l.shipperRate, l.ceiling] = [floorRate * 1.05, floorRate * 0.95];
+      const unraised = { why: { kind: "floor", mostRate: floorRate * 0.95, floorRate }, bids: 0 };
+      expect(reads()).toEqual(unraised);
+      step(w, l);
+      expect(l.ceiling).toBeGreaterThan(floorRate);
+      if (own) {
+        const { why, bids } = reads();
+        expect([why?.kind, bids]).toEqual(["floor", 0]);
+        if (why?.kind === "floor") {
+          expect(why.mostRate).toBeCloseTo(floorRate * 0.95, 9);
+          expect(why.floorRate).toBe(floorRate);
+        }
+      } else expect(reads()).toEqual({ why: undefined, bids: 1 });
+    }
   });
 
   it("clearsAt leaves alone a load never raised, one a carrier re-posted and every other carrier's price", () => {
@@ -253,6 +389,33 @@ describe("a brokerage that isn't working", () => {
     bill.dueUsd = 0;
     expect(step(w, l)).toBe(true);
     expect(l.bookNow).toBeCloseTo(2 + ((l.ceiling - 2) * 3) / ROUNDS, 9);
+  });
+
+  it.each(FORMS)("%s: stopped after its load was raised, the pay, the ceiling and Book now stay put, and go on at the round they're at once it's paid, never over the ceiling", (name, levers) => {
+    for (const rounds of [1, 2, 3]) {
+      const { w, c, b } = pair({ ...levers, "token.fees.enabled": true });
+      day(w);
+      const l = load(w, b);
+      expect(step(w, l)).toBe(true);
+      const was = price(l);
+      const bill = w.fees!.co[c.id]!;
+      bill.dueUsd = 10;
+      for (let k = 0; k < rounds; k++) expect(step(w, l)).toBe(false);
+      expect([price(l), l.urgentSteps]).toEqual([was, 1 + rounds]);
+      bill.dueUsd = 0;
+      for (let k = 2 + rounds; k <= ROUNDS; k++) {
+        const [pay, , now] = price(l);
+        expect(step(w, l)).toBe(true);
+        expect(l.shipperRate).toBeGreaterThanOrEqual(pay);
+        expect(l.shipperRate).toBeLessThanOrEqual(pay * UP + 1e-9); // the rounds it was stopped aren't made up
+        expect(l.ceiling / l.shipperRate).toBeCloseTo(0.9, 9);
+        expect(l.bookNow).toBeGreaterThanOrEqual(now);
+        expect(l.bookNow).toBeLessThanOrEqual(l.ceiling);
+        expect(l.bookNow).toBeCloseTo(2 + ((l.ceiling - 2) * k) / ROUNDS, 9);
+      }
+      if (name === "no limit") expect(l.shipperRate).toBeCloseTo(3 * UP ** (ROUNDS - rounds), 9);
+      expect(step(w, l)).toBe(false);
+    }
   });
 
   it.each(FORMS)("%s: being wound up, its loads stay as they stand", (_name, levers) => {
