@@ -252,6 +252,7 @@ export const HELP_OFFICE = {
 /** Why a control is shut, where the screen itself gives no reason in words (a control's `shut`). */
 export const SHUT = {
   cash: "You don't have enough cash for this one yet.",
+  dollars: "You don't have enough dollars in your wallet for this one yet.",
   noneLeft: "There are none left to buy right now. The factory sends more each month.",
   trailerRoom: "You don't have room for another trailer of your own. A yard makes room.",
   unchanged: "Move the slider first. This is already the price.",

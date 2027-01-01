@@ -1748,6 +1748,15 @@ html[data-motion="full"] .otdot { animation: blink 1.6s ease-in-out 2; }
 .buyrow { align-items: center; gap: 8px; }
 .buyrow > .btn.primary { flex: 1 1 200px; min-height: 48px; }
 .payseg .btn.sm { min-height: 44px; min-width: 64px; }
+/* On a phone the Dealer keeps its text off the panel's frame, the buy button has a row to itself (its words on one line)
+   with Cash and Loan under it, and the loan's title wraps in place of being cut. */
+@media (max-width: 899px) {
+  .sheet.ontab-market .panelbox > .stack { padding-left: 8px; padding-right: 8px; }
+  .buyrow:has(> .payseg) > .btn.primary { flex-basis: 100%; }
+  .buyrow > .payseg { flex: 1 1 100%; }
+  .buyrow > .payseg .btn { flex: 1 1 0; }
+  details.loanterms > summary { white-space: normal; }
+}
 html[data-motion="full"] .drig.from-l { animation: drig-l 240ms var(--ease-out) both; }
 html[data-motion="full"] .drig.from-r { animation: drig-r 240ms var(--ease-out) both; }
 html[data-motion="full"] .dview { animation: fold-in 200ms var(--ease-out) both; }

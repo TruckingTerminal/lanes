@@ -9,7 +9,7 @@ import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { truckNumber } from "./trucknos.js";
 import { searchNames } from "./placewords.js";
-import { bookBar, reachChip, reachFor, whenAt } from "./windowsui.js";
+import { bidMissFor, bookBar, reachChip, reachFor, whenAt } from "./windowsui.js";
 
 /**
  * The board's arithmetic (specs/first-ten-minutes.md, S2–S5), apart from the screen so it can be tested: each open load
@@ -31,7 +31,7 @@ export interface BoardRow {
   heldBook: number;
   /** What it usually clears near (clearsNear), per mile. */
   clears: number;
-  /** The suggested bid (suggestBid), or null when nothing above book-now is worth betting on. */
+  /** The suggested bid (suggestBid), or null when nothing above book-now is worth betting on, or no bid can win (bidMissFor). */
   suggest: number | null;
   profitSuggest: number | null;
   /** The destination market's loads per truck for this trailer last round (the Rates table's figure): hot at 1.5, tight at 1.1. */
@@ -560,6 +560,7 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
   const free = windowsOn(w) ? freeOf(w, truck) : null;
   const from = pickupFromPlace(w, truck);
   const no = truckNumber(w, truck);
+  const missOf = bidMissFor(w, c, truck);
   const bar = truck.nextLoadId !== undefined ? bookBar(w, truck, no)?.line ?? null : null;
   for (const x of w.loads.values()) {
     if (f.id !== undefined && x.id !== f.id) continue;
@@ -584,7 +585,8 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
     const tolls = placeToll(w, from, l.originPlace);
     const be = trueBreakEven(w, truck, l, dh, tolls, prof.foresightDays, prof.reloadWeight);
     const reach = reachFor(w, truck, l, free);
-    const suggest = suggestBid(w, l, be);
+    const bid = suggestBid(w, l, be);
+    const suggest = bid !== null && missOf(l) ? null : bid;
     rows.push({
       l,
       dh,

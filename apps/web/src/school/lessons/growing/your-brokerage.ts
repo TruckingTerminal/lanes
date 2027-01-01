@@ -72,7 +72,7 @@ export const YOUR_BROKERAGE = lesson({
       (x) => {
         const v = x.cfg.fraud.vetting;
         const clean = cleanLoads(x.cfg);
-        return `This sets who ${clean ? "hauls" : "can haul"} your loads. Open means any carrier. Standard means ${clean ? "" : "at least "}${v.standard.minAuthorityDays} days of authority${clean ? `, or ${countWord(clean)} loads delivered, with none released or missed` : ""}. Strict means ${v.strict.minAuthorityDays} days, plus ${v.strict.minDelivered} loads delivered or ${v.strict.orAuthorityDays} days in business. ${tenderReach(x.cfg) ? "Stricter is safer, but shippers only offer you a load when a carrier you'd accept has a truck nearby or due there." : "Both also check the carrier's record, and Strict is pickier. Stricter is safer, but loads take longer to fill, and one nobody hauls before pickup costs you money."}`;
+        return `This sets who ${clean ? "hauls" : "can haul"} your loads. Open means ${clean ? "anyone" : "any carrier"}. Standard means ${clean ? "" : "at least "}${v.standard.minAuthorityDays} days of authority${clean ? `, or ${countWord(clean)} loads delivered, none released or missed` : ""}. Strict means ${v.strict.minAuthorityDays} days, plus ${v.strict.minDelivered} loads delivered or ${v.strict.orAuthorityDays} days in business. ${tenderReach(x.cfg) ? "Tighter is safer, but loads take longer to fill. You may get fewer offers too, since shippers look for a truck you'd accept nearby." : "Both also check the carrier's record, and Strict is pickier. Stricter is safer, but loads take longer to fill, and one nobody hauls before pickup costs you money."}`;
       },
       {
         open: go.to("broker.vetting"),

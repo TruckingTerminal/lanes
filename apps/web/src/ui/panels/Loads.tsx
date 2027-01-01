@@ -17,7 +17,7 @@ import { act, bumpData, me, myTrucks, S, selectTruck, toast, truckNo, useData } 
 import { PENDING } from "../../copy-pending.js";
 import { WINDOWS } from "../../copy-windows.js";
 import { FIXES } from "../../copy-fixes.js";
-import { bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
+import { type BidMiss, bidMissFor, bidMissLine, bookBar, reachChip, reachFor, windowLine } from "../../windowsui.js";
 import { truckNumber } from "../../trucknos.js";
 import { cityName, partShort, placeLabel, searchNames } from "../../placewords.js";
 import { Btn, Card, Kv, Num, Panel } from "../bits.js";
@@ -39,6 +39,8 @@ interface Row {
   l: Load;
   dh: number;
   be: number;
+  /** Why no bid can win it at the next round (windowsui.ts bidMissFor); null when one can. */
+  miss: BidMiss | null;
   suggest: number | null;
   /** Profit at the suggested bid; null with no suggestion. */
   profit: number | null;
@@ -150,6 +152,7 @@ export function LoadsTable(): JSX.Element {
   const sent = g.kind === "live" ? g.pending().find((r) => r.a.type === "place_bid" && r.a.truckId === truck.id) : undefined;
   const q = query.trim().toLowerCase();
   const rows: Row[] = [];
+  const missOf = bidMissFor(w, me(), truck);
   for (const x of w.loads.values()) {
     const l = loadFor(w, me(), x);
     if (l.status !== "open" || l.equipment !== truck.trailer || l.brokerId === me().id) continue;
@@ -166,12 +169,13 @@ export function LoadsTable(): JSX.Element {
     const lane = w.net.lanes[l.laneId]!;
     const tolls = placeToll(w, truck.place, l.originPlace) + l.routeTollFd;
     const be = trueBreakEven(w, truck, l, dh, placeToll(w, truck.place, l.originPlace), prof.foresightDays, prof.reloadWeight);
-    const suggest = suggestBid(w, l, be);
+    const miss = missOf(l);
+    const suggest = miss ? null : suggestBid(w, l, be);
     // The board's one reason (R22), the same words as the cards; client batch W: canMake's, once windows are on.
     const reach = reachFor(w, truck, l);
     // Client batch X: a truck holding its next load takes none (fail 3); canMake's reason before H or C (fail 13).
     const block = (truck.nextLoadId !== undefined ? bookBar(w, truck, truckNumber(w, truck))?.line : null) ?? blockReason(w, me(), truck, l, reach ? reachChip(w, l, reach, truckNumber(w, truck)) : null);
-    rows.push({ l, dh, be, suggest, profit: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles, l), profitBook: profitOver(w, truck, l.bookNow, be, l.miles, l), reloadMi, tolls, highway: lane.highwayShare, hours: l.routeHours, total: l.bookNow * l.miles, ageH: l.roundsUnfilled * 12, block, files: bidFiles(w, me(), truck, l) });
+    rows.push({ l, dh, be, miss, suggest, profit: suggest === null ? null : profitOver(w, truck, suggest, be, l.miles, l), profitBook: profitOver(w, truck, l.bookNow, be, l.miles, l), reloadMi, tolls, highway: lane.highwayShare, hours: l.routeHours, total: l.bookNow * l.miles, ageH: l.roundsUnfilled * 12, block, files: bidFiles(w, me(), truck, l) });
   }
   const key = (r: Row): number => (sort === "rate" ? r.total : sort === "permi" ? r.l.bookNow : sort === "age" ? r.ageH : sort === "trip" ? r.l.miles : sort === "dh" ? r.dh : (r.l.latestPickupT ?? r.l.appointmentT));
   rows.sort((a, b) => (desc ? key(b) - key(a) : key(a) - key(b)));
@@ -388,7 +392,10 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
   const blocked = r.block ? (ownCant ?? `You can't take it yet: ${r.block}.`) : null;
   const offWhy = blocked ? blocked : noDriver ? PENDING.bookNeedsDriver : null;
   // leverage.localHoldHandBids: Book now stays shut through the hold; a bid is filed for its opening round.
-  const bidOff = off && !r.files;
+  // Nor is a bid that can't win at the round taken: why, under the buttons.
+  const missLine = r.miss && (!off || r.files) ? bidMissLine(w, l, r.miss, truckNumber(w, truck), !off) : null;
+  const bidOff = (off && !r.files) || missLine !== null;
+  const bidWhy = missLine ?? offWhy;
   const bidId = `bid-${l.id}`;
   // Page batch P21: the typed figure, read as placeBid reads it, for the bid's confirm row (sitsui.ts handBidTap).
   const [typed, setTyped] = useState(mine && pendingRate !== undefined ? pendingRate.toFixed(2) : r.suggest !== null ? r.suggest.toFixed(2) : "");
@@ -443,18 +450,19 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
             </Btn>
           )}
         </TwoTap>
-        <input type="number" id={bidId} step="0.01" min={bidFloorOf(w, me(), l) > 0 ? bidFloorOf(w, me(), l).toFixed(2) : "0.5"} max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} {...help("sheet.bidField", { shut: bidOff ? offWhy : null })} />
+        <input type="number" id={bidId} step="0.01" min={bidFloorOf(w, me(), l) > 0 ? bidFloorOf(w, me(), l).toFixed(2) : "0.5"} max={bidCeiling(l).toFixed(2)} defaultValue={typed} onInput={(ev) => setTyped((ev.currentTarget as HTMLInputElement).value)} aria-label="Your bid per mile" disabled={bidOff} {...help("sheet.bidField", { shut: bidOff ? bidWhy : null })} />
         {/* Page batch P21: the bid asks first, in the confirm row the card's and the sheet's bids give (sitsui.ts handBidTap),
             at the typed rate; the row's action is the one tap's (page batch P28, item 1: the row itself says what it does to days off). A figure that is not a rate, or is
             over the ceiling, goes straight to placeBid, which says why nothing is placed. */}
         <TwoTap t={truck} x={handBidTap(w, l, truck, askRate ?? 0, "table")} go={() => placeBid()}>
           {(tap) => (
-            <Btn on={mine} disabled={bidOff} help="table.bid" act="place_bid" shut={bidOff ? offWhy : null} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
+            <Btn on={mine} disabled={bidOff} help="table.bid" act="place_bid" shut={bidOff ? bidWhy : null} onClick={(ev: MouseEvent) => (askRate === null ? placeBid() : tap(ev))}>
               {mine ? "Change bid" : "Bid"}
             </Btn>
           )}
         </TwoTap>
       </div>
+      {missLine ? <p class="small warn">{missLine}</p> : null}
       <div class="detail">
         <div>
           <h4>Trip</h4>

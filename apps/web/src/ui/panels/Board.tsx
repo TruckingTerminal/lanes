@@ -24,7 +24,7 @@ import { deliveryEtaMin, etaMin } from "../../rolling.js";
 import { tabOpen } from "../../tabs.js";
 import { iuliiaFirst, iuliiaOnce, iuliiaOnChange, iuliiaSay, iuliiaSayText } from "../../iuliia.js";
 import { WINDOWS } from "../../copy-windows.js";
-import { aheadable, agreement, agreeShown, boardable, bookBar, busyNextLine, clearsTiming, deadlineShutLine, dockShutLine, freeAt, windowLine } from "../../windowsui.js";
+import { aheadable, agreement, agreeShown, bidMiss, bidMissLine, boardable, bookBar, busyNextLine, clearsTiming, deadlineShutLine, dockShutLine, freeAt, ratePath, windowLine } from "../../windowsui.js";
 import { PENDING_RULES } from "../../copy-pending-rules.js";
 import { Btn, Card, Kv } from "../bits.js";
 import { BackRow } from "../Back.js";
@@ -47,7 +47,7 @@ import { motion } from "../../motion.js";
 import { WaysOutCard, WaysOutRows } from "../WaysOut.js";
 import { BidRail, RoundRing } from "../BidRail.js";
 import { BIDRAIL } from "../../copy-bid.js";
-import { oddsBook, railOf, shutsBeforeRound } from "../../bidrail.js";
+import { oddsBook, railOf } from "../../bidrail.js";
 import { firstLoadLocked } from "../../tutorial.js";
 import { truckFrameUrl } from "../../assets.js";
 import { dropResults, nextResult, resultsWaiting } from "../../bidresults.js";
@@ -525,7 +525,7 @@ function TripStrip({ w, r }: { w: World; r: BoardRow }): JSX.Element {
         {due !== null ? <span class="due" style={{ left: pct100(due) }} /> : null}
       </span>
       <span class="ends">
-        <span class={win?.closing ? "warn" : undefined}>{win ? (win.closing ? BOARD.stripCloses(win.closing) : BOARD.stripPickup(win.pickupBy)) : dh > 0 ? BOARD.stripEmpty(dh) : ""}</span>
+        <span class={win?.closing ? "warn" : undefined}>{win ? (win.closing ? BOARD.stripCloses(win.closing, ratePath(w, me(), l) === "rising") : BOARD.stripPickup(win.pickupBy)) : dh > 0 ? BOARD.stripEmpty(dh) : ""}</span>
         <span>{BOARD.stripDeliver(deliverBy)}</span>
       </span>
     </span>
@@ -561,7 +561,12 @@ export function LoadCard({ r, truck, name, pick = null, pickDayFd = null, i = 0,
   // Client batch W (the director's §1): the windows, drawn as the trip's strip under the route.
   const win = windowLine(w, l);
   const pay = r.block ? null : rowYourPay(w, r);
-  if (win?.closing) queueMicrotask(() => iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!))));
+  // Julia's first words on a closing pickup name the card's own mark, and say the rate goes up only where it does.
+  if (win?.closing) {
+    const rising = ratePath(w, me(), l) === "rising";
+    const mark = BOARD.stripCloses(win.closing, rising);
+    queueMicrotask(() => (rising ? iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(mark)) : iuliiaOnce("win:closingHolds", WINDOWS.iuliiaClosingHolds(mark))));
+  }
   // A red load that a bid above Book now would make pay: the bid's figure, small (board.ts suggestBid).
   const bidPays = !r.block && r.profitBook < 0 && r.suggest !== null && r.profitSuggest !== null && r.profitSuggest > 0;
   // Where the load leaves the truck: a destination few loads leave, and where the company's trucks sat a day or more; neither on a load it can't take.
@@ -1073,8 +1078,10 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // The bid rail: one main button that says what happens at the handle's rate, the other choice beside it, smaller. At Book
   // now's mark, or where no bid can be placed or clear (shut, out of reach, a pickup that closes before the round), the main
   // one is Book now; anywhere else, the bid.
-  // A pickup that closes before the round clears: no rate to choose, so the block is Book now alone, with the reason.
-  const shutsFirst = windowsOn(w) && !bidShut && shutsBeforeRound(w, l);
+  // A pickup that closes before the round clears, or one the truck can't make setting out at the round (windowsui.ts bidMiss,
+  // the round's own check): no rate to choose, so the block is Book now alone, with the reason.
+  const miss = bidShut ? null : bidMiss(w, me(), truck, l);
+  const shutsFirst = miss !== null;
   const railAt = shutsFirst ? l.bookNow : liveBid ?? bid ?? rail.start;
   const atBook = shutsFirst || (liveBid !== null && Math.abs(liveBid - l.bookNow) < 0.005);
   const bidGone = bidShut || bidOut || shutsFirst;
@@ -1315,7 +1322,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
               owner's own raised load the range can close at its lane's floor instead (ownRaise says so). */}
           {ownRaise && hi - lo < 0.005 && r.be < hi ? null : hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Fig k="board.bid" label={LOAD.bidButton("")} ctx={{ ...fx, fd: bid ?? undefined }}><span class="muted small">{LOAD.range(rail.lo.toFixed(2), hi.toFixed(2))}</span></Fig>}
         </div>
-          {shutsFirst ? <p class="small warn bidodds">{BIDRAIL.shutsFirst(hhmm(l.latestPickupT!))}</p> : !bidGone ? <p class="small bidodds">{oddsLine}</p> : null}
+          {miss ? <p class="small warn bidodds">{bidMissLine(w, l, miss, truckNo(truck.id), !r.block && crewed(truck))}</p> : !bidGone ? <p class="small bidodds">{oddsLine}</p> : null}
         </div>
         <div class={cls("bidgo", mainBook ? "book" : "bid", shutsFirst && "alone")}>
           {mainBook ? bookButton : null}

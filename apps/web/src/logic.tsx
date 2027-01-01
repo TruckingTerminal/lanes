@@ -81,7 +81,7 @@ import { openFinanceAt } from "./ui/panels/Finance.js";
 import { dateLabel, fd, fdFull, hhmm, hoursLabel, pct, plural, profitSigned, realUntil, shortDate, signedPct, TRAILER_NAME, weekday, weekdayDate } from "./format.js";
 import { Btn } from "./ui/bits.js";
 import { economyConfig } from "@lanes/config";
-import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
+import { askFigures, atHomeMarket, brokerageClosing, claimCause, daysOffClockWords, homeMarketLine, homeNoDrive, lostBidLine, nobodyKey, shutDockOpens, shutPickupOpens, whenAt } from "./windowsui.js";
 import { moneyEvents } from "./books.js";
 import { WINDOWS } from "./copy-windows.js";
 import { play } from "./sound.js";
@@ -894,7 +894,7 @@ export function settleHandBids(s: Session): void {
     if (load && load.carrierId === s.player.id) continue; // ours after all: the won event has said so
     // A bid filed for a locals-first load's opening, booked first by a local carrier in the hold (leverage.localHoldHandBids).
     if (hb.filed && load && load.carrierId !== null) iuliiaSayText(PENDING_RULES.localTook);
-    else iuliiaSay(load ? "result:lost" : "result:nobody");
+    else iuliiaSay(load ? "result:lost" : nobodyKey(w, s.player, undefined));
     // Client batch 8b item 63: a load taken between rounds is the moment to offer "book between rounds", once.
     if (load && load.carrierId !== null && !hb.filed) {
       const key = markKey("lostBetween");

@@ -1,4 +1,4 @@
-import { cleanLoads, countWord, tenderWalk } from "../../../brokerrules.js";
+import { cleanLoads, countWord, tenderReach, tenderWalk } from "../../../brokerrules.js";
 import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, flow, go, lesson, right, say, show, timeline, wrong, type Ctx } from "../../kit.js";
 
@@ -61,9 +61,10 @@ export const BROKERS_AND_VETTING = lesson({
     say(
       (x) => {
         const split = x.cfg.fraud.botBrokerVetting;
-        const brokers = humansOnly(x)
-          ? "On a broker's load, the owner of the brokerage sets the vetting."
-          : `Among the game's brokers, about ${fig.pct(split[0]!)} post open loads, ${fig.pct(split[1]!)} standard and ${fig.pct(split[2]!)} strict.`;
+        // What the brokerage's desk says of tighter vetting (copy.ts tighter, copy-broker.ts vetOffers), for the one whose load it is.
+        if (humansOnly(x))
+          return `Loads that shippers post themselves are open, except hot loads, the urgent ones, which need at least standard. A brokerage sets the vetting on its own loads. Tighter is safer, but loads take longer to fill${tenderReach(x.cfg) ? ", and it may get fewer offers" : ""}. With an open cargo claim or an unsatisfactory safety rating, you can't take new standard or strict loads.`;
+        const brokers = `Among the game's brokers, about ${fig.pct(split[0]!)} post open loads, ${fig.pct(split[1]!)} standard and ${fig.pct(split[2]!)} strict.`;
         return `Loads that shippers post themselves are open, except hot loads, the urgent ones, which need at least standard. ${brokers} While you have an open cargo claim or an unsatisfactory safety rating, you can't take on any new standard or strict load.`;
       },
     ),

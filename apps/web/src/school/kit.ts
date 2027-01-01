@@ -1,6 +1,5 @@
 import type { EconomyConfig, Equipment } from "@lanes/config";
-import { crewed, handReachMi, NEW_TRUCK, MANUAL_BID_MAX_DEADHEAD_MI, ordersWaitForHand, windowsOn, type Company, type Staff, type Truck, type World } from "@lanes/engine";
-import { shutsBeforeRound } from "../bidrail.js";
+import { crewed, handReachMi, NEW_TRUCK, MANUAL_BID_MAX_DEADHEAD_MI, ordersWaitForHand, type Company, type Staff, type Truck, type World } from "@lanes/engine";
 import { bidRange, boardRows, type BoardRow } from "../board.js";
 import { exitsFor } from "../exits.js";
 import { fdFull, hhmm, pct as pctOf } from "../format.js";
@@ -19,7 +18,7 @@ import { choosing, ringedHubs } from "../ui/ChooseHub.js";
 import { feesPageLeft, feesPageOpen, feesShown, openFees, type FeePart } from "../ui/FeeNotice.js";
 import { buyRoom, floorItems, payWay, type Floor, type FloorItem } from "../ui/panels/Showroom.js";
 import { buyingNew } from "../figures.js";
-import { boardable } from "../windowsui.js";
+import { bidMiss, boardable } from "../windowsui.js";
 import { placeOf } from "./places.js";
 
 /** The phone layout now; false where there is no window (a test). */
@@ -360,13 +359,13 @@ export const truckIs = {
 };
 
 /** A load on the board that a pick holds for. */
-export type LoadPick = (x: Ctx & { w: World; c: Company }, r: BoardRow) => boolean;
+export type LoadPick = (x: Ctx & { w: World; c: Company }, r: BoardRow, t: Truck) => boolean;
 /** Picks for go.sheetWhere. */
 export const loadIs = {
   any: (() => true) as LoadPick,
-  /** Open to a bid: its pickup doesn't close before the next round, and a bid range above break-even. */
-  biddable: ((x, r) => {
-    if (windowsOn(x.w) && shutsBeforeRound(x.w, r.l)) return false;
+  /** Open to a bid: one placed now can win at the next round (windowsui.ts bidMiss), and a bid range above break-even. */
+  biddable: ((x, r, t) => {
+    if (bidMiss(x.w, x.c, t, r.l) !== null) return false;
     const [lo, hi] = bidRange(x.w, r.l, r.be, x.c);
     return hi - lo >= 0.005;
   }) as LoadPick,
@@ -389,7 +388,7 @@ function sheetOpener(pick: LoadPick, fallback: boolean, folds: readonly HelpKey[
         const maxDh = Math.max(Math.min(300, MANUAL_BID_MAX_DEADHEAD_MI), Math.ceil(handReachMi(xc.w, xc.c, t)));
         const rows = boardRows(xc.w, xc.c, t, { dest: "any", maxDh, query: "" }).filter((r) => !r.block);
         any ??= rows[0] ? { t, id: rows[0].l.id } : null;
-        const hit = rows.find((r) => pick(xc, r));
+        const hit = rows.find((r) => pick(xc, r, t));
         if (hit) {
           best = { t, id: hit.l.id };
           break;

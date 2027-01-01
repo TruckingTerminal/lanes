@@ -18,6 +18,7 @@ import { PENDING } from "../../copy-pending.js";
 import { CapsLine } from "../Caps.js";
 import { help } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
+import { assetUsdShut } from "../../usdroom.js";
 import { youngRatesLine } from "../../hubcard.js";
 import { goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
 
@@ -350,6 +351,7 @@ export function Dealer(): JSX.Element {
         <summary {...help("dealer.fold.facilities")}>{SHOW.facilities}</summary>
         {facTypes.map((type) => {
           const spec = w.cfg.facilities.types[type];
+          const usdOver = assetUsdShut(w, c, spec.priceFd);
           // The three best sites among the cities the map has opened (freight.openMap: nothing is bought at a closed one).
           const best = w.net.hubs
             .map((h, i) => ({ h, i, o: facilityOutlook(w, type, i, today) }))
@@ -380,7 +382,7 @@ export function Dealer(): JSX.Element {
                 <div class="row">
                   <span class="muted small">{PENDING.orUsd(usd(assetPriceUsd(w, spec.priceFd)))}:</span>
                   {best.map((b) => (
-                    <Btn act="buy_facility" key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0)} help="dealer.facilityUsd" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? SHUT.cash : SHUT.noneLeft} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
+                    <Btn act="buy_facility" key={`usd-${b.h.id}`} disabled={!(c.usd.wallet >= assetPriceUsd(w, spec.priceFd) && w.facilitySupply[type] > 0) || usdOver !== null} help="dealer.facilityUsd" helpArg={b.h.name} shut={w.facilitySupply[type] > 0 ? (usdOver ?? SHUT.cash) : SHUT.noneLeft} onClick={() => act({ type: "buy_facility", facility: type, hubId: b.h.id, pay: "usd" }, `${FAC_NAME[type]} open at ${b.h.name}, paid in dollars`)}>
                       {b.h.name} · {usd(assetPriceUsd(w, spec.priceFd))}
                     </Btn>
                   ))}

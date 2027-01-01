@@ -1,6 +1,7 @@
 import { MENUS } from "./copy-menus.js";
-import { tenderReleaseCost, dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, claimFd, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, fallOffFdNow, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
+import { clearsAt, clocksAt, raiseCeiling, roundT, urgencyStep, tenderReleaseCost, dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, claimFd, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, fallOffFdNow, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
+import { BIDRAIL } from "./copy-bid.js";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
 import { PENDING } from "./copy-pending.js";
@@ -96,6 +97,90 @@ export function windowLine(w: World, l: Load, dated = false): WindowLine | null 
     closing: urgent(w, l) && l.latestPickupT > w.t ? whenAt(w, l.latestPickupT, dated) : null,
     sameDay: l.sameDay ? `${Math.round((w.cfg.windows!.sameDayPremium - 1) * 100)}%` : null,
   };
+}
+
+/**
+ * Where an open load's price for carrier `c` goes from the next round on, if nobody takes it: "rising" from that round;
+ * "later", once it is in its last rounds; "holds", not before it is taken or lost (a player's own freight, a brokerage's
+ * load its shipper's raise doesn't reach, a contract's tender, a price at its top, a pickup that closes by the round). The
+ * engine's own step (windows.ts urgencyStep), run on a copy of the load.
+ */
+export type RatePath = "rising" | "later" | "holds";
+export function ratePath(w: World, c: Company | null, shown: Load): RatePath {
+  const l = w.loads.get(shown.id) ?? shown;
+  if (!windowsOn(w) || l.latestPickupT === undefined) return "rising"; // a load with no window goes up at every round (board.ts rollover)
+  const next = roundT(w, w.round + 1);
+  if (l.latestPickupT <= next || (l.contractId !== 0 && l.tenderedTo !== 0)) return "holds";
+  const on = { ...l };
+  const priceOf = (x: Load): number => (c ? clearsAt(w, x, c.id, x.bookNow) : x.bookNow);
+  if (!urgencyStep(w, on, raiseCeiling) || !(priceOf(on) > priceOf(l) + 0.005)) return "holds";
+  return l.latestPickupT - next <= w.cfg.windows!.urgencyRounds * roundMinutes(w) ? "rising" : "later";
+}
+
+/** Julia's key when a bid by hand didn't win and nobody else took the load (copy.ts IULIIA_SAY): by where its price goes now, or that it has left the board. */
+export function nobodyKey(w: World, c: Company | null, l: Load | undefined): string {
+  if (!l) return "result:nobodyGone";
+  return { rising: "result:nobody", later: "result:nobodyLater", holds: "result:nobodyHolds" }[ratePath(w, c, l)];
+}
+
+/**
+ * Why a bid placed now for this truck can't win the load at the next round: its pickup closes by then ("closes"), or the
+ * round's own check (engine board.ts manualRoundBids: canMake from the round's minute) finds the truck can't make the pickup
+ * or the delivery setting out then. `at`, when it would be there; `needT`, when it has to be, windows.planMarginMinutes
+ * before `closeT`.
+ */
+export interface BidMiss {
+  why: "closes" | "pickup" | "delivery" | "other";
+  roundT: number;
+  at: number;
+  needT: number;
+  closeT: number;
+}
+/**
+ * bidMiss for one truck's loads, the truck read once. An idle truck is asked as the engine will read it at the round's minute
+ * (standingOrders.ts clocksAt). One on a job may end it sooner than planned and have its hours back sooner, so nothing is
+ * said of it but what holds whenever it ends: with its job planned to end before the round, no truck that waits for the
+ * round is at a pickup windows.planMarginMinutes before one that closes sooner than that after it. One still on its job at
+ * the round: nothing, unless the pickup closes by then.
+ */
+export function bidMissFor(w: World, c: Company, t: Truck): (l: Load) => BidMiss | null {
+  const at = roundT(w, w.round + 1);
+  let read: { w: World; t: Truck; free: Free; idle: boolean } | null | undefined;
+  const truckThen = () => {
+    if (read !== undefined) return read;
+    const v = clocksAt(w, c, t, at);
+    if (v) return (read = { w: v.w, t: v.truck, free: freeOf(v.w, v.truck), idle: true });
+    const free = freeOf(w, t);
+    if (free.why !== null || free.run.t >= at) return (read = null);
+    const run = free.run.copy();
+    run.until(at);
+    return (read = { w, t, free: { ...free, run }, idle: false });
+  };
+  return (l) => {
+    if (!windowsOn(w) || l.latestPickupT === undefined) return null;
+    const margin = w.cfg.windows.planMarginMinutes ?? 0;
+    if (l.latestPickupT <= at) return { why: "closes", roundT: at, at, needT: l.latestPickupT - margin, closeT: l.latestPickupT };
+    const then = truckThen();
+    if (!then || (!then.idle && l.latestPickupT - margin >= at)) return null;
+    const r = canMake(then.w, then.t, l, then.free);
+    if (r.ok) return null;
+    const closeT = r.why === "delivery" ? l.latestDeliveryT! : l.latestPickupT;
+    return { why: r.why === "pickup" || r.why === "delivery" ? r.why : "other", roundT: at, at: r.why === "delivery" ? r.deliverT : r.pickupT, needT: closeT - margin, closeT };
+  };
+}
+export const bidMiss = (w: World, c: Company, t: Truck, l: Load): BidMiss | null => bidMissFor(w, c, t)(l);
+
+/** bidMiss in words, with where the truck has to be; `book`: Book now can still get the load. */
+export function bidMissLine(w: World, l: Load, m: BidMiss, truckNo: number, book: boolean): string {
+  if (m.why === "closes") return BIDRAIL.shutsFirst(hhmm(m.closeT), book);
+  const margin = m.closeT - m.needT;
+  const line =
+    m.why === "pickup"
+      ? BIDRAIL.roundLate(whenAt(w, m.roundT), truckNo, place(w, l.originPlace), whenAt(w, m.at), whenAt(w, m.needT), margin > 0 ? spanLabel(margin) : null)
+      : m.why === "delivery"
+        ? BIDRAIL.roundLateDelivery(whenAt(w, m.roundT), truckNo, place(w, l.destPlace), whenAt(w, m.at), whenAt(w, m.needT), margin > 0 ? spanLabel(margin) : null)
+        : BIDRAIL.roundMisses(whenAt(w, m.roundT), truckNo);
+  return book ? `${line} ${BIDRAIL.onlyBook}` : line;
 }
 
 /** A truck that may book its next load now (§2): on a job, crewed, nothing booked ahead yet (engine AHEAD_STATUSES). */

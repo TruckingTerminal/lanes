@@ -34,7 +34,14 @@ export const BIDRAIL = {
   bookSmall: (rate: string) => `Book now ${rate}`,
   bidSmall: (rate: string) => `Bid ${rate}`,
   /** The pickup closes at or before the round: a bid would never clear. */
-  shutsFirst: (at: string) => `Pickup closes at ${at}, before the round clears. Only Book now can get this load.`,
+  shutsFirst: (at: string, book = true) => `Pickup closes at ${at}, before the round clears. ${book ? "Only Book now can get this load." : "No bid can win this load."}`,
+  /** The round clears before the pickup closes, but the truck can't make it from there (windowsui.ts bidMiss). `spare`: how long before the close. */
+  roundLate: (round: string, truck: number, place: string, at: string, need: string, spare: string | null) =>
+    `A bid can't win this load. Bids clear ${round}. After that, the earliest Truck ${truck} can be at ${place} is ${at}, but it has to be there by ${need}${spare ? `, ${spare} before the pickup closes` : ""}.`,
+  roundLateDelivery: (round: string, truck: number, place: string, at: string, need: string, spare: string | null) =>
+    `A bid can't win this load. Bids clear ${round}. After that, the earliest Truck ${truck} can get to ${place} is ${at}, but it has to be there by ${need}${spare ? `, ${spare} before the delivery deadline` : ""}.`,
+  roundMisses: (round: string, truck: number) => `A bid can't win this load. Bids clear ${round}, and by then it's too late for Truck ${truck} to make it.`,
+  onlyBook: "Only Book now can get it.",
   /** A Book now or bid row that closed because the dispatcher booked the truck meanwhile (sitsui.ts bookedUnderLine). */
   bookedUnder: (booked: string, round: string | null, lane: string, bid: boolean) =>
     `Your dispatcher booked ${booked}${round ? ` at the ${round} round` : ""} while this was open. ${bid ? `Your bid on ${lane} was not placed.` : `${lane} was not booked.`}`,

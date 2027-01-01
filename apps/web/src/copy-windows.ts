@@ -11,7 +11,6 @@ export const WINDOWS = withGrammar({
   cardLine: (ready: string, pickupBy: string, deliverBy: string) => `Ready ${ready} · pick up by ${pickupBy} · deliver by ${deliverBy}`,
   readyToday: "Today",
   sameDay: (pct: string) => `+${pct} same day`,
-  closing: (closes: string) => `Pickup closes ${closes} · rate rising`,
   // canMake's reason as the card's single chip (R22).
   cantPickup: (truck: number, place: string, at: string, closes: string) => `Truck ${truck} reaches ${place} ${at}, after the ${closes} pickup.`,
   cantDeliver: (truck: number, place: string, at: string, deadline: string) => `Truck ${truck} reaches ${place} ${at}, after the ${deadline} delivery deadline.`,
@@ -77,8 +76,10 @@ export const WINDOWS = withGrammar({
   iuliiaFirstSheet: "Every load has a pickup deadline and a delivery deadline. If you miss either one, whoever posted the load files a claim against you. The sheet shows how much.",
   iuliiaFirstBusy: (truck: number) => `You can book truck ${truck}'s next load now, while it's still on this one. One ahead, never two.`,
   // Page batch P11, item 7 (Board.tsx, the first row carrying the closing mark): the line names the mark the row carries, in
-  // the board's own words (`mark`, closing's own string for that row), in place of "This one's".
+  // the board's own words (`mark`, copy.ts BOARD.stripCloses for that row), in place of "This one's". The second is for a
+  // row whose rate stays where it is (windowsui.ts ratePath).
   iuliiaFirstClosing: (mark: string) => `A load marked "${mark}" has a pickup closing soon, so its rate climbs each round until then. Wait too long and nobody hauls it.`,
+  iuliiaClosingHolds: (mark: string) => `A load marked "${mark}" has a pickup closing soon. Its rate isn't going up, so waiting won't get you more. If nobody takes it by then, it's gone.`,
   iuliiaFirstClaim: (cause: string) => cause,
   claimCauseLate: (place: string, late: string, fd: string) => (late ? `Late at ${place} by ${late}: ${fd} FD.` : `Late at ${place}: ${fd} FD.`),
   claimCauseNoShow: (place: string, fd: string) => `A no-show at ${place}: ${fd} FD.`,

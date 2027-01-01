@@ -50,6 +50,7 @@ import { Fig } from "../Explain.js";
 import { confirmAct } from "../Confirm.js";
 import { help } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
+import { assetUsdShut } from "../../usdroom.js";
 import { buyRisks, capRefusal, cureBinds } from "../../ruleslines.js";
 import { newTruck, trailer as trailerLines, usedTruck, type Lines } from "../../confirmspecs.js";
 import { dealerUsed, inFirstMonth, leasedNo, leaseOnRun, listingWhy, nextWeeklyCheckDay, truckPlace, type ShownTruck } from "../../figures.js";
@@ -321,6 +322,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
   // Client batch 8b section D: the second button, an order delivered early, beside the NPC dealer's order.
   const parts = expediteOn(w) && !rig.dealershipId && rig.days > 0 ? partsBeforeOrder(w, c, { kind: "rig", tier, trailer: tr, priceFd: rig.price, dueDay: today + rig.days, replaceNpcLease: onLease }) : null;
   const usd = dollarWindow && !rig.dealershipId;
+  const usdOver = assetUsdShut(w, c, rig.price);
   // The early order is paid in cash: the price, its taxes and the fee, after the lease deposit it replaces, as the engine takes them.
   const early = parts ? payWay(w, c, rig.price, onLease, NEW_TRUCK, noneWhy ?? (blocked ? (capWhy ?? roomWhy) : null), "cash", newPartsFor(w, c, { type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease }, rig.price), { earlyFd: parts.feeFd }) : null;
   const earlyShort = !!early && rigLeft && !blocked && early.cashWhy !== null;
@@ -362,7 +364,7 @@ function NewRigMore({ tier, tr, rigLeft, blocked, trailerRoom }: { tier: Tractor
           <p class="muted small">{PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}</p>
         ) : (
           <div class="row">
-            <Btn act="buy_asset" disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0) || feeWhy !== null} help="shop.usd" shut={feeWhy ?? (noneWhy !== null ? noneShut : trailerRoom <= 0 ? SHUT.trailerRoom : SHUT.cash)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
+            <Btn act="buy_asset" disabled={!(c.usd.wallet >= assetPriceUsd(w, rig.price) && rigLeft && trailerRoom > 0) || feeWhy !== null || usdOver !== null} help="shop.usd" shut={feeWhy ?? (noneWhy !== null ? noneShut : trailerRoom <= 0 ? SHUT.trailerRoom : usdOver ?? SHUT.cash)} onClick={() => act({ type: "buy_asset", tier, trailer: tr, replaceNpcLease: onLease, pay: "usd" }, PENDING.orderedReadyUsd(plural(rig.days, "day")))}>
               {PENDING.orUsd(`$${assetPriceUsd(w, rig.price).toLocaleString("en-US", { maximumFractionDigits: 0 })}`)}
             </Btn>
           </div>

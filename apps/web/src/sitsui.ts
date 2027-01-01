@@ -86,7 +86,7 @@ import { emptyRun } from "./rolling.js";
 import { ledgerFd, minimumWhole, sitCostOf } from "./ledger.js";
 import { booksSawT, rentChargedAt } from "./books.js";
 import { truckNumber } from "./trucknos.js";
-import { truckPlan, whenAt } from "./windowsui.js";
+import { bidMiss, truckPlan, whenAt } from "./windowsui.js";
 
 /**
  * A truck that sits, and the first board, on the page (the page batch C2, the director's rulings of 2026-12-07, and his
@@ -1340,7 +1340,7 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   const book = row && row.profitBook >= 0 && bookableNow(w, c, t, row);
   if (l && bids) out.push(row && book ? bookWay(row) : bidWay(l.id, hand?.rate ?? namedFloor(w, c, t, l)));
   else if (row && book) out.push(bookWay(row));
-  else if (row && hand!.rate !== null) out.push(bidWay(row.l.id, hand!.rate));
+  else if (row && hand!.rate !== null && bidMiss(w, c, t, row.l) === null) out.push(bidWay(row.l.id, hand!.rate));
   // Page batch P9, item 1: nothing to bid on at the round and a load it would take ready later: that load's Book now first,
   // above the run, when the owner may book it (laterNamed, the load the card's line names).
   if (!out.length) {

@@ -56,6 +56,7 @@ import { boardEstimate, lostWhy, profitOver } from "./board.js";
 import { pushResult } from "./bidresults.js";
 import { boardSaidAt, bookedBy, dispatcherSaidAt, leaseMinimumLine, signedFd } from "./sitsui.js";
 import { limitsShown, placeWithState } from "./limitsui.js";
+import { nobodyKey } from "./windowsui.js";
 import { firstTruckLine } from "./figures.js";
 import { PENDING } from "./copy-pending.js";
 import { panelsMoved } from "./panelclock.js";
@@ -205,7 +206,7 @@ function onEvent(s: Session, e: GameEvent): void {
       S.handBids.delete(e.loadId);
       const load = w.loads.get(e.loadId);
       const winning = e.kind === "won" ? e.rate : e.winningRate;
-      iuliiaSay(e.kind === "won" ? "result:won" : e.winningRate === null ? "result:nobody" : "result:lost");
+      iuliiaSay(e.kind === "won" ? "result:won" : e.winningRate === null ? nobodyKey(w, s.player ?? null, load) : "result:lost");
       const cue = rebuilding ? null : eventCue(e.kind, true);
       if (cue) play(cue);
       // The bid's result card: a second result before the first was seen waits behind it (bidresults.ts). Won: what the

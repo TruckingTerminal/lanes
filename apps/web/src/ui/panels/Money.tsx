@@ -21,6 +21,8 @@ import { PAYDAY } from "../../copy-payday.js";
 import { FIXES } from "../../copy-fixes.js";
 import { Btn, Card, Kv, Num, Panel, Sparkline } from "../bits.js";
 import { help } from "../../helplines.js";
+import { SHUT } from "../../help/office.js";
+import { itemUsdShut } from "../../usdroom.js";
 import { RankLine } from "./Ranks.js";
 import { FeeCard } from "../FeeCard.js";
 import { MONTH_TOP_DAYS, monthBridge, MonthReports, ThisWeekCard } from "../MonthReport.js";
@@ -105,6 +107,8 @@ export function HeldBackCard({ c }: { c: Company }): JSX.Element | null {
 
 /** Money's own short lines: the cash card, the goal card and the folds' one-line answers. */
 export const MONEY_NOW = {
+  /** After why the small yard can't be bought with dollars. */
+  yardWithFd: "You can still buy the yard with FD on the Business screen.",
   weekly: "weekly check",
   fuelTax: "fuel tax",
   due: (fd: string, what: string, day: string) => `Due next: ${fd} FD · ${what}, ${day}`,
@@ -391,6 +395,9 @@ export function Money(): JSX.Element {
     const myBids = auctionBidUsd(w, c); // what counts toward the limit: with auction.capPer "person", both of the owner's companies' bids
     const allBids = w.token.auctionBids.reduce((s, b) => s + b.usd, 0);
     const uw = w.cfg.token.catalogue.usdWindow;
+    // The small yard's dollar price: over what is left of the season's dollars, its button is shut and says so.
+    const yardOver = itemUsdShut(w, c, "yardSmall");
+    const yardShut = yardOver !== null ? `${yardOver} ${MONEY_NOW.yardWithFd}` : c.usd.wallet < itemPriceUsd(w, "yardSmall") ? SHUT.dollars : null;
     token = (
       <Card title={MONEY_NOW.opensIn(daysLeft)}>
         <p class="muted small">
@@ -412,9 +419,10 @@ export function Money(): JSX.Element {
         {/* R4: the small yard's dollar price, moved off Business (the first month's path) into this fold. */}
         {uw.enabled && c.yard === "none" ? (
           <div class="row">
-            <Btn act="buy_item" help="money.yardUsd" onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
+            <Btn act="buy_item" disabled={yardShut !== null} shut={yardShut} help="money.yardUsd" onClick={() => act({ type: "buy_item", item: "yardSmall", pay: "usd" }, "Yard bought with dollars")}>
               Small yard · {usd(itemPriceUsd(w, "yardSmall"))}
             </Btn>
+            {yardShut !== null ? <span class="muted small">{yardShut}</span> : null}
           </div>
         ) : null}
         {au.enabled ? (

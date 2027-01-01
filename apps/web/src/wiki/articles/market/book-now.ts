@@ -13,6 +13,8 @@ export default (cfg: EconomyConfig) => {
   const pts = bn.openAtRatio;
   const w = cfg.windows;
   const d = bn.desperation;
+  // How long before its close a truck has to be at the pickup, for the round to take its bid (engine windows.ts canMake).
+  const spare = w.enabled ? w.planMarginMinutes : 0;
   const walk = tenderWalk(cfg);
   return article({
     id: "book-now",
@@ -71,7 +73,7 @@ export default (cfg: EconomyConfig) => {
         ],
       ),
       list([
-        `<b>Take Book now</b> when the figure is green and you'd be happy with that price, when the truck is sitting, when the pickup closes before the next round (then only Book now can take it), or when the load is the only good one near you.`,
+        `<b>Take Book now</b> when the figure is green and you'd be happy with that price, when the truck is sitting, when the pickup closes before the next round or too soon after it for your truck to get there (then only Book now can take it), or when the load is the only good one near you.`,
         `<b>Bid</b> when the pickup is days away, the market is loose, and "Usually clears near" is well above Book now. You have room to ask for more, and time to try.`,
       ]),
       p(`On the sheet, when your bid is below Book now, the bid row tells you how much more Book now pays, and that it pays now. That line is worth reading.`),
@@ -99,7 +101,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>Waiting for the price to rise with an idle truck.</b> The truck costs you money every day, and another carrier may book the load first.`,
         `<b>Booking a red figure because the rate looks high.</b> The figure already counts the empty miles. Red is red.`,
-        `<b>Bidding on a load whose pickup closes before the round.</b> The sheet tells you so. Only Book now can take that load.`,
+        `<b>Counting on a bid when the pickup closes before the round or right after it.</b> The round checks that your truck can still make the pickup from that moment${spare > 0 ? `, with ${spare} minutes to spare` : ""}. If it can't, only Book now can take that load. The sheet tells you so when the truck is free now. For a truck on a job, check when it finishes.`,
       ]),
       h2("Read next"),
       list([`Before: ${link("load-board", "The load board")}.`, `Next: ${link("bidding", "Bidding")} and ${link("break-even", "Break-even")}.`, `Deeper: ${link("how-rates-are-set", "How rates are set")}, ${link("brokers", "Brokers")}.`]),

@@ -17,6 +17,7 @@ import { Window } from "../Window.js";
 import { ProgressBar } from "./Rolling.js";
 import { help } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
+import { assetUsdShut } from "../../usdroom.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 
@@ -397,7 +398,7 @@ function PlacesCard({ c }: { c: Company }): JSX.Element {
                     {why ?? PLACE.openAt(hub.name)}
                   </Btn>
                   {assetDollars && n.room > 0 && !closed ? (
-                    <Btn act="buy_business" sm disabled={lock !== null || cash < spec.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.openUsd" helpArg={hub.name} shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: k, hubId: hub.id, pay: "usd" }, `${KIND_NAME[k]} open at ${hub.name}, paid in dollars`)}>
+                    <Btn act="buy_business" sm disabled={lock !== null || cash < spec.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd) || assetUsdShut(w, c, cost.priceFd) !== null} help="business.openUsd" helpArg={hub.name} shut={lock ?? assetUsdShut(w, c, cost.priceFd) ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: k, hubId: hub.id, pay: "usd" }, `${KIND_NAME[k]} open at ${hub.name}, paid in dollars`)}>
                       {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
                     </Btn>
                   ) : null}
@@ -461,7 +462,7 @@ function SiteRow({ s, focus, lock, cash, dollars }: { s: TruckStopSite; focus: b
             {why ?? PLACE.build(fd(cost.totalFd))}
           </Btn>
           {dollars && !closed ? (
-            <Btn act="buy_business" sm disabled={lock !== null || cash < k.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd)} help="business.buildUsd" shut={lock ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: "truckStop", siteId: s.id, pay: "usd" }, "Your truck stop is open, paid in dollars: fuel, shop and parking")}>
+            <Btn act="buy_business" sm disabled={lock !== null || cash < k.bondFd || c.usd.wallet < assetPriceUsd(w, cost.priceFd) || assetUsdShut(w, c, cost.priceFd) !== null} help="business.buildUsd" shut={lock ?? assetUsdShut(w, c, cost.priceFd) ?? SHUT.cash} onClick={() => act({ type: "buy_business", kind: "truckStop", siteId: s.id, pay: "usd" }, "Your truck stop is open, paid in dollars: fuel, shop and parking")}>
               {PENDING.orUsd(usd(assetPriceUsd(w, cost.priceFd)))} (the bond in FD)
             </Btn>
           ) : null}

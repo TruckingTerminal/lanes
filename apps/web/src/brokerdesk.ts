@@ -27,12 +27,16 @@ export interface DeskResult {
   originPlace: number;
   destPlace: number;
   carrierId: number | null;
-  /** A covered load whose carrier never showed: lost later (its own "lost" result follows). */
+  /**
+   * A covered load its carrier gave up: released before its pickup (covered again, its own result follows), or never picked
+   * up (its "lost" result follows). Its spread counts in no sum.
+   */
   undone?: true;
 }
 
 interface Seen {
   status: Load["status"];
+  carrierId: number | null;
   fallOffFd: number;
   originPlace: number;
   destPlace: number;
@@ -81,6 +85,12 @@ export function spreadOf(w: World, l: Load): { shipFd: number; carrierFd: number
  */
 export const fallOffOf = (w: World, l: Load): number => fallOffFdNow(w, l);
 
+/** The load's last covered result no longer stands: its carrier released it or never picked it up. */
+function undo(m: Memo, loadId: number): void {
+  const r = [...m.results].reverse().find((x) => x.loadId === loadId && x.kind === "covered");
+  if (r) r.undone = true;
+}
+
 function readDesk(w: World, c: Company): void {
   const m = memoOf(w, c.id);
   const now = new Set<number>();
@@ -89,14 +99,23 @@ function readDesk(w: World, c: Company): void {
     now.add(l.id);
     const prev = m.seen.get(l.id);
     const covered = l.status !== "open";
-    if (covered && (!prev || prev.status === "open")) {
+    // Released by the carrier that had it: back on the board, or with another carrier within the hour. That carrier's spread
+    // is never earned, and the load counts once, for the carrier that hauls it.
+    const released = prev !== undefined && prev.status !== "open" && !l.doubleBroker && (!covered || l.carrierId !== prev.carrierId);
+    if (released) {
+      undo(m, l.id);
+      const h = prev.carrierId !== null ? m.haulers.get(prev.carrierId) : undefined;
+      if (h && h.n > 1) m.haulers.set(prev.carrierId!, { n: h.n - 1, lastT: h.lastT });
+      else if (h) m.haulers.delete(prev.carrierId!);
+    }
+    if (covered && (!prev || prev.status === "open" || released)) {
       m.results.push({ loadId: l.id, t: w.t, kind: "covered", fd: spreadOf(w, l).fd, originPlace: l.originPlace, destPlace: l.destPlace, carrierId: l.carrierId });
       if (l.carrierId) {
         const h = m.haulers.get(l.carrierId) ?? { n: 0, lastT: 0 };
         m.haulers.set(l.carrierId, { n: h.n + 1, lastT: w.t });
       }
     }
-    m.seen.set(l.id, { status: l.status, fallOffFd: fallOffOf(w, l), originPlace: l.originPlace, destPlace: l.destPlace });
+    m.seen.set(l.id, { status: l.status, carrierId: l.carrierId, fallOffFd: fallOffOf(w, l), originPlace: l.originPlace, destPlace: l.destPlace });
   }
   for (const [id, s] of m.seen) {
     if (now.has(id)) continue;
@@ -105,10 +124,7 @@ function readDesk(w: World, c: Company): void {
     if (w.loads.has(id)) continue;
     // Gone while open, or while its carrier was still to load it: lost, with the fall-off charge.
     if (s.status === "open" || s.status === "assigned") {
-      if (s.status === "assigned") {
-        const r = [...m.results].reverse().find((x) => x.loadId === id && x.kind === "covered");
-        if (r) r.undone = true;
-      }
+      if (s.status === "assigned") undo(m, id);
       // What the ledger took for it (books.ts fallOffPaid); the figure read an hour before where the books don't run.
       m.results.push({ loadId: id, t: w.t, kind: "lost", fd: -(fallOffPaid(w, id) ?? s.fallOffFd), originPlace: s.originPlace, destPlace: s.destPlace, carrierId: null });
     }

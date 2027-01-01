@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT, freeOf, homeCallOffOn, placeLegMiles, placeOfHub, planIndex, type Company, type Load, type StandingOrder, type Truck } from "@lanes/engine";
 import type { EconomyConfig } from "@lanes/config";
+import { BOARD } from "../src/copy.js";
 import { WINDOWS } from "../src/copy-windows.js";
 import { PENDING } from "../src/copy-pending.js";
 import { PENDING_RULES } from "../src/copy-pending-rules.js";
@@ -576,11 +577,11 @@ describe("7: Julia shows a step while its subject is in front of the player", ()
   }, 120_000);
 
   it("the closing line names the board's own mark", () => {
-    const mark = WINDOWS.closing("14:00");
-    expect(mark).toBe("Pickup closes 14:00 · rate rising");
-    expect(WINDOWS.iuliiaFirstClosing(mark)).toBe('A load marked "Pickup closes 14:00 · rate rising" has a pickup closing soon, so its rate climbs each round until then. Wait too long and nobody hauls it.');
+    const mark = BOARD.stripCloses("14:00", true);
+    expect(mark).toBe("closes 14:00 · rate rising");
+    expect(WINDOWS.iuliiaFirstClosing(mark)).toBe('A load marked "closes 14:00 · rate rising" has a pickup closing soon, so its rate climbs each round until then. Wait too long and nobody hauls it.');
     expect(WINDOWS.iuliiaFirstClosing(mark)).not.toMatch(/this one/i);
-    expect(src("ui", "panels", "Board.tsx")).toContain('iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(WINDOWS.closing(win.closing!)))');
+    expect(src("ui", "panels", "Board.tsx")).toContain('iuliiaOnce("win:closing", WINDOWS.iuliiaFirstClosing(mark))');
   });
 });
 

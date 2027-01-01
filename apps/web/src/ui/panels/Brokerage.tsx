@@ -927,7 +927,7 @@ function TenderSheet({ load, carrier, onDone }: { load: Load; carrier: Company; 
       </label>
       <p class="small">{BROKERAGE.allowed(cLo.toFixed(2), cHi.toFixed(2))}</p>
       <p class="small">
-        {BROKERAGE.yourMargin("")}
+        {BROKERAGE.yourMargin}
         <b class={cls("num", margin > 0.5 ? "good" : "bad")}>{fd(margin)} FD</b>
       </p>
       <p class="muted small">{BROKERAGE.tenderNote1(w.cfg.token.payment.termsDays)}</p>
@@ -973,7 +973,7 @@ function CoveredRun({ c, moving, owed, partner }: { c: Company; moving: Load[]; 
       {run.length ? (
         <ol class="bchips">
           {run.map((r) => (
-            <li key={`${r.kind}${r.loadId}`} class={cls("bchip", r.kind === "lost" ? "bad" : "good", r.undone && "undone", Math.floor(r.t / per) === day && "today")} title={`${w.net.places[r.originPlace]?.name ?? ""} → ${w.net.places[r.destPlace]?.name ?? ""}`}>
+            <li key={`${r.kind}${r.loadId}-${r.t}`} class={cls("bchip", r.kind === "lost" ? "bad" : "good", r.undone && "undone", Math.floor(r.t / per) === day && "today")} title={`${w.net.places[r.originPlace]?.name ?? ""} → ${w.net.places[r.destPlace]?.name ?? ""}`}>
               <b class="num">{profitSigned(r.fd)}</b>
               <span>{r.kind === "lost" ? DESK.chipLost(resultWhen(w, r.t)) : resultWhen(w, r.t)}</span>
             </li>

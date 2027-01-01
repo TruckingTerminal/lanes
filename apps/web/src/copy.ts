@@ -493,7 +493,8 @@ export const BOARD = {
   cardMiles: (miles: string, dh: number, rate: string) => (dh > 0 ? `${miles} mi · ${dh} empty · ${rate}/mi` : `${miles} mi · ${rate}/mi`),
   profitLabel: "FD profit",
   stripPickup: (when: string) => `pick up by ${when}`,
-  stripCloses: (when: string) => `closes ${when}`,
+  /** In its last rounds; `rising`: its rate goes up each round until the pickup closes (windowsui.ts ratePath). */
+  stripCloses: (when: string, rising = false) => `closes ${when}${rising ? " · rate rising" : ""}`,
   stripDeliver: (when: string) => `deliver by ${when}`,
   stripEmpty: (dh: number) => `${dh} mi empty`,
   stripA11y: (dh: number, pickupBy: string | null, deliverBy: string) => `${dh} mi empty to the pickup, ${pickupBy ? `pick up by ${pickupBy}, ` : ""}deliver by ${deliverBy}`,
@@ -1253,6 +1254,8 @@ export const DEALER = {
   withDeposit: ", counting your deposit",
 };
 
+/** How many days before its pickup closes a load's rate starts to go up (windows.urgencyRounds). */
+const CLIMB_DAYS = LIVE.windows.urgencyRounds / LIVE.time.boardRoundHours.length;
 /**
  * Julia by tab and card (the writer's iuliia-lines.md): one line per screen at a time, on a first visit in a sitting or
  * a named change there; variants rotate. Keys are `screen:trigger`. Finance's and Intel's own lines live with their blocks.
@@ -1294,7 +1297,12 @@ export const IULIIA_SAY: Record<string, readonly string[]> = {
   "result:lost": ["You lost. If they went under your break-even, let them.", "You lost by pennies. Next time, read \"usually clears near\" first."],
   // Page batch P85a, item 4: said when a bid by hand didn't win and nobody else did (board.ts lostBid, winningRate null):
   // the player did bid, so not "Nobody bid".
-  "result:nobody": ["Nobody took it this round. The shipper will raise the rate before you lower yours."],
+  // Which one is said follows the load's price from here (windowsui.ts ratePath): going up each round, going up later, not
+  // going up; the last, for a load that has left the board.
+  "result:nobody": ["Nobody took it this round. Its rate goes up next round, so don't lower yours yet."],
+  "result:nobodyLater": [`Nobody took it this round. Its rate stays put until the last ${CLIMB_DAYS === 1 ? "day" : `${CLIMB_DAYS} days`} before the pickup closes, and then it goes up each round.`],
+  "result:nobodyHolds": ["Nobody took it this round, and its rate isn't going up. If Book now still pays, take it."],
+  "result:nobodyGone": ["Nobody took it, and it's off the board now. On to the next one."],
   // Money.
   "money:first": ["The ledger never lies. It just waits for you to read it.", "Look at your cash first, then at what you're owed.", "Read this page weekly, like an executive, with tea."],
   "money:invoice": ["Your first invoice pays on its due date. Plan as if it might not."],
@@ -1881,7 +1889,8 @@ export const BROKERAGE = {
   tenderButton: (carrier: string) => `Tender to ${carrier}`,
   tenderRows: (fd: string, carrier: string) => [`Shipper pays you · ${fd} FD`, `You pay ${carrier}`] as const,
   allowed: (lo: string, hi: string) => `Allowed on this lane · ${lo}–${hi}/mi`,
-  yourMargin: (fd: string) => `Your margin · ${fd} FD`,
+  /** The margin's label; the figure beside it, in its own colour, carries the unit. */
+  yourMargin: "Your margin · ",
   /** UX's line on a posting tendered to the owner's carrier. */
   tendered: (carrier: string) => `Tendered to ${carrier}`,
   /** UX's line (brokerage-ux.md section 7): the own carrier let the tender lapse, and the load went to the board at the offered rate. */
