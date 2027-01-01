@@ -101,6 +101,13 @@ export function quoteBuyFd(w: World, usd: number): number {
   return floor > 0 ? Math.min(cp, net / floor) : cp;
 }
 
+/**
+ * exchange.emptySide: the rules for a pool with one side empty. The daily buyback buys no cheaper than a player's buy while
+ * the launch floor stands (dailyBuyback), a buy of less than 0.01 FD is refused (buyFd), and so is an order to sell while
+ * the pool holds under a cent (sellFd). Off: none of the three.
+ */
+const emptySideOn = (w: World): boolean => w.cfg.token.exchange.emptySide?.enabled === true;
+
 /** Dollars that buy `fd` FD right now, fee included. */
 export function quoteUsdForFd(w: World, fd: number): number {
   const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
@@ -203,7 +210,9 @@ export function buyFd(w: World, c: Company, usd: number): string | null {
   if (!tokenLive(w)) return "FD isn't on the market yet";
   if (!(usd > 0) || usd > c.usd.wallet + 1e-9) return "not enough dollars";
   // The band: what lifts the price to today's high fills, the rest waits.
+  const open = w.token.dayOpen; // put back if the order is refused below
   const band = priceBand(w);
+  let clipped = false;
   if (band) {
     const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
     const maxNet = Math.sqrt(band.hi * w.token.poolUsd * pool) - w.token.poolUsd;
@@ -212,11 +221,16 @@ export function buyFd(w: World, c: Company, usd: number): string | null {
     for (let i = 0; i < 6; i++) cap = maxNet / (1 - buyFeeRate(w, cap));
     if (usd > cap) {
       usd = cap;
-      w.token.bandClips++;
+      clipped = true;
     }
   }
   const fee = usd * buyFeeRate(w, usd);
   const fd = quoteBuyFd(w, usd);
+  if (emptySideOn(w) && fd < 0.01) {
+    w.token.dayOpen = open;
+    return w.ledger.balance(EXCHANGE_ACCOUNT) < 0.01 ? "the pool has no FD to sell right now" : "that many dollars buy less than 0.01 FD right now";
+  }
+  if (clipped) w.token.bandClips++;
   w.token.poolUsd += usd - fee;
   w.token.exchange.boughtFd += fd;
   if (w.cfg.token.exchange.launchTax.boughtExempt) c.boughtFdOpen = (c.boughtFdOpen ?? 0) + fd;
@@ -332,6 +346,7 @@ export function saleRatesDay(w: World, c: Company): number {
  */
 export function sellFd(w: World, c: Company, fd: number): string | null {
   if (!tokenLive(w)) return "FD isn't on the market yet";
+  if (emptySideOn(w) && w.token.poolUsd < 0.01) return "FD can't be sold yet: the pool holds no dollars to pay for it";
   if (!(fd > 0) || fd > sellableFd(w, c) + 0.01) return "only unlocked FD can be sold";
   const small = leastSaleBlock(w, c, fd); // company.engineLimits (off: none)
   if (small) return small;
@@ -1078,13 +1093,19 @@ function chargeProfitTax(w: World): void {
   }
 }
 
-/** Daily, after launch: a seventh of the week's buyback buys FD from the pool and burns it. */
+/**
+ * Daily, after launch: a seventh of the week's buyback buys FD from the pool and burns it (with circular.burnsToReserve
+ * "all" it goes to the reserve: ledger.ts). With exchange.emptySide on it gets no more FD than its dollars buy at the launch
+ * floor while that stands, as a player's buy does (quoteBuyFd).
+ */
 export function dailyBuyback(w: World): void {
   const t = w.token.treasury;
   const usd = Math.min(t.buybackQueueUsd, t.dailyBuybackUsd);
   if (usd > 0.01) {
     const pool = w.ledger.balance(EXCHANGE_ACCOUNT);
-    const fd = pool - (w.token.poolUsd * pool) / (w.token.poolUsd + usd);
+    const cp = pool - (w.token.poolUsd * pool) / (w.token.poolUsd + usd);
+    const floor = emptySideOn(w) ? w.token.floorUsd : 0;
+    const fd = floor > 0 ? Math.min(cp, usd / floor) : cp;
     w.token.poolUsd += usd;
     w.ledger.post(w.t, EXCHANGE_ACCOUNT, "sink:buyback", fd, "buyback:treasury");
     t.buybackQueueUsd -= usd;

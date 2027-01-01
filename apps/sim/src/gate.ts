@@ -24,7 +24,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { economyConfig } from "@lanes/config";
-import { balanceSinksFd, type DayMetrics, type RatioReading, type RunReport } from "@lanes/engine";
+import { balanceSinksFd, CIRCULAR_BURNS, type DayMetrics, type RatioReading, type RunReport } from "@lanes/engine";
 
 export interface GateDefinition {
   band: { lo: number; hi: number; trailingQuarters: number; fromYear: number };
@@ -58,6 +58,9 @@ export interface GateDay {
   sinkByTag: Record<string, number>;
   /** Burns by tag (the settlement fee's trade_burn among them); absent on reports from before the fee. */
   burnByTag?: Record<string, number>;
+  /** The season close's burn, and the token's total supply at the day's end (the cap less what was destroyed). */
+  burnFd?: number;
+  totalSupplyFd?: number;
   inDebt?: number;
   debtFd?: number;
   retiredDebtFd?: number;
@@ -118,9 +121,11 @@ export interface GateResult {
     /** The npc_market faucet's share of the last year's faucets, for the record: under the cap most facility sales are advanced by the factor and post under its tag. */
     marketFaucetShareLastYear: number;
     marketTripped: boolean;
-    /** Faucets less operating sinks: what the reserve paid out net (the settlement fee's burn never refills it). */
+    /** Faucets less operating sinks, and less burnsToReserveFd: what the reserve paid out net (a burn that destroys its FD never refills it). */
     netEmittedFd: number;
-    /** The settlement fee's burn over the run (token.settlementFee), net of refunds; 0 off. */
+    /** What token.circular.burnsToReserve sent to the reserve over the run (burnsOf); left out where every burn was destroyed. */
+    burnsToReserveFd?: number;
+    /** The settlement fee's burn over the run (token.settlementFee), net of refunds, wherever its FD went; 0 off. */
     tradeBurnFd: number;
     plannedFd: number;
     overshootFd: number;
@@ -135,6 +140,29 @@ const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
 const mean = (xs: readonly number[]): number => (xs.length ? sum(xs) / xs.length : 0);
 const DAYS_PER_YEAR = 365;
 const DAYS_PER_MONTH = 30;
+
+/**
+ * Where the days' burns went, in FD. `destroyedFd` is the fall of the token's total supply; `toReserveFd` is the rest of what
+ * the burns were charged (the season close's, and every tag of the ledger's CIRCULAR_BURNS), which is what
+ * token.circular.burnsToReserve sent to the reserve: exactly 0 with the key at "none". The first day's fall is taken from the
+ * config's cap, and left out for a run under another cap. Both 0 without a capped supply, or on days without the total supply.
+ */
+export function burnsOf(days: readonly Pick<GateDay, "reserveFd" | "burnByTag" | "burnFd" | "totalSupplyFd">[]): { destroyedFd: number; toReserveFd: number } {
+  let destroyed = 0;
+  let toReserve = 0;
+  let before: number = economyConfig.token.circular.capFd;
+  if (!days.some((d) => d.reserveFd !== 0)) return { destroyedFd: 0, toReserveFd: 0 };
+  for (const [i, d] of days.entries()) {
+    if (d.totalSupplyFd === undefined) return { destroyedFd: 0, toReserveFd: 0 };
+    const charged = Math.round(((d.burnFd ?? 0) + sum(Object.entries(d.burnByTag ?? {}).map(([tag, fd]) => (CIRCULAR_BURNS.has(`sink:${tag}`) ? fd : 0)))) * 100);
+    const fell = Math.round((before - d.totalSupplyFd) * 100);
+    before = d.totalSupplyFd;
+    if (i === 0 && (fell < 0 || fell > charged)) continue;
+    destroyed += fell;
+    toReserve += charged - fell;
+  }
+  return { destroyedFd: destroyed / 100, toReserveFd: toReserve / 100 };
+}
 
 /** The quarters' ratio readings: the report's own (exact), or the proxy for reports before the advance tag (repayments stand in for advances). */
 export function quarterReadings(run: GateRun): { quarters: ({ label: string } & RatioReading)[]; proxy: boolean } {
@@ -260,8 +288,10 @@ export function evaluateGate(cap: GateRun, twin: GateRun, def: GateDefinition = 
   const marketShareOfPay = pay && payTotal > 0 ? (pay.market?.fd ?? 0) / payTotal : null;
   const months = r.emission?.months ?? [];
   const plannedFd = months.length ? months[0]!.budgetFd + sum(months.slice(1).map((m) => m.subsidyFd)) : 0;
-  // Faucets less operating sinks (the reserve's net draw: a burn never refills it); the settlement fee's burn beside it.
-  const netEmittedFd = sum(cap.days.map((d) => d.faucetFd - d.sinkFd));
+  // Faucets less operating sinks, and less the burns sent to the reserve (the reserve's net draw: a burn that destroys its FD
+  // never refills it); the settlement fee's burn beside it.
+  const { toReserveFd } = burnsOf(cap.days);
+  const netEmittedFd = sum(cap.days.map((d) => d.faucetFd - d.sinkFd)) - toReserveFd;
   const tradeBurnFd = sum(cap.days.map((d) => d.burnByTag?.trade_burn ?? 0));
   const last = cap.days[cap.days.length - 1]!;
   const genesisReserve = r.emission?.reserve.genesisReserveFd ?? 0;
@@ -277,7 +307,7 @@ export function evaluateGate(cap: GateRun, twin: GateRun, def: GateDefinition = 
     firstTruckDay: r.byStrategy?.oo?.conservative?.firstTruck?.medianDay ?? null,
     twinFirstTruckDay: twin.report.byStrategy?.oo?.conservative?.firstTruck?.medianDay ?? null,
     marketShareOfPay, marketFaucetShareLastYear, marketTripped: (marketShareOfPay ?? marketFaucetShareLastYear) > def.marketTripwire,
-    netEmittedFd, tradeBurnFd, plannedFd, overshootFd: netEmittedFd - plannedFd, reserveDrawdownFd, curveHeadroomFd,
+    netEmittedFd, ...(toReserveFd !== 0 ? { burnsToReserveFd: toReserveFd } : {}), tradeBurnFd, plannedFd, overshootFd: netEmittedFd - plannedFd, reserveDrawdownFd, curveHeadroomFd,
     rawQuartersInOldBand: r.quarters.filter((q) => q.pass).length, quarters: r.quarters.length,
   };
 
@@ -304,7 +334,7 @@ export function formatGate(g: GateResult, label = ""): string {
   const s = g.standing;
   lines.push(`(d) supply ${mark(s.supply)} (warm ${s.afterWarmup.toFixed(2)}×, yoy ${s.yearOverYear?.toFixed(2) ?? "–"}×) · spread ${mark(s.spread)} (${s.crossSegmentTop.toFixed(2)}×) · free path ${mark(s.freePath)} (${s.freeWithin}/${s.freeCompanies} within the limit, median ${s.freeMedianDays ?? "–"} d)`);
   const p = g.reported;
-  lines.push(`    reported: prudent OO first truck d${p.firstTruckDay ?? "–"} (twin d${p.twinFirstTruckDay ?? "–"}) · NPC market purchases ${p.marketShareOfPay !== null ? `${pct(p.marketShareOfPay)} of NPC pay committed` : "not in this report"}${p.marketTripped ? " TRIPPED" : ""} (by faucet tag, last year ${pct(p.marketFaucetShareLastYear)}, record only) · net emitted (faucets less operating sinks) ${M(p.netEmittedFd)} vs planned ${M(p.plannedFd)} (${p.overshootFd >= 0 ? "+" : ""}${M(p.overshootFd)})${p.tradeBurnFd ? ` · settlement fee burned ${M(p.tradeBurnFd)}` : ""} · reserve drawdown ${M(p.reserveDrawdownFd)}${p.curveHeadroomFd !== null ? ` · headroom under the first sizing's curve ${M(p.curveHeadroomFd)} (record only)` : ""} · raw quarters in the old band ${p.rawQuartersInOldBand}/${p.quarters}`);
+  lines.push(`    reported: prudent OO first truck d${p.firstTruckDay ?? "–"} (twin d${p.twinFirstTruckDay ?? "–"}) · NPC market purchases ${p.marketShareOfPay !== null ? `${pct(p.marketShareOfPay)} of NPC pay committed` : "not in this report"}${p.marketTripped ? " TRIPPED" : ""} (by faucet tag, last year ${pct(p.marketFaucetShareLastYear)}, record only) · net emitted (faucets less operating sinks${p.burnsToReserveFd ? ` and ${M(p.burnsToReserveFd)} of burns sent to the reserve` : ""}) ${M(p.netEmittedFd)} vs planned ${M(p.plannedFd)} (${p.overshootFd >= 0 ? "+" : ""}${M(p.overshootFd)})${p.tradeBurnFd ? ` · settlement fee ${p.burnsToReserveFd ? "to the reserve" : "burned"} ${M(p.tradeBurnFd)}` : ""} · reserve drawdown ${M(p.reserveDrawdownFd)}${p.curveHeadroomFd !== null ? ` · headroom under the first sizing's curve ${M(p.curveHeadroomFd)} (record only)` : ""} · raw quarters in the old band ${p.rawQuartersInOldBand}/${p.quarters}`);
   return lines.join("\n");
 }
 

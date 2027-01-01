@@ -58,9 +58,11 @@ export const postedFd = (...chargesFd: number[]): number => chargesFd.reduce((su
 /**
  * The circular economy (TOKENOMICS.md, 0.18.0): a capped supply minted once at genesis into the
  * reserve (every NPC counterparty's wallet) and the allocations. Faucets then draw on the reserve
- * (or their allocation) and sinks refill it; only these sinks still destroy FD.
+ * (or their allocation) and sinks refill it; only these sinks still destroy FD. With circular.burnsToReserve set, they
+ * refill the reserve too: every one of them ("all"), or every one but the FD a buyback buys ("allButBuyback").
  */
-export type CircularConfig = { enabled: boolean; capFd: number; shares: { reserve: number; pool: number; airdrop: number; dev?: number }; teamToReserve?: boolean };
+export type CircularConfig = { enabled: boolean; capFd: number; shares: { reserve: number; pool: number; airdrop: number; dev?: number }; teamToReserve?: boolean; burnsToReserve?: BurnsToReserve };
+export type BurnsToReserve = "none" | "all" | "allButBuyback";
 
 /**
  * The genesis shares of the cap: the reserve, the launch pool, the airdrop and the team (circular.shares). With
@@ -79,6 +81,8 @@ const ALLOCATION_OF: Record<string, string> = { "faucet:airdrop": "alloc:airdrop
  */
 const HELD_ACCOUNTS = ["studio:fees", "pot:haul"] as const;
 export const CIRCULAR_BURNS = new Set(["sink:season_close", "sink:buyback", "sink:exchange_fee", "sink:airdrop_forfeit", "sink:unstake_haircut", "sink:profit_tax_burn", "sink:asset_burn", "sink:lock_slash", "sink:expedite", "sink:trade_burn"]);
+/** The refs of the FD a buyback buys (token.ts dailyBuyback, buyback.ts); the burned part of a fee or a forfeit shares its tag under a ref of its own. */
+const BUYBACK_REF = "buyback:";
 
 export class Ledger {
   private balances = new Map<string, number>();
@@ -107,6 +111,8 @@ export class Ledger {
   /** Circular mode: FD minted at genesis, in cents (0 in the open mode, where faucets mint). */
   private mintedCents = 0;
   private readonly circular: boolean;
+  /** Circular mode: circular.burnsToReserve where it sends burns to the reserve; not there at "none", so such a ledger has the fields it had. */
+  declare private readonly burnsToReserve?: "all" | "allButBuyback";
 
   /** What a company's outflows leave out (NOT_OUTFLOW, and with ledger.capitalNotSpending the CAPITAL refs). */
   private readonly notOutflow: readonly string[];
@@ -129,6 +135,14 @@ export class Ledger {
     if (dev > 0) this.balances.set("alloc:dev", dev); // the team's allocation (circular.shares.dev), vested by token.ts
     this.balances.set("alloc:treasury", cap - reserve - pool - airdrop - dev);
     this.mintedCents = cap;
+    if (circular.burnsToReserve === "all" || circular.burnsToReserve === "allButBuyback") this.burnsToReserve = circular.burnsToReserve;
+  }
+
+  /** Circular mode: the account a posting to a sink credits: the reserve, or the sink's own where the FD is destroyed. */
+  private sinkCredit(sink: string, ref: string): string {
+    if (!CIRCULAR_BURNS.has(sink)) return RESERVE_ACCOUNT;
+    if (this.burnsToReserve === undefined) return sink;
+    return this.burnsToReserve === "allButBuyback" && sink === "sink:buyback" && ref.startsWith(BUYBACK_REF) ? sink : RESERVE_ACCOUNT;
   }
 
   /**
@@ -153,9 +167,9 @@ export class Ledger {
       if (moved > 0) this.lockedCents.set(from, locked - moved);
     }
     // Circular mode: a faucet draws on its allocation or the reserve, a sink refills the reserve
-    // unless it burns. The tags still carry the flow totals, so sinks-over-faucets stays meaningful.
+    // unless it burns (sinkCredit). The tags still carry the flow totals, so sinks-over-faucets stays meaningful.
     const debit = this.circular && kind === "faucet" ? (ALLOCATION_OF[from] ?? RESERVE_ACCOUNT) : from;
-    const credit = this.circular && kind === "sink" && !CIRCULAR_BURNS.has(to) ? RESERVE_ACCOUNT : to;
+    const credit = this.circular && kind === "sink" ? this.sinkCredit(to, ref) : to;
     this.balances.set(debit, (this.balances.get(debit) ?? 0) - cents);
     this.balances.set(credit, (this.balances.get(credit) ?? 0) + cents);
     if (kind === "faucet") {
@@ -202,15 +216,17 @@ export class Ledger {
    * Gives back FD the settlement fee burned (its refund on a player shipper's paper written off, settlement.ts): the
    * burn's account, its tag's total and the sink total fall by it, so the tag reads net, and the company's outflows with
    * it. Never more than the tag holds; `lockedFd` of it comes back spend-only, as it left. Returns what it gave back.
+   * With circular.burnsToReserve set the fee went to the reserve, and comes back out of it, up to the tag's total.
    */
   unburn(t: number, to: string, amountFd: number, lockedFd: number, ref: string): number {
     const sink = "sink:trade_burn";
-    const held = Math.min(this.balances.get(sink) ?? 0, this.totals.get(sink) ?? 0);
+    const from = this.circular ? this.sinkCredit(sink, ref) : sink;
+    const held = from === sink ? Math.min(this.balances.get(sink) ?? 0, this.totals.get(sink) ?? 0) : (this.totals.get(sink) ?? 0);
     const cents = Math.min(toCents(amountFd), held);
     if (!(cents > 0)) return 0;
     if (!to.startsWith("co:")) throw new Error(`A burn goes back to a company, not ${to}`);
     const lockedBack = Math.min(cents, Math.max(0, toCents(lockedFd)));
-    this.balances.set(sink, (this.balances.get(sink) ?? 0) - cents);
+    this.balances.set(from, (this.balances.get(from) ?? 0) - cents);
     this.balances.set(to, (this.balances.get(to) ?? 0) + cents);
     this.totals.set(sink, (this.totals.get(sink) ?? 0) - cents);
     this.sinkCents -= cents;
@@ -340,7 +356,7 @@ export class Ledger {
     return c / 100;
   }
 
-  /** FD destroyed for good: the burn sinks' balances. */
+  /** FD destroyed for good: the burn sinks' balances (what circular.burnsToReserve sends to the reserve is not in them). */
   burned(): number {
     let c = 0;
     for (const acct of CIRCULAR_BURNS) c += this.balances.get(acct) ?? 0;

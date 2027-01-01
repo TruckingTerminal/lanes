@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { DayMetrics, RunReport } from "@lanes/engine";
+import { burnsOf } from "./gate.js";
 
 // Side-by-side means across seeds for two or more run folders.
 //   npx tsx apps/sim/src/compare.ts runs/cycle-seasons-on runs/cycle-seasons-off
@@ -66,6 +67,17 @@ const share = (r: Run): { newTrucks: number; shopWork: number; freight: number }
   const npcShop = (r.sinksByTag.maintenance ?? 0) + (r.sinksByTag.repairs ?? 0) + (r.sinksByTag.rebuild ?? 0) + (r.sinksByTag.road_service ?? 0);
   const posted = sumD("posted");
   return { newTrucks: orders > 0 ? sumD("dealershipSales") / orders : 0, shopWork: shopList + npcShop > 0 ? shopList / (shopList + npcShop) : 0, freight: posted > 0 ? sumD("facilityPosted") / posted : 0 };
+};
+/**
+ * What follows a burned figure where token.circular.burnsToReserve sent the runs' burns to the reserve (gate.ts burnsOf):
+ * `kept`, the part of the figure that was destroyed, from what the run destroyed (none, unless the row says). Where every burn
+ * was destroyed nothing follows, and the row reads as it did.
+ */
+const went = (rs: Run[], kept: (destroyedFd: number, r: Run) => number = () => 0): string => {
+  const burns = rs.map((r) => burnsOf(r.daily));
+  if (!burns.some((b) => b.toReserveFd > 0)) return "";
+  const k = mean(rs.map((r, i) => kept(burns[i]!.destroyedFd, r)));
+  return k > 0 ? ` (${fd(k)} destroyed, the rest to the reserve)` : " (to the reserve)";
 };
 const years = Math.max(...runs.map((rs) => rs[0]?.inflation.years.length ?? 0));
 const rows: Row[] = [];
@@ -158,8 +170,8 @@ rows.push(
   ["Loads expired unhauled per day, booms", (rs) => range(rs.map((r) => phase(r, true, (d) => d.expired)), n0)],
   ["Fleet profit per truck-week after overhead", (rs) => range(rs.map((r) => r.carriersBySegment.fleet?.afterOverheadPerTruckWeek ?? 0), fd)],
   ["Owner-operator profit per truck-week", (rs) => range(rs.map((r) => r.carriersBySegment.oo?.afterOverheadPerTruckWeek ?? 0), fd)],
-  ["FD burned outside operations (buyback, launch, fees)", (rs) => range(rs.map((r) => Object.values(r.burnsByTag ?? {}).reduce((a, b) => a + b, 0)), fd)],
-  ["Buyback: FD bought and burned", (rs) => range(rs.map((r) => r.realMoney?.buyback?.boughtFd ?? 0), fd)],
+  ["FD burned outside operations (buyback, launch, fees)", (rs) => range(rs.map((r) => Object.values(r.burnsByTag ?? {}).reduce((a, b) => a + b, 0)), fd) + went(rs, (d) => d)],
+  ["Buyback: FD bought and burned", (rs) => range(rs.map((r) => r.realMoney?.buyback?.boughtFd ?? 0), fd) + went(rs, (d, r) => Math.min(d, r.realMoney?.buyback?.boughtFd ?? 0))],
   ["Buyback: average clearing price ($/FD)", (rs) => range(rs.map((r) => r.realMoney?.buyback?.avgPriceUsd ?? NaN).filter(Number.isFinite), usd4)],
   ["Buyback: price, lowest / highest quarter ($/FD)", (rs) => {
     const qs = rs.flatMap((r) => (r.realMoney?.buyback?.byQuarter ?? []).map((q) => q.priceUsd ?? NaN)).filter(Number.isFinite);
@@ -240,7 +252,7 @@ rows.push(
   }],
   ["Launch fee: start, days; dollars taken on buys / FD burned on sales above the normal fees", (rs) => {
     const f = rs.map((r) => r.realMoney?.token?.launchFee).filter((x) => x);
-    return f.length ? `${pct(f[0]!.startPct)}, ${f[0]!.days}; $${fd(mean(f.map((x) => x!.buyUsd)))} / ${fd(mean(f.map((x) => x!.sellFd)))}` : "off";
+    return f.length ? `${pct(f[0]!.startPct)}, ${f[0]!.days}; $${fd(mean(f.map((x) => x!.buyUsd)))} / ${fd(mean(f.map((x) => x!.sellFd)))}${went(rs)}` : "off";
   }],
   // The bridge (Jeff, 2026-11-01: every withdrawal is a sale, with a timer and a daily cap).
   ["Bridge: timer (days at launch → end) / FD requested → cleared / mean wait (days) / days capped / waiting at end", (rs) => {
@@ -284,7 +296,7 @@ rows.push(
     const tax = mean(t.map((r) => (r.sinksByTag.profit_tax ?? 0) + (r.realMoney.token!.sinceLaunch.burnedByTag.profit_tax_burn ?? 0)));
     const b = mean(t.map((r) => r.realMoney.token!.sinceLaunch.burnedByTag.buyback ?? 0));
     const f = mean(t.map((r) => r.realMoney.token!.sinceLaunch.burnedByTag.exchange_fee ?? 0));
-    return `${fd(tax)} / ${fd(b)} / ${fd(f)}`;
+    return `${fd(tax)} / ${fd(b)} / ${fd(f)}${went(t, (d) => d)}`;
   }],
   ["Token: treasury revenue (product + fees) / to buybacks", (rs) => {
     const t = rs.map((r) => r.realMoney?.token).filter((x) => x);
@@ -366,7 +378,7 @@ rows.push(
   ["Fleets at end: carriers over 5 / 10 / 20 trucks; the largest", (rs) => (rs.every((r) => r.fleets) ? `${n0(mean(rs.map((r) => r.fleets!.over5)))} / ${n0(mean(rs.map((r) => r.fleets!.over10)))} / ${n0(mean(rs.map((r) => r.fleets!.over20)))}; ${n0(mean(rs.map((r) => r.fleets!.largest)))}` : "n/a")],
   ["Locks made by term, 1 / 3 / 6 / 12 months: locks (FD)", (rs) => (rs.some((r) => r.locks) ? ["1", "3", "6", "12"].map((m) => `${n0(mean(rs.map((r) => r.locks?.made[m]?.locks ?? 0)))} (${fd(mean(rs.map((r) => r.locks?.made[m]?.fd ?? 0)))})`).join(" / ") : "off")],
   ["Locks: rolled / matured / broken; locked at end", (rs) => (rs.some((r) => r.locks) ? `${n0(mean(rs.map((r) => r.locks?.rolled ?? 0)))} / ${n0(mean(rs.map((r) => r.locks?.matured ?? 0)))} / ${n0(mean(rs.map((r) => r.locks?.broken ?? 0)))}; ${fd(mean(rs.map((r) => r.locks?.lockedEndFd ?? 0)))}` : "off")],
-  ["Locks: discounts given / slashes burned (discounts the broken locks had given)", (rs) => (rs.some((r) => r.locks) ? `${fd(mean(rs.map((r) => r.locks?.discountsFd ?? 0)))} / ${fd(mean(rs.map((r) => r.locks?.slashedFd ?? 0)))} (${fd(mean(rs.map((r) => r.locks?.brokenDiscountsFd ?? 0)))})` : "off")],
+  ["Locks: discounts given / slashes burned (discounts the broken locks had given)", (rs) => (rs.some((r) => r.locks) ? `${fd(mean(rs.map((r) => r.locks?.discountsFd ?? 0)))} / ${fd(mean(rs.map((r) => r.locks?.slashedFd ?? 0)))}${went(rs)} (${fd(mean(rs.map((r) => r.locks?.brokenDiscountsFd ?? 0)))})` : "off")],
 );
 
 function populationRows(): Row[] {

@@ -543,19 +543,23 @@ export function feeBridgeHeld(w: World, c: Company): boolean {
  * Dollars an FD, for a fee paid in FD. Once the token is live: the pool's price; while the pool has none (no dollars or no
  * FD in it), the last price a fee was counted at, else the launch's price. Before: fees.betaPriceUsd where it is set (over
  * 0), else the auction's reserve price, else the catalogue's reference price. The config's launch price stands in last, so
- * a fee in FD always has a price (0 only if every one of those is 0).
+ * a fee in FD always has a price (0 only if every one of those is 0). fees.floorPriceUsd, over 0, is the least it is once
+ * the token is live, whichever of them gives it.
  */
 export function feePriceUsd(w: World): number {
-  if (w.token.launchDay !== null) {
-    const fd = w.ledger.balance(POOL);
-    if (fd > 0 && w.token.poolUsd > 0) return w.token.poolUsd / fd;
-    const last = w.fees?.lastPriceUsd ?? 0;
-    if (last > 0) return last;
-    if (w.token.launchPriceUsd > 0) return w.token.launchPriceUsd;
-    return referencePriceUsd(w);
-  }
+  if (w.token.launchDay !== null) return Math.max(livePriceUsd(w), w.cfg.token.fees?.floorPriceUsd ?? 0);
   const set = w.cfg.token.fees?.betaPriceUsd ?? 0;
   return set > 0 ? set : reservePriceUsd(w);
+}
+
+/** feePriceUsd once the token is live, before fees.floorPriceUsd. */
+function livePriceUsd(w: World): number {
+  const fd = w.ledger.balance(POOL);
+  if (fd > 0 && w.token.poolUsd > 0) return w.token.poolUsd / fd;
+  const last = w.fees?.lastPriceUsd ?? 0;
+  if (last > 0) return last;
+  if (w.token.launchPriceUsd > 0) return w.token.launchPriceUsd;
+  return referencePriceUsd(w);
 }
 
 /** feePriceUsd before the token's launch without fees.betaPriceUsd: the auction's reserve price, else the reference price. */

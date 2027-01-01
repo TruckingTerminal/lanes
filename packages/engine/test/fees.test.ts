@@ -203,7 +203,7 @@ describe("the switch", () => {
         enabled, authorityUsd: 25, interestPctMonth: 5, monthDays: 120, weekUsd: 5, weekDays: 28, includedTrucks: 3, extraTruckUsd: 0.5,
         liquidateAfterWeeks: 2, payIn: "fd", burnShare: 0.5, forfeitBurnShare: 0.5, repostContracts: true,
         prepay: { enabled: true, discountPct: 5, discountFromWeeks: 4, maxWeeks: 12 }, cashOutFeePct: 0, comebackUsd: 0,
-        dueFromCash: true, shutAuctionGraceDays: 28, launchEndsBetaPaid: true, betaPriceUsd: 0,
+        dueFromCash: true, shutAuctionGraceDays: 28, launchEndsBetaPaid: true, betaPriceUsd: 0, floorPriceUsd: 0,
       });
     }
   });

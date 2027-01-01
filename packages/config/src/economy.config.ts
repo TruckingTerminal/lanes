@@ -1720,6 +1720,12 @@ export const economyConfig = {
       // The team's allocation goes to the reserve (engine ledger.ts genesisShares): on, `shares.dev` is part of the
       // reserve's share at genesis, there is no team allocation and nothing vests (token.ts weeklyVest). Off: as above.
       teamToReserve: false,
+      // Where FD that burns goes (engine ledger.ts sinkCredit, CIRCULAR_BURNS: the season close, buybacks, the burned parts of
+      // fees and forfeits, the exchange's and the bridge's fees, a forfeited airdrop, the haircut and the slash on a stake, the
+      // burned share of the profit tax and of the catalogue's prices, the expedite fee and the settlement fee). "none" (and
+      // absent): it is destroyed. "all": it goes to the reserve, so it is still supply and is not counted as burned.
+      // "allButBuyback": the same, but the FD a buyback buys is still destroyed. Read when a world is made.
+      ...({ burnsToReserve: "none" } as { burnsToReserve?: "none" | "all" | "allButBuyback" }),
       reserveFactor: { exponent: 1, clamp: [0.5, 2] as const }, // rates × (reserve ÷ genesis reserve)^exponent, clamped
       // How much of the profit tax still burns under the cap; the rest refills the reserve. With none
       // burning (runs/v25-a) the price ended $0.0044 against $0.0084 open: the dial Jeff weighs
@@ -1932,6 +1938,12 @@ export const economyConfig = {
       // balance over the last period's loaded miles, the rate set every `payEveryDays` days. A brokerage sells on its
       // carrier's allowance.
       allowance: { enabled: false, perMile: 1, rampMiles: 100_000, beforeLaunch: 0, penaltyPct: 0.9, payEveryDays: 7 },
+      // A pool with one side empty (engine token.ts emptySideOn). On: while the launch floor stands the treasury's daily
+      // buyback gets the FD the pool's formula gives or its dollars over the floor, whichever is less, as a player's buy
+      // does; a buy that would bring less than 0.01 FD is refused and moves no dollars; and an order to sell FD is refused
+      // while the pool holds under a cent, a request already waiting at the bridge left as it is. Off (and absent):
+      // none of the three, and the buyback goes by the formula alone.
+      ...({ emptySide: { enabled: false } } as { emptySide?: { enabled: boolean } }),
     },
     // The bridge (Jeff, 2026-11-01: no selling in the game, FD is its only currency; every withdrawal is treated as
     // a sale and pays the taxes and limits on the way out, the one place they can be enforced). A withdrawal waits
@@ -2245,6 +2257,10 @@ export const economyConfig = {
       shutAuctionGraceDays: 28,
       launchEndsBetaPaid: true,
       ...({ betaPriceUsd: 0 } as { betaPriceUsd?: number }),
+      // The least an FD paid for a fee or for Pro counts for once the token is live, in dollars (fees.ts feePriceUsd): over 0,
+      // a fee is counted at the pool's price or at this, whichever is more. 0 (and absent): none. Before the launch it
+      // changes nothing.
+      ...({ floorPriceUsd: 0 } as { floorPriceUsd?: number }),
     },
     // Pro (pro.ts): who is Pro. A company a person founds is Pro on trial to the end of its first fee week, once per
     // account; Pro is paid with the weekly fee (pay_fee with `pro`), `weekUsd` a week in FD at the day's price, all held by

@@ -11,7 +11,8 @@ import { truckWeight } from "./workingTrucks.js";
 /**
  * Burns outside operations — the season close and the real-money layer (buybacks,
  * exchange fees, the launch reset, forfeited airdrops). Kept out of the operating
- * sink ratio, so the stabilizer doesn't add freight to make up for them.
+ * sink ratio, so the stabilizer doesn't add freight to make up for them. Counted by tag, whether the FD was destroyed or,
+ * with circular.burnsToReserve, sent to the reserve (ledger.burned() counts what was destroyed).
  */
 export const BURN_TAGS = new Set(["sink:season_close", "sink:buyback", "sink:exchange_fee", "sink:launch_reset", "sink:airdrop_forfeit", "sink:unstake_haircut", "sink:profit_tax_burn", "sink:asset_burn", "sink:lock_slash", "sink:expedite", "sink:trade_burn"]);
 
