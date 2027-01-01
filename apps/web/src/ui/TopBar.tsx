@@ -33,6 +33,8 @@ import { BackButton } from "./Back.js";
 import { openWiki, wikiBase } from "../wikilink.js";
 import { openSchool } from "../school/run.js";
 import { FeeNotice } from "./FeeNotice.js";
+import { PRO } from "../copy-pro.js";
+import { openPro, proHere } from "./pro/route.js";
 
 /**
  * The top strip (specs/first-ten-minutes.md, Layout): the clock, cash, a dot counting what needs you, and "≡". The test
@@ -419,8 +421,8 @@ const SPEED_WORDS = { list: "Test world speed", pause: "Pause", now: "Now" };
 /** Each speed's help line, in SPEEDS' order. */
 const SPEED_HELP: HelpKey[] = ["top.speed.pause", "top.speed.live", "top.speed.minute", "top.speed.six", "top.speed.two"];
 
-/** The ≡ menu's rows in order (the Motion setting sits after full screen): each its words, its drawn icon and its action. */
-export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean }): { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] {
+/** The ≡ menu's rows in order (the Motion setting sits after full screen): each its words, its drawn icon and its action. `pro`: the door to the Pro page, where Pro shows. */
+export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean; pro?: boolean }): { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] {
   const rows: { key: string; label: string; icon: MarkName; help: HelpKey; run: () => void }[] = [{ key: "title", label: "Title screen", icon: "title", help: "menu.title", run: H.showMenu }];
   if (o.fs) rows.push({ key: "fs", label: o.fsOn ? "Exit full screen" : "Full screen", icon: o.fsOn ? "unfull" : "full", help: o.fsOn ? "title.exitFullScreen" : "title.fullScreen", run: toggleFullscreen });
   rows.push({ key: "school", label: "School", icon: "school", help: "menu.school", run: openSchool });
@@ -430,6 +432,7 @@ export function menuRows(o: { fs: boolean; fsOn: boolean; backToLive: boolean })
       ? { key: "wiki", label: "Wiki", icon: "wiki", help: "menu.wiki", run: () => void openWiki() }
       : { key: "wiki", label: "Wiki", icon: "wiki", help: "menu.wikiGuide", run: () => setTab("guide") },
   );
+  if (o.pro) rows.push({ key: "pro", label: PRO.name, icon: "pro", help: "pro.door", run: () => openPro() });
   rows.push({
     key: "report",
     label: "Report a bug or an idea",
@@ -457,7 +460,7 @@ export function Menu(): JSX.Element {
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
   const close = (ev: MouseEvent) => (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
-  const rows = menuRows({ fs: fsEnabled(), fsOn: fsActive(), backToLive: S.game?.kind === "test" && Boolean(S.live) });
+  const rows = menuRows({ fs: fsEnabled(), fsOn: fsActive(), backToLive: S.game?.kind === "test" && Boolean(S.live), pro: proHere() });
   const row = (r: (typeof rows)[number]) => (
     <button
       type="button"

@@ -67,8 +67,8 @@ function toPart(id: string | null, focus = false): void {
 }
 
 /** Opens the Fees page from the screen in view, at `part` when given (else at its top); its Back returns there. */
-export function openFees(part?: FeePart, focus = false): void {
-  if (!feesPageOpen()) feesFrom = S.tab === "money" ? "money" : S.tab;
+export function openFees(part?: FeePart, focus = false, from: Tab = S.tab): void {
+  if (!feesPageOpen()) feesFrom = from;
   if (isPhoneNow() && S.sheet === "strip") S.sheet = "half";
   setTab("money");
   bumpData();

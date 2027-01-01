@@ -152,6 +152,12 @@ export const SCREEN_NOTES = {
     does: "See the bill and when it's due, choose whether the company's cash pays it, pay ahead, and file to run more trucks.",
     first: "Find the day your next bill is due, and the switch for paying it from the company's cash.",
   },
+  pro: {
+    name: "LANES Pro",
+    what: "This is LANES Pro: more history, more breakdowns and more control over how you follow your company.",
+    does: "See what's in it, when yours ends, and what a week costs in dollars and in FD. The button asks before it pays.",
+    first: "Check when yours ends. Your first week is usually included, so there's no rush to pay.",
+  },
   "fees.sheet": {
     name: "A fee unpaid",
     what: "You'll hear from me here when a weekly fee isn't paid: what's on hold, what still runs, and what it costs to start again.",

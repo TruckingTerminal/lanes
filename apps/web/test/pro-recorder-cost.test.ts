@@ -38,6 +38,10 @@ describe.skipIf(!on)("the recorder's cost", () => {
       Object.assign(POPULATION, saved);
     }
     const c = g.join("Cost Freight", "fleet", "DAL")!;
+    // Cash enough that the company runs its five trucks all year: its own records are measured at work, not wound up.
+    g.w.ledger.post(g.w.t, "faucet:starting_grant", companyAccount(c.id), 2_000_000, `grant:${c.id}:measure`);
+    // With the company fees on, a carrier runs more than the included trucks only once its authority is filed.
+    if (g.w.cfg.token.fees.enabled) expect(g.act({ type: "pay_fee", in: "fd", file: true })).toEqual({ ok: true });
     for (let i = 0; i < 3; i++) addTruck(g.w, c, "owned", "workhorse", i === 1 ? "reefer" : "van", false, { odometer: 150_000, milesSinceRebuild: 20_000, builtDay: -400 });
     for (const t of g.w.trucksByCompany.get(c.id)!) {
       if (t.driverId) continue;
@@ -45,8 +49,6 @@ describe.skipIf(!on)("the recorder's cost", () => {
       g.act({ type: "offer_staff", staffId: s.id, pay: Math.max(askOf(g.w, c, s), payFloor(g.w, s)) * 1.1, truckId: t.id });
     }
     g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS });
-    // Cash enough that the company runs its five trucks all year: its own records are measured at work, not wound up.
-    g.w.ledger.post(g.w.t, "faucet:starting_grant", companyAccount(c.id), 2_000_000, `grant:${c.id}:measure`);
     g.onEvent((e) => hearRecords(g.w, e));
     const companies = g.w.companies.filter((x) => x.role === "carrier").length;
     console.log(`world: ${g.w.companies.length} companies (${companies} carriers), ${g.w.trucks.filter((t) => t.status !== "retired").length} trucks; the player's ${g.w.trucksByCompany.get(c.id)!.length} trucks, ${g.w.trucksByCompany.get(c.id)!.filter((t) => t.driverId).length} crewed`);

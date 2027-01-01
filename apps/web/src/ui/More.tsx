@@ -31,6 +31,7 @@ import { openReport, tabTop } from "./Walkthrough.js";
 import { help, type HelpKey } from "../helplines.js";
 import { openSchool } from "../school/run.js";
 import { SCHOOL } from "../school/words.js";
+import { ProDoor } from "./pro/ProPage.js";
 
 /**
  * A tab's icon: the painted one from the menu atlases (ui/kit.png for the four phone tabs, ui/icons.png for the rest;
@@ -89,6 +90,7 @@ export function More(): JSX.Element {
   return (
     <Panel title="More" screen="more">
       <FindDoors />
+      <ProDoor />
       <nav class="office" aria-label="More" onKeyDown={tileKeys}>
         {mine.map(tile)}
       </nav>

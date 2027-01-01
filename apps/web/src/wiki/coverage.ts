@@ -126,6 +126,10 @@ export const COVERAGE: Cover[] = [
   screen("Filing authority", "the-weekly-fee-and-authority-fee"),
   screen("The haulers' pot", "selling-fd-and-the-allowance"),
   screen("Dealer with the fees on: the lot bar", ["the-used-market", "when-a-fee-goes-unpaid", "the-weekly-fee-and-authority-fee"]),
+  // --- LANES Pro (help-lines-pro.test.ts): shown where token.pro is on, in a test world ----------------------------
+  screen("The Pro page", "lanes-pro"),
+  screen("LANES Pro's doors", "lanes-pro"),
+  screen("A Pro fold and a locked row", "lanes-pro"),
   // --- Screens the guard tests don't walk yet, from the outline's coverage table -------------------------------------
   screen("The first-truck card", "your-first-truck"),
   screen("Cash now", "getting-paid"),

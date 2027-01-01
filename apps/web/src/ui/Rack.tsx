@@ -45,6 +45,8 @@ import { School } from "../school/School.js";
 import { schoolOpen } from "../school/run.js";
 import { FeeShutLine, feesPageOpen, feesShown } from "./FeeNotice.js";
 import { FeesPage } from "./panels/Fees.js";
+import { ProPage } from "./pro/ProPage.js";
+import { proPageOpen } from "./pro/route.js";
 import { WATCH } from "../copy-server.js";
 import { mayStart, noticeNow } from "../server/boot.js";
 import type { LiveSession } from "../shared/session.js";
@@ -53,8 +55,8 @@ import type { LiveSession } from "../shared/session.js";
 const PANELS: Record<Tab, () => JSX.Element> = {
   fleet: () => <Fleet />,
   loads: () => <Loads />,
-  // The brokerage in view has its own Money (brokerage-ux.md section 2).
-  money: () => (feesPageOpen() && feesShown() ? <FeesPage /> : kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
+  // The brokerage in view has its own Money (brokerage-ux.md section 2). The Fees page and the Pro page are inner pages of it.
+  money: () => (feesPageOpen() && feesShown() ? <FeesPage /> : proPageOpen() ? <ProPage /> : kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
   more: () => <More />,
   iuliia: () => <IuliiaPanel />,
   guide: () => <Guide />,

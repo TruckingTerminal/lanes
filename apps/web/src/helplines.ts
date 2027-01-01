@@ -23,6 +23,7 @@ import { HELP_SALE } from "./help/sale.js";
 import { HELP_WORLD } from "./help/world.js";
 import { HELP_FEES } from "./help/fees.js";
 import { HELP_LOT } from "./help/lot.js";
+import { HELP_PRO } from "./help/pro.js";
 
 export type HelpLine = string | ((arg: string) => string);
 export type HelpEntry = HelpLine | { line: HelpLine; more?: string };
@@ -81,6 +82,7 @@ export const HELP = {
   ...HELP_FEES,
   ...HELP_SALE,
   ...HELP_LOT,
+  ...HELP_PRO,
   // The controls of the server's page alone (copy-server.ts): left out of a build that has none of them.
   ...((globalThis.__LANES_SERVER__ === false ? {} : HELP_SERVER) as typeof HELP_SERVER),
 } satisfies Record<string, HelpEntry>;
