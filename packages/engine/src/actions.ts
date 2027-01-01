@@ -41,6 +41,7 @@ import { inCloseWindow } from "./season.js";
 import { refile } from "./solvency.js";
 import { facilityCap, locksOn, noteDiscount, peekDiscount, stakeDiscount, stakeFd, truckCap, unstakeFd } from "./staking.js";
 import { buyItem } from "./items.js";
+import { dollarTruckBlock, engineLimitsOn, managersBlock, onlyTruckBlock, openLoadsBlock, payTermsBlock, unparkBlock } from "./engineLimits.js";
 import { depositPool, withdrawPool } from "./pools.js";
 import { cashInvoice, contractOn, endFactoring, setContractTerms, signFactoring } from "./receivables.js";
 import type { Action, Company, Load, RuleScope, Truck } from "./types.js";
@@ -479,11 +480,14 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       return result(fitSecurity(w, company, truck, action.item));
     }
 
-    case "set_standing_orders":
+    case "set_standing_orders": {
+      const over = openLoadsBlock(w, company, action.orders); // company.engineLimits (off: none)
+      if (over) return { ok: false, reason: over };
       // Checked field by field in badInput (invalidOrders). board.knownFieldsOnly: stored as rebuilt from the checked fields
       // (world.ts knownOrders), sharing nothing with the action; off, the list as sent.
       company.orders = cfg.board.knownFieldsOnly === true ? knownOrders(action.orders) : action.orders;
       return { ok: true };
+    }
 
     case "book_load": {
       const truck = truckById(w, action.truckId);
@@ -652,6 +656,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       if (replacing && pending.some((o) => o.replaceNpcLease)) return { ok: false, reason: "a replacement truck is already on order" };
       const feeLimit = feeTruckRefusal(w, company, replacing); // token.fees: the limit before filing (off: none)
       if (feeLimit) return { ok: false, reason: feeLimit };
+      const managers = replacing ? null : managersBlock(w, company, fleet.length + pending.length); // company.engineLimits (off: none)
+      if (managers) return { ok: false, reason: managers };
       if (!replacing && fleet.length + pending.length >= truckCap(w, company, false)) return { ok: false, reason: "the company is at its truck limit" };
       const kind = cfg.assets.enabled && action.tractorOnly ? "tractor" : "rig";
       if (kind === "rig" && cfg.assets.enabled && ownedTrailers(w, company).length + trailerOrdersOf(w, company.id).length >= trailerCap(w, company)) {
@@ -739,6 +745,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const earlyFd = early ? early.feeFd : 0;
       // The farming season's dollar window (token.catalogue.usdWindow.assets): a new rig for dollars, every dollar held for the launch pool.
       if (action.pay === "usd") {
+        const first = dollarTruckBlock(w, company); // company.engineLimits (off: none)
+        if (first) return { ok: false, reason: first };
         if (earlyFd > 0 && w.ledger.balance(acct) < earlyFd) return { ok: false, reason: "not enough FD for the early delivery fee" };
         const why = payAssetUsd(w, company, price);
         if (why) return { ok: false, reason: why };
@@ -798,6 +806,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "offer_lease": {
       const truck = truckById(w, action.truckId);
       if (!truck) return { ok: false, reason: "no such truck" };
+      const only = onlyTruckBlock(w, company, truck, "lease out"); // company.engineLimits (off: none)
+      if (only) return { ok: false, reason: only };
       return result(offerLease(w, company, truck, action.weeklyFd, action.minWeeks));
     }
 
@@ -998,6 +1008,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       const truck = truckById(w, action.truckId);
       if (!truck || truck.companyId !== company.id) return { ok: false, reason: "not your truck" };
       if (truck.status !== "parked") return { ok: false, reason: "the truck isn't parked" };
+      const full = unparkBlock(w, company); // company.engineLimits (off: none)
+      if (full) return { ok: false, reason: full };
       truck.status = "idle";
       truck.idleRounds = 0;
       if (cfg.assets.enabled && truck.trailerId === 0) fitTrailer(w, truck, truck.trailer); // it sold without a rental: a spare or a new rental
@@ -1007,6 +1019,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
     case "list_truck": {
       const truck = truckById(w, action.truckId);
       if (!truck) return { ok: false, reason: "no such truck" };
+      const only = onlyTruckBlock(w, company, truck, "sell"); // company.engineLimits (off: none)
+      if (only) return { ok: false, reason: only };
       // equipmentFinance.lenderHoldsTruck: the floor covers the truck's loans. A truck that isn't the company's own goes to
       // listTruck's refusal as before.
       const floorHeld = truck.companyId === company.id && (truck.lessorId === 0 || truck.lessorId === company.id) ? loanFloorBlock(w, company.id, truck, action.floorFd) : null;
@@ -1236,6 +1250,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
       return result(addParking(w, company, action.businessId));
 
     case "set_pay_terms": {
+      const shut = payTermsBlock(w, company, action.terms); // company.engineLimits (off: none)
+      if (shut) return { ok: false, reason: shut };
       // The contract (token.payment.factoring.contract) can't be left early: while one runs, "factor" renews it at its
       // end and "net" or "quick" lets it lapse into them then.
       if (contractOn(w) && company.factoring) {
@@ -1274,6 +1290,8 @@ function applyOne(w: World, companyId: number, action: Action): ActionResult {
         if (why) return { ok: false, reason: why };
       } else {
         if (w.ledger.balance(acct) < price) return { ok: false, reason: "not enough FD" };
+        // company.engineLimits: the cash covers the price and its sales tax, as posted.
+        if (engineLimitsOn(w, company) && w.ledger.balance(acct) < postedFd(price, salesTaxOn(w, price))) return { ok: false, reason: "not enough FD for the facility and its sales tax" };
         lockedPaid = w.ledger.post(w.t, acct, "sink:facility_dealer", price, `facility:${company.id}:${action.facility}`);
         chargeSalesTax(w, company.id, price, `facility:${company.id}:${action.facility}`);
       }

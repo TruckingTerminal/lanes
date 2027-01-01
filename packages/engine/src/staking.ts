@@ -94,6 +94,10 @@ export function truckCap(w: World, c: Company, withFeeLimit = true): number {
   return Math.min(cap, w.cfg.company.maxTrucks, yard, fee);
 }
 
+/** The trucks a company runs, as the daily check counts them against its limits: all but the parked, the retired and the listed. */
+export const runningTrucks = (w: World, c: Company): number =>
+  (w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "parked" && t.status !== "retired" && t.status !== "listed").length;
+
 /** The discount locked FD earns on fuel, maintenance, rebuilds, insurance and board fees: the highest tier reached. */
 export function stakeDiscount(w: World, c: Company): number {
   const k = w.cfg.token.staking;
@@ -290,7 +294,7 @@ export function dailyStaking(w: World): void {
     if (locksOn(w)) matureLocks(w, c);
     if (c.liquidatingSince !== null) continue;
     const fleet = w.trucksByCompany.get(c.id) ?? [];
-    const running = fleet.filter((t) => t.status !== "parked" && t.status !== "retired" && t.status !== "listed").length;
+    const running = runningTrucks(w, c);
     // The cap is the stake tier's, and the operations managers' (labor.ts opsCap): past four trucks a
     // fleet needs one for every twenty-five beyond, or the extra trucks park after the grace period.
     const ops = opsCap(w, c);

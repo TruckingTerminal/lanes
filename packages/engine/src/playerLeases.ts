@@ -15,6 +15,7 @@ import { freshPaperwork, staffById, syncTruck, unseatDriver, type World } from "
 import { tractorOrdersOf, truckValue } from "./dealer.js";
 import { feeCeased, feeTruckRefusal } from "./fees.js";
 import { truckCap } from "./staking.js";
+import { managersBlock } from "./engineLimits.js";
 import { chargeSettlement } from "./settlement.js";
 import { holdsFd, payCompany } from "./solvency.js";
 import { fmtInt } from "./economics.js";
@@ -133,6 +134,8 @@ export function takeLease(w: World, lessee: Company, o: LeaseOffer): string | nu
   const fleet = w.trucksByCompany.get(lessee.id)!;
   const feeLimit = feeTruckRefusal(w, lessee); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
+  const managers = managersBlock(w, lessee, fleet.length + tractorOrdersOf(w, lessee.id).length); // company.engineLimits (off: none)
+  if (managers) return managers;
   if (fleet.length + tractorOrdersOf(w, lessee.id).length >= truckCap(w, lessee, false)) return "the company is at its truck limit";
   const truck = w.trucks[o.truckId - 1]!;
   if (truck.companyId !== o.lessorId || truck.status !== "parked") return "that truck isn't available";

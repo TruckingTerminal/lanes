@@ -2259,6 +2259,15 @@ export const economyConfig = {
     startingGrantFd: 5_000, // §Circular economy — faucets
     // The Miles truck ladder (100/90/80/70/60%, then 50%) is gone (Jeff, 2026-10-29): every wallet is an
     // MC, and a ladder paid splitting a fleet across wallets. Miles are flat per loaded mile.
+    // engineLimits (engine engineLimits.ts): the limits the page's buttons and forms hold are the engine's too, for a
+    // company a person owns. An order that adds a truck, or puts a parked one back on the road, is refused past what the
+    // operations managers on staff cover, a player's used truck counted with the trucks on order; dollars buy nothing but a
+    // small yard in the company's first month, nor a truck before it has one of its own; a used trailer needs a yard past
+    // one a tractor; the only truck is neither sold nor leased out; a sale of FD is `leastSaleFd` or more; a carrier picks its
+    // pay terms once it has a truck of its own, and a brokerage takes no quick pay; a broker order holds `maxOpenLoads` at
+    // most; a facility's sales tax is counted in the cash its price needs; and an account has one carrier. Off (and absent):
+    // each order is checked as it was.
+    ...({ engineLimits: { enabled: false, leastSaleFd: 100, maxOpenLoads: 200 } } as { engineLimits?: { enabled: boolean; leastSaleFd: number; maxOpenLoads: number } }),
   },
 
   // §Points and airdrop

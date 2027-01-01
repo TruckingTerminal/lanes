@@ -8,6 +8,7 @@ import { startCeiling } from "./ceiling.js";
 import { cashOutFee, feeAuctionLanded, feeBridgeHeld, feeFree, feesAtLaunch } from "./fees.js";
 import { proAtLaunch } from "./pro.js";
 import { dayOf } from "./clock.js";
+import { leastSaleBlock } from "./engineLimits.js";
 import { facilitiesOf } from "./demand.js";
 import { returnPoolCashToDepositors } from "./finance.js";
 import { companyAccount } from "./ledger.js";
@@ -332,6 +333,8 @@ export function saleRatesDay(w: World, c: Company): number {
 export function sellFd(w: World, c: Company, fd: number): string | null {
   if (!tokenLive(w)) return "FD isn't on the market yet";
   if (!(fd > 0) || fd > sellableFd(w, c) + 0.01) return "only unlocked FD can be sold";
+  const small = leastSaleBlock(w, c, fd); // company.engineLimits (off: none)
+  if (small) return small;
   if (feeFree(w, c)) return "file your authority first: FD can be sold only once it's filed"; // token.fees
   if (c.onChain) return asError(settleSale(w, c, fd, companyAccount(c.id), "wallet", false));
   if (!w.cfg.token.bridge.enabled) return asError(settleSale(w, c, fd, companyAccount(c.id), "bridge", false));

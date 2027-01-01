@@ -1,8 +1,9 @@
 import type { Equipment, TractorTier } from "@lanes/config";
 import { dayOf } from "./clock.js";
-import { ordersOf } from "./dealer.js";
+import { ordersOf, tractorOrdersOf } from "./dealer.js";
 import { feeTruckRefusal } from "./fees.js";
 import { truckCap } from "./staking.js";
+import { engineLimitsOn, managersBlock } from "./engineLimits.js";
 import { companyAccount } from "./ledger.js";
 import { weeklyMinimumRentFd } from "./economics.js";
 import type { Company, Truck } from "./types.js";
@@ -32,7 +33,11 @@ export function leaseTruck(w: World, c: Company, trailer: Equipment): string | n
   if (!fleet.some((t) => ownsTruck(w, t))) return "you need to own a truck before leasing more"; // assets.leasedInNotOwned
   const feeLimit = feeTruckRefusal(w, c); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
-  if (fleet.length + ordersOf(w, c.id).length >= truckCap(w, c, false)) return "the company is at its truck limit";
+  // company.engineLimits: of what is on order, the tractors count; off, the trailers too.
+  const trucks = fleet.length + (engineLimitsOn(w, c) ? tractorOrdersOf(w, c.id) : ordersOf(w, c.id)).length;
+  const managers = managersBlock(w, c, trucks);
+  if (managers) return managers;
+  if (trucks >= truckCap(w, c, false)) return "the company is at its truck limit";
   if (lessorTrucksOf(w, c.id).length >= rules.maxPerCompany) return "the company is at its lease limit";
   if (w.lessor.out >= w.lessor.fleet) return "the lessor has no trucks left to lease";
   // A lease priced by value: the deposit up front, refunded when the truck goes back.

@@ -9,6 +9,7 @@
  */
 import { addToTruck, assetsLocked } from "./betaLocks.js";
 import { clamp } from "./economics.js";
+import { firstMonthDollarsBlock } from "./engineLimits.js";
 import { companyAccount } from "./ledger.js";
 import { contractAccount } from "./receivables.js";
 import { chargeSalesTax, salesTaxOn } from "./salesTax.js";
@@ -77,6 +78,8 @@ export function buyItem(w: World, c: Company, item: ItemKind, pay: "fd" | "usd",
   const ref = `item:${item}:${c.id}`;
   if (pay === "usd") {
     if (tokenLive(w) || !k.usdWindow.enabled) return "you can't pay in dollars now";
+    const young = firstMonthDollarsBlock(w, c, item); // company.engineLimits (off: none)
+    if (young) return young;
     const usd = itemPriceUsd(w, item);
     if (c.usdSpentBeta + usd > k.usdWindow.capUsdPerMc + 1e-9) return "that's over this season's dollar cap";
     if (usd > c.usd.wallet + 1e-9) return "not enough dollars";
@@ -135,6 +138,8 @@ export function assetPriceUsd(w: World, priceFd: number): number {
 export function payAssetUsd(w: World, c: Company, priceFd: number): string | null {
   const uw = w.cfg.token.catalogue.usdWindow;
   if (tokenLive(w) || !uw.enabled || !uw.assets.enabled || !w.cfg.token.enabled) return "you can't pay in dollars now";
+  const young = firstMonthDollarsBlock(w, c); // company.engineLimits (off: none)
+  if (young) return young;
   const usd = assetPriceUsd(w, priceFd);
   if (uw.assets.capUsdPerMc !== null && c.usdSpentBetaAssets + usd > uw.assets.capUsdPerMc + 1e-9) return "that's over this season's dollar cap";
   if (usd > c.usd.wallet + 1e-9) return "not enough dollars";

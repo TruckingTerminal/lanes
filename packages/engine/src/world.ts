@@ -6,6 +6,7 @@ import { buildSites } from "./sites.js";
 import { PLACE_OF_HUB, placeMiles as netPlaceMiles, placeMilesFast as netPlaceMilesFast, placeRoute as netPlaceRoute, type Feeds, type Network, type Route } from "@lanes/data";
 import { Ledger, companyAccount } from "./ledger.js";
 import { truckCap } from "./staking.js";
+import { accountBlock } from "./engineLimits.js";
 import { newPool } from "./pools.js";
 import { Rng } from "./rng.js";
 import type { BackhaulMark, BrokerEntryState, BrokerWoundUp, BuybackWeek, BrokerageLog, GameEvent, TokenState, Company, Business, DriverClock, EmissionState, Facility, TruckStopSite, FinancePool, FactoringLog, PopulationState, FraudCase, LeaseKind, Listing, Load, ManagerKind, Pool, PoolLine, PurchaseLoan, Receivable, Role, SeasonCloseRecord, Staff, StandingOrder, StandingStats, Trailer, Truck, TruckOrder, Contract, LeaseOffer } from "./types.js";
@@ -812,6 +813,8 @@ export function formCompany(w: World, c: NewCompany): Company {
   if (homeHub < 0) throw new Error(`Unknown hub ${c.homeHubId}`);
   const bad = invalidOrders(w.cfg, c.orders, w.net.hubs);
   if (bad) throw new Error(bad);
+  const taken = accountBlock(w, c); // company.engineLimits: one carrier for an account (off: none)
+  if (taken) throw new Error(taken);
   const day = Math.floor(w.t / w.cfg.time.gameMinutesPerDay);
   const company: Company = {
     id: w.companies.length + 1,

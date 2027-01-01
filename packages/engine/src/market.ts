@@ -8,12 +8,14 @@ import { companyAccount, postedFd } from "./ledger.js";
 import { feeTruckRefusal, feesOn } from "./fees.js";
 import { boughtBasisFd, keepLoanLocked } from "./purchaseLoans.js";
 import type { Listing, Trailer, Truck } from "./types.js";
-import { trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
+import { tractorOrdersOf, trailerPrice, trailerValue, truckValue, trailerOrdersOf } from "./dealer.js";
 import { dealerPrice } from "./dealer.js";
 import { basisLeft, loanOnSale, partsBasisFd, soldParts } from "./betaLocks.js";
 import { handBack, handRigBasis, hook, hookedTrailer, ownedTrailers, scrapTrailer, trailerCap, transferTrailer, unhook } from "./trailers.js";
 import { scrapTractor } from "./assets.js";
+import { ownsTruck } from "./playerLeases.js";
 import { truckCap } from "./staking.js";
+import { engineLimitsOn, managersBlock } from "./engineLimits.js";
 import { attachTruck, cashWith, companyById, detachTruck, lenderHoldsOn, purchaseLoanOn, staffById, truckById, unlockFreePathEarnings, unseatDriver, type World } from "./world.js";
 
 /**
@@ -136,9 +138,15 @@ export function listingBlock(w: World, buyerId: number, listingId: number, extra
   if (l.trailerId) return null;
   const fleet = w.trucksByCompany.get(buyerId)!;
   const npc = fleet.find((t) => t.lease === "npc");
+  // company.engineLimits: one replacement for the leased truck at a time, as for a new one (actions.ts buy_asset).
+  if (npc && engineLimitsOn(w, buyer) && tractorOrdersOf(w, buyerId).some((o) => o.replaceNpcLease)) return "a replacement truck is already on order";
   const feeLimit = feeTruckRefusal(w, buyer, npc !== undefined); // token.fees: the limit before filing (off: none)
   if (feeLimit) return feeLimit;
-  if (!npc && fleet.length >= truckCap(w, buyer, false)) return "the company is at its truck limit";
+  // company.engineLimits: the tractors on order count too, as they do for the orders that buy new or take a lease.
+  const trucks = fleet.length + (engineLimitsOn(w, buyer) ? tractorOrdersOf(w, buyerId).length : 0);
+  const managers = npc ? null : managersBlock(w, buyer, trucks);
+  if (managers) return managers;
+  if (!npc && trucks >= truckCap(w, buyer, false)) return "the company is at its truck limit";
   if (npc && npc.status !== "idle") return "your leased truck has to be idle first";
   const truck = truckById(w, l.truckId);
   // Assets: the rig's own trailer comes with it, so it needs room in the yard.
@@ -239,7 +247,13 @@ export function soldNotice(truckId: number, askFd: number, feeFd: number, netFd:
 function buyTrailerListing(w: World, l: Listing, buyerId: number): string | null {
   const buyer = companyById(w, buyerId);
   const buyerAcct = companyAccount(buyerId);
-  if (ownedTrailers(w, buyer).length + trailerOrdersOf(w, buyerId).length >= trailerCap(w, buyer)) return "no room in the yard";
+  const owned = ownedTrailers(w, buyer).length + trailerOrdersOf(w, buyerId).length;
+  if (owned >= trailerCap(w, buyer)) return "no room in the yard";
+  // company.engineLimits: without a yard, no more trailers than tractors, as for a new one (actions.ts buy_trailer).
+  if (engineLimitsOn(w, buyer) && buyer.yard === "none") {
+    const tractors = w.trucksByCompany.get(buyerId)!.filter((t) => ownsTruck(w, t)).length + tractorOrdersOf(w, buyerId).length;
+    if (owned >= tractors) return "you need a yard for a spare trailer";
+  }
   const tr = w.trailers[l.trailerId - 1]!;
   const fee = l.askFd * w.cfg.usedMarket.feePct;
   const ref = `listing:${l.id}`;
