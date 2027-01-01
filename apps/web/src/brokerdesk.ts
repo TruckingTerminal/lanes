@@ -1,6 +1,8 @@
-import { brokerBooks, companyAccount, crewed, dayOf, placeMiles, postedBondFd, postFloor, vettingBlock, type Company, type Load, type World } from "@lanes/engine";
-import { afterHour, keepNote } from "./books.js";
+import { brokerBooks, comesFreeAt, companyAccount, crewed, dayOf, fallOffFdNow, placeMiles, postedBondFd, postFloor, vettingBlock, type Company, type Load, type VettingTier, type World } from "@lanes/engine";
+import type { Equipment } from "@lanes/config";
+import { afterHour, fallOffPaid, keepNote } from "./books.js";
 import { clearsNearSource } from "./board.js";
+import { tenderReach } from "./brokerrules.js";
 
 /**
  * The broker's desk (ui/panels/Brokerage.tsx Book): what a player's brokerage has covered and lost, read from the world
@@ -63,8 +65,11 @@ export function spreadOf(w: World, l: Load): { shipFd: number; carrierFd: number
   return { shipFd, carrierFd, feeFd, fd: shipFd - carrierFd - feeFd };
 }
 
-/** The fall-off charge if this open load is lost (board.ts giveUp). */
-export const fallOffOf = (w: World, l: Load): number => w.cfg.brokerRisk.fallOffShare * l.shipperRate * l.miles;
+/**
+ * The fall-off charge if this load is lost, as things stand now: the engine's own figure (tenderCover.ts fallOffFdNow,
+ * what board.ts giveUp charges), an open load as lost at its pickup's close, a covered one as its carrier not showing up.
+ */
+export const fallOffOf = (w: World, l: Load): number => fallOffFdNow(w, l);
 
 function readDesk(w: World, c: Company): void {
   const m = memoOf(w, c.id);
@@ -94,7 +99,8 @@ function readDesk(w: World, c: Company): void {
         const r = [...m.results].reverse().find((x) => x.loadId === id && x.kind === "covered");
         if (r) r.undone = true;
       }
-      m.results.push({ loadId: id, t: w.t, kind: "lost", fd: -s.fallOffFd, originPlace: s.originPlace, destPlace: s.destPlace, carrierId: null });
+      // What the ledger took for it (books.ts fallOffPaid); the figure read an hour before where the books don't run.
+      m.results.push({ loadId: id, t: w.t, kind: "lost", fd: -(fallOffPaid(w, id) ?? s.fallOffFd), originPlace: s.originPlace, destPlace: s.destPlace, carrierId: null });
     }
   }
   const keep = w.t - 30 * w.cfg.time.gameMinutesPerDay;
@@ -148,7 +154,7 @@ export function deskMoney(w: World, c: Company): { cashFd: number; toCarriersFd:
   return { cashFd: w.ledger.balance(companyAccount(c.id)), toCarriersFd: ap, fromShippersFd: fromShippers, bondFd: bond, postedFd: posted, roomFd: bond - ap - posted };
 }
 
-/** How near the pickup the trucks are counted: about a short morning's run. */
+/** How near the pickup the free trucks are counted with brokerage.tenderReach off: about a short morning's run. */
 export const NEAR_MI = 150;
 
 /**
@@ -162,6 +168,72 @@ export function freeNear(w: World, l: Load): number {
     if (placeMiles(w, t.place, l.originPlace) <= NEAR_MI) n++;
   }
   return n;
+}
+
+/** The trucks near a load's pickup: free there now, and due there, with how many of the due have a load to deliver first. */
+export interface NearTrucks {
+  free: number;
+  due: number;
+  hauling: number;
+}
+interface Spot {
+  place: number;
+  trucks: { of: Company; free: boolean; hauling: boolean }[];
+}
+/** The trucks by trailer and place, and the counts asked for, for the game minute: every ticket on every draw asks. */
+const nearTrucks = new WeakMap<World, { t: number; spots: Map<Equipment, Map<number, Spot>> | null; counts: Map<string, NearTrucks> }>();
+
+/** One pass over the trucks: each crewed one of a carrier in business, at the place it stands or comes free (tenderCover.ts near's own filter). */
+function spotsOf(w: World): Map<Equipment, Map<number, Spot>> {
+  const by = new Map<Equipment, Map<number, Spot>>();
+  for (const t of w.trucks) {
+    if (t.status === "parked" || t.status === "listed" || t.status === "retired" || !crewed(t)) continue;
+    const of = w.companies[t.companyId - 1];
+    if (!of || of.role !== "carrier" || of.authority.status !== "active" || of.liquidatingSince !== null) continue;
+    const place = comesFreeAt(w, t);
+    let places = by.get(t.trailer);
+    if (!places) by.set(t.trailer, (places = new Map()));
+    let spot = places.get(place);
+    if (!spot) places.set(place, (spot = { place, trucks: [] }));
+    const hauling = t.loadId !== null || t.nextLoadId !== undefined;
+    spot.trucks.push({ of, free: t.status === "idle" && !hauling, hauling });
+  }
+  return by;
+}
+
+/**
+ * The trucks near a load's pickup. With brokerage.tenderReach on, those the shippers' rule counts (engine tenderCover.ts
+ * trucksInReach): the load's trailer, a crew, a carrier in business that `vet` accepts (the load's own vetting, which the
+ * desk's set as the load came), within the rule's miles where it stands or comes free. With it off, the free ones alone
+ * (freeNear). A count of every company's trucks: nothing of any company's prices or books.
+ *
+ * The count is the page's own, from the engine's plain reads. Never the engine's trucksInReach or mayTender: they keep
+ * what they read for the game minute, so a screen that asked first would fix what the board's round then reads, and two
+ * pages of one shared world would part (test/desk-near.test.ts).
+ */
+export function trucksNear(w: World, l: Load, vet: VettingTier = l.vet): NearTrucks {
+  let memo = nearTrucks.get(w);
+  if (!memo || memo.t !== w.t) nearTrucks.set(w, (memo = { t: w.t, spots: null, counts: new Map() }));
+  const key = `${l.originPlace}:${l.equipment}:${vet}`;
+  const known = memo.counts.get(key);
+  if (known) return known;
+  const out: NearTrucks = { free: 0, due: 0, hauling: 0 };
+  const reach = tenderReach(w.cfg);
+  if (!reach) out.free = freeNear(w, l);
+  else {
+    memo.spots ??= spotsOf(w);
+    for (const { place, trucks } of memo.spots.get(l.equipment)?.values() ?? []) {
+      if (placeMiles(w, place, l.originPlace) > reach.miles) continue;
+      for (const t of trucks) {
+        if (vettingBlock(w, t.of, { vet } as Load) !== null) continue;
+        if (t.free) out.free++;
+        else out.due++;
+        if (t.hauling) out.hauling++;
+      }
+    }
+  }
+  memo.counts.set(key, out);
+  return out;
 }
 
 /**

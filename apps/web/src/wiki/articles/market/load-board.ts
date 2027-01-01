@@ -1,3 +1,4 @@
+import { cleanLoads, countWord } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, bars, clock, enginePay, example, fd, fromZero, h2, h3, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
@@ -115,7 +116,9 @@ export default (cfg: EconomyConfig) => {
       table(
         ["Label says", "What it means", "What opens it"],
         [
-          ["Its broker vets", `The poster wants carriers that have been in business for ${v.standard.minAuthorityDays} days.`, "Time. The label gives the date your company reaches that."],
+          cleanLoads(cfg)
+            ? ["Its broker vets", `The poster wants carriers that have delivered ${countWord(cleanLoads(cfg))} loads and haven't released or missed one, or have been in business for ${v.standard.minAuthorityDays} days.`, "Deliveries. The label says how many you have. If you've released or missed a load, you'll have to wait, and the label gives the date."]
+            : ["Its broker vets", `The poster wants carriers that have been in business for ${v.standard.minAuthorityDays} days.`, "Time. The label gives the date your company reaches that."],
           ["Its broker vets strictly", `The poster wants ${v.strict.minAuthorityDays} days in business and ${v.strict.minDelivered} loads delivered.`, "Time, and more loads delivered."],
           ["Local carriers first", "The shipper offers it to carriers based nearby for a round.", "The next round. The label gives the hour."],
           ["A hot load needs a team", "Its window is too tight for one driver's legal hours.", "A team of two drivers in the truck."],

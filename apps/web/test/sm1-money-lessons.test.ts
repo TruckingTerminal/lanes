@@ -1,6 +1,6 @@
 import "./seed.js";
 import { afterEach, describe, expect, it } from "vitest";
-import type { EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { applyAction, companyAccount, dayOf, feeAuthority, feeComebackUsd, feeCreditCover, feeFdFor, feeNextDue, feeState, feeTruckRefusal, feeWeekBill, formCompany, type Action, type Company, type World } from "@lanes/engine";
 import { usdCents } from "../src/copy-sale.js";
 import { fdPay, feeView, noticeState } from "../src/feeview.js";
@@ -98,7 +98,9 @@ describe("the Money course", () => {
       });
     }
     // The figures are the same rules' either way: the world without the fees reads them as they are where they're on.
-    for (const id of FEE_LESSONS) get(id).steps.forEach((_, i) => i > 0 && !(id === "filing-your-authority" && i === 5) && expect(step(id, i + 1, none(GAME_RUN)), `${id} ${i + 1}`).toBe(step(id, i + 1, none(LIVE))));
+    // (Who passes standard vetting is the live levers' in both: a world of the game's companies has the days alone.)
+    const noFees = applyLevers(GAME_RUN, { "fraud.vetting.standard.orCleanLoads": LIVE.fraud.vetting.standard.orCleanLoads });
+    for (const id of FEE_LESSONS) get(id).steps.forEach((_, i) => i > 0 && !(id === "filing-your-authority" && i === 5) && expect(step(id, i + 1, none(noFees)), `${id} ${i + 1}`).toBe(step(id, i + 1, none(LIVE))));
     // The week's costs name the fee's card only where there is one.
     expect(step("the-money-tab", 5, none(LIVE))).toContain("weekly company fee isn't in this list");
     expect(step("the-money-tab", 5, none(GAME_RUN))).not.toContain("company fee");

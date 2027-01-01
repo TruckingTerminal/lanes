@@ -1,3 +1,4 @@
+import { cleanLoads, orLoads } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, days, example, fd, fromZero, h2, inLanes, julia, link, list, num, p, pct, table, term, timeline } from "../../kit.js";
 
@@ -92,7 +93,7 @@ export default (cfg: EconomyConfig) => {
         ],
         `While you're "Not yet rated", your insurance is at ×${num(ins.rating.none, 2)}. When you get a new rating, your insurer rewrites your policy right away.`,
       ),
-      p(`Vetting is how a poster, the company that put a load on the board, checks you out before giving it to you. At standard vetting, your authority has to be at least ${days(v.standard.minAuthorityDays)} old, and you can't have an unsatisfactory rating. Strict vetting asks for ${days(v.strict.minAuthorityDays)}, and you can't have a conditional rating or an alert either (${link("vetting")}).`),
+      p(`Vetting is how a poster, the company that put a load on the board, checks you out before giving it to you. At standard vetting, your authority has to be at least ${days(v.standard.minAuthorityDays)} old${orLoads(cfg, "unless")}${cleanLoads(cfg) ? ". Either way," : ", and"} you can't have an unsatisfactory rating. Strict vetting asks for ${days(v.strict.minAuthorityDays)}, and you can't have a conditional rating or an alert either (${link("vetting")}).`),
 
       h2("Coming back from a bad rating"),
       timeline(

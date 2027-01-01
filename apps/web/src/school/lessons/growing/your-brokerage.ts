@@ -1,3 +1,4 @@
+import { cleanLoads, countWord, fallOffSaid, tenderReach } from "../../../brokerrules.js";
 import { layerOpen, partnerOf } from "@lanes/engine";
 import { ask, fig, flow, go, lesson, right, say, show, wrong, type Ctx } from "../../kit.js";
 
@@ -64,7 +65,8 @@ export const YOUR_BROKERAGE = lesson({
       "broker.vetting",
       (x) => {
         const v = x.cfg.fraud.vetting;
-        return `This sets who can haul your loads. Open means any carrier. Standard means at least ${v.standard.minAuthorityDays} days of authority. Strict means ${v.strict.minAuthorityDays} days, plus ${v.strict.minDelivered} loads delivered or ${v.strict.orAuthorityDays} days in business. Both also check the carrier's record, and Strict is pickier. Stricter is safer, but loads take longer to fill, and one nobody hauls before pickup costs you money.`;
+        const clean = cleanLoads(x.cfg);
+        return `This sets who ${clean ? "hauls" : "can haul"} your loads. Open means any carrier. Standard means ${clean ? "" : "at least "}${v.standard.minAuthorityDays} days of authority${clean ? `, or ${countWord(clean)} loads delivered, with none released or missed` : ""}. Strict means ${v.strict.minAuthorityDays} days, plus ${v.strict.minDelivered} loads delivered or ${v.strict.orAuthorityDays} days in business. ${tenderReach(x.cfg) ? "Stricter is safer, but shippers only offer you a load when a carrier you'd accept has a truck nearby or due there." : "Both also check the carrier's record, and Strict is pickier. Stricter is safer, but loads take longer to fill, and one nobody hauls before pickup costs you money."}`;
       },
       {
         open: go.to("broker.vetting"),
@@ -77,7 +79,7 @@ export const YOUR_BROKERAGE = lesson({
     }),
     say(
       (x) =>
-        `Three costs don't shrink with your margin. The board takes ${fig.pct(x.cfg.board.posterFeePct)} of what the shipper pays. On about ${fig.pct(x.cfg.brokerRisk.defaultRate)} of loads, more in a slump, the shipper never pays, and you still owe your carrier. A load nobody hauls before pickup costs you ${fig.pct(x.cfg.brokerRisk.fallOffShare)} of what the shipper would have paid. Set your price for the bad weeks.`,
+        `Three costs don't shrink with your margin. The board takes ${fig.pct(x.cfg.board.posterFeePct)} of what the shipper pays. On about ${fig.pct(x.cfg.brokerRisk.defaultRate)} of loads, more in a slump, the shipper never pays, and you still owe your carrier. A load nobody hauls before pickup costs you ${fallOffSaid(x.cfg)} of what the shipper would have paid. Set your price for the bad weeks.`,
     ),
     ask("You cut your margin very thin to win more tenders. What stays the same no matter how thin it gets?", [
       right("The board's fee, and the loads shippers never pay for.", "Right. If your margin is smaller than the board's fee, you lose money on any load a carrier takes at its ceiling. And that's before a single shipper stops paying."),

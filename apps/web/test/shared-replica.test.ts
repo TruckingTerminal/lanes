@@ -1,5 +1,6 @@
 import "./seed.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { applyLevers } from "@lanes/config";
 import { creditScore, encodeWorld, type GameEvent, type World } from "@lanes/engine";
 import { cutExtras, RH0, rollHash, type CutExtras } from "../src/cuts.js";
 import { RULESET } from "../src/game.js";
@@ -231,7 +232,11 @@ describe("what a replica doesn't take", () => {
     const no = (reason: string) => ({ k: "order", ok: false, reason });
     expect(r.apply(order(1, "pl-a", { type: "wait" }))).toEqual(no("you don't have a company yet"));
     expect(r.apply(order(2, "pl-a", { ...join, hub: "NOPE" }))).toEqual(no("a company can't start in that city"));
+    // A city the map hasn't opened: the live levers open them all since 2026-12-30, so this one order is read with four open.
+    const live = r.w.cfg;
+    r.w.cfg = applyLevers(live, { "freight.openMap.enabled": true, "freight.localFreight.enabled": false });
     expect(r.apply(order(3, "pl-a", { ...join, hub: "LAX" }))).toMatchObject({ ok: false, reason: expect.stringContaining("isn't open yet") });
+    r.w.cfg = live;
     expect(r.companies.size).toBe(0);
     expect(r.apply(order(4, "pl-a", join))).toEqual({ k: "order", ok: true, joined: 1 });
     expect(r.carrier("pl-a")).toBe(r.w.companies[0]);

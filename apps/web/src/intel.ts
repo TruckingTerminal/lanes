@@ -1,5 +1,6 @@
 import type { Equipment } from "@lanes/config";
 import { creditBand, creditScore, operatingTrucks, purchaseTerms, ratingLabel, vettingBlock, type Company, type Load, type World } from "@lanes/engine";
+import { ownReason } from "./brokerrules.js";
 import { isHuman } from "./game.js";
 
 /**
@@ -107,7 +108,7 @@ export function ownCosts(w: World, c: Company): { credit: { down: number; weekly
   const probe = (vet: 1 | 2) => vettingBlock(w, c, { vet } as Load);
   const standard = probe(1);
   const strict = probe(2);
-  const vetting = standard ? { tier: "standard" as const, reason: standard } : strict ? { tier: "strict" as const, reason: strict } : null;
+  const vetting = standard ? { tier: "standard" as const, reason: ownReason(standard) } : strict ? { tier: "strict" as const, reason: strict } : null;
   const ins = w.cfg.insurance;
   const s = c.safety;
   const premiumOver = (ins.rating[s.rating] / ins.rating.satisfactory) * (1 + ins.perAlert * s.alerts.length) * (1 + s.insuranceSurcharge) - 1;

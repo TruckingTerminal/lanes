@@ -642,6 +642,7 @@ export function watchBooks(w: World, from: BooksState | null = null): void {
         const fd = Math.round(amountFd * 100) / 100;
         if (from.startsWith("co:")) note(w, from, to, fd, ref, false);
         if (to.startsWith("co:")) note(w, to, from, fd, ref, true);
+        if (to === "sink:broker_falloff" && ref.startsWith("load:")) noteFallOff(w, Number(ref.slice(5)), fd);
       } catch (e) {
         console.error(e);
       }
@@ -667,6 +668,17 @@ export function watchBooks(w: World, from: BooksState | null = null): void {
  * its own). Page state only: nothing here is written to the world.
  */
 const HOUR_HOOKS: ((w: World) => void)[] = [];
+
+/** The fall-off charges the ledger took since the last hour's hooks ran, by load (board.ts giveUp); emptied once they have. */
+const FALL_OFFS = new WeakMap<World, Map<number, number>>();
+function noteFallOff(w: World, loadId: number, fd: number): void {
+  let m = FALL_OFFS.get(w);
+  if (!m) FALL_OFFS.set(w, (m = new Map()));
+  m.set(loadId, (m.get(loadId) ?? 0) + fd);
+}
+/** What a lost load's broker was charged this hour, or undefined where none was. For an hour's hooks (afterHour). */
+export const fallOffPaid = (w: World, loadId: number): number | undefined => FALL_OFFS.get(w)?.get(loadId);
+
 export const afterHour = (f: (w: World) => void): void => {
   if (!HOUR_HOOKS.includes(f)) HOUR_HOOKS.push(f);
 };
@@ -680,6 +692,7 @@ export function booksAfterHour(w: World): void {
       console.error(e);
     }
   }
+  FALL_OFFS.get(w)?.clear();
   const wb = BOOKS.get(w);
   if (!wb) return;
   try {

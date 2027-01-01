@@ -1,3 +1,4 @@
+import { cleanLoads, countWord } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { weeklyMinimumRentFd } from "@lanes/engine";
 import { FEES } from "../../../copy-fees.js";
@@ -162,7 +163,7 @@ export default (cfg: EconomyConfig) => {
               `<b>Its old safety record counts for ${days(lookback)} more</b> wherever it was worse than the new one.`,
             ]
           : [`Its safety and delivery records start fresh.`]),
-        `<b>Its authority's age starts over,</b> and the closing stays on its record as a revoked authority. Brokers that vet carriers look at both. Some won't load an authority that's less than ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old, and the strictest won't load one that was revoked in the last ${days(cfg.fraud.vetting.strict.revokedLookbackDays)} (${link("vetting")}).`,
+        `<b>Its authority's age starts over,</b> and the closing stays on its record as a revoked authority. Brokers that vet carriers look at both. Some won't load an authority that's less than ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old${cleanLoads(cfg) ? ` until the company has delivered ${countWord(cleanLoads(cfg))} loads since it came back and hasn't released or missed one` : ""}, and the strictest won't load one that was revoked in the last ${days(cfg.fraud.vetting.strict.revokedLookbackDays)} (${link("vetting")}).`,
         `<b>Its ${term("standing")}</b> with every market's shippers starts over.`,
         ...(cfg.token.exchange.allowance.enabled ? [`<b>Its ${term("haul-odometer")} and ${term("selling-allowance", "allowance")} are kept,</b> but it still can't sell until you file.`] : []),
       ]),

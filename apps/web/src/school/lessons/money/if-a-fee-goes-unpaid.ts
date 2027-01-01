@@ -1,3 +1,4 @@
+import { cleanLoads, countWord } from "../../../brokerrules.js";
 import { pctOf } from "../../../feeview.js";
 import { billDays, comebackUsd, comebackWait, weekBillUsd } from "../../../wiki/feefacts.js";
 import type { Ctx } from "../../kit.js";
@@ -45,7 +46,8 @@ export const IF_A_FEE_GOES_UNPAID = lesson({
     say((x) => `Closing can't be undone. The company loses its authority, yard, businesses and facilities. Its trucks and trailers are sold, its staff is let go, and its contracts end. A brokerage of yours closes too. Enough to pay the invoices it owes is held back. The rest is forfeited: ${fig.pct(fees(x).forfeitBurnShare)} is burned, and what's left goes to the haulers' pot.`),
     say((x) => {
       const v = x.cfg.fraud.vetting;
-      return `You keep your wallet's dollars, the company's lending pool deposits, its name and its way back. The company still owes what it owed. The close goes on its record, and its authority starts over. Brokers who vet turn it down for its first ${fig.n(v.standard.minAuthorityDays)} game days back. The strictest wait until at least ${fig.n(v.strict.revokedLookbackDays)} game days after the close.`;
+      const n = cleanLoads(x.cfg);
+      return `${n ? "You keep your wallet's dollars. The company keeps its name and lending pool deposits, and still owes its debts. Its authority starts over, so brokers" : "You keep your wallet's dollars, the company's lending pool deposits, its name and its way back. The company still owes what it owed. The close goes on its record, and its authority starts over. Brokers"} who vet turn it down for its first ${fig.n(v.standard.minAuthorityDays)} game days back${n ? `, or until it delivers ${countWord(n)} loads with none released or missed` : ""}. The strictest brokers wait ${n ? "" : "until "}at least ${fig.n(v.strict.revokedLookbackDays)} game days after the close.`;
     }),
     show("fees.comeBack", (x) => `To come back, you pay for the weeks you missed, plus ${pctOf(fees(x).interestPctMonth)} interest for each real month. For ${fig.n(fees(x).liquidateAfterWeeks)} weeks of a small company, that's about ${feeToday(x, back(x))}. The company comes back with a leased truck, and its authority isn't filed.`, {
       open: go.to("fees.comeBack"),

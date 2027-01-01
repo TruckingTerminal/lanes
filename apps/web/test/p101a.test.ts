@@ -4,6 +4,7 @@ import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { companyAccount, raiseCeiling, urgencyStep, type Company, type Load } from "@lanes/engine";
 import { fallOffOf, ticketOf } from "../src/brokerdesk.js";
+import { fallOffVaries } from "../src/brokerrules.js";
 import { DESK } from "../src/copy-broker.js";
 import { OFFICE } from "../src/copy-office.js";
 import { PENDING } from "../src/copy-pending.js";
@@ -84,7 +85,7 @@ describe("a brokerage's posted load", () => {
     const ask = ticketOf(g.w, load).askPerMi;
     Object.assign(load, { shipperRate: ask * 0.8, spotShipperRate: ask * 0.8, ceiling: ask * 0.7, bookNow: ask * 0.7 });
     await book((at) => {
-      expect(at.textContent).toContain(DESK.stays(fd(fallOffOf(g.w, load))));
+      expect(at.textContent).toContain(DESK.stays(fd(fallOffOf(g.w, load)), fallOffVaries(g.w.cfg)));
       expect(at.textContent).toContain("The pay won't go up.");
       expect(at.textContent).not.toMatch(/goes up|raise/);
     });

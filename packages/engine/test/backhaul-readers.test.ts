@@ -220,11 +220,13 @@ describe("the readers against the bid loop on the live levers, the backhaul rule
   // Each way's least checks: with every city open and the freight spread over them, the companies' trucks are read idle less often,
   // and none of them has a load the rule takes beside one that clears the floor.
   const LEAST = { bids: { [WAYS[0][0]]: 400, [WAYS[1][0]]: 100 }, looks: { [WAYS[0][0]]: 50, [WAYS[1][0]]: 30 }, noted: { [WAYS[0][0]]: 1, [WAYS[1][0]]: 0 } };
+  // With every city open, two more days, for as many checks: hot loads go to the carriers with clean loads there since 2026-12-30.
+  const DAYS = { [WAYS[0][0]]: 20, [WAYS[1][0]]: 22 };
 
   it.each(WAYS)(
-    "%s: the cheap way out ticked, four owner-operators at the open starters, six seeds, 20 days: no miss; the loop bids by the rule, and notes the rule's price on a load it holds for one over the ordinary floor",
+    "%s: the cheap way out ticked, four owner-operators at the open starters, six seeds, 20 days or 22: no miss; the loop bids by the rule, and notes the rule's price on a load it holds for one over the ordinary floor",
     (way, levers) => {
-      const r = play(liveWith(levers), SEEDS, 20, OPEN_STARTERS, CHEAP_RULES);
+      const r = play(liveWith(levers), SEEDS, DAYS[way]!, OPEN_STARTERS, CHEAP_RULES);
       expect(r.misses).toEqual([]);
       expect(r.bidChecks).toBeGreaterThan(LEAST.bids[way]!);
       expect(r.lookChecks).toBeGreaterThan(LEAST.looks[way]!);
@@ -237,7 +239,7 @@ describe("the readers against the bid loop on the live levers, the backhaul rule
   it.each(WAYS)(
     "%s: the cheap way out not ticked (the rule does not bind a person's company then), the same world: no miss, and no answer carries the rule",
     (way, levers) => {
-      const r = play(liveWith(levers), SEEDS, 20, OPEN_STARTERS, LOOK_RULES);
+      const r = play(liveWith(levers), SEEDS, DAYS[way]!, OPEN_STARTERS, LOOK_RULES);
       expect(r.misses).toEqual([]);
       expect(r.bidChecks).toBeGreaterThan(LEAST.bids[way]!);
       expect(r.lookChecks).toBeGreaterThan(LEAST.looks[way]!);

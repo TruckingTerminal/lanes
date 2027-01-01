@@ -1,3 +1,4 @@
+import { cleanLoads, orLoads } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, enginePay, example, fd, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term, timeline } from "../../kit.js";
 
@@ -82,7 +83,7 @@ export default (cfg: EconomyConfig) => {
       h3("Who can carry one", "who-may-carry-one"),
       list([
         `<b>A team truck.</b> In LANES, a truck with one driver can't book a hot load while your company runs legal hours. The board says, "A hot load needs a team."`,
-        `<b>A vetted company.</b> Hot loads need at least standard vetting. Your authority has to be at least ${num(cfg.fraud.vetting.standard.minAuthorityDays)} days old, with no open cargo claim and no unsatisfactory safety rating (${link("vetting")}).`,
+        `<b>A vetted company.</b> Hot loads need at least standard vetting. Your authority has to be at least ${num(cfg.fraud.vetting.standard.minAuthorityDays)} days old${orLoads(cfg, "unless")}${cleanLoads(cfg) ? ". You also can't have an open cargo claim or an unsatisfactory safety rating" : ", with no open cargo claim and no unsatisfactory safety rating"} (${link("vetting")}).`,
         `<b>More to lose.</b> The cargo on a hot load is worth more than the same goods on an ordinary load, so a theft or a claim costs you more (${link("cargo-theft-today")}).`,
       ]),
 

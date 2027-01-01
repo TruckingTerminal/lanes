@@ -1,3 +1,4 @@
+import { cleanLoads, countWord } from "../../../brokerrules.js";
 import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, flow, go, lesson, right, say, show, timeline, wrong, type Ctx } from "../../kit.js";
 
@@ -36,19 +37,20 @@ export const BROKERS_AND_VETTING = lesson({
     ),
     show(["sheet.poster", "sheet.shipper"], "Inside the Shipper section, press the poster's name to open their card. It tells you who they are and how they treat the carriers they hire. Every load that a company posts has one.", {
       open: go.to("sheet.poster"),
-      notHere: "This would be the poster's card, inside a load's Shipper section. None of your trucks can take a load posted by a company right now. Either they're busy, or your company is too new. In the first weeks, most brokers' vetting keeps you off their loads. Come back to this step later.",
+      notHere: (x) => `This would be the poster's card, inside a load's Shipper section. None of your trucks can take a load posted by a company right now. ${cleanLoads(x.cfg) ? `They may be busy, or there may be no such load near them. Most brokers also want to see ${countWord(cleanLoads(x.cfg))} delivered loads first.` : "Either they're busy, or your company is too new. In the first weeks, most brokers' vetting keeps you off their loads."} Come back to this step later.`,
       mood: "point",
     }),
     say(
       (x) => {
         const v = x.cfg.fraud.vetting;
-        return `Not every poster will give a load to every carrier. Open means anyone. Standard means at least ${fig.n(v.standard.minAuthorityDays)} days of authority, no open cargo claim and no unsatisfactory safety rating. Strict means ${fig.n(v.strict.minAuthorityDays)} days, plus either ${fig.n(v.strict.minDelivered)} loads delivered or ${fig.n(v.strict.orAuthorityDays)} days in business, and a clean record too.`;
+        const clean = cleanLoads(x.cfg);
+        return `Not every poster will give a load to every carrier. Open means anyone. ${clean ? `Standard means ${fig.n(v.standard.minAuthorityDays)} days of authority, or ${countWord(clean)} loads delivered, with none released or missed. Strict means ${fig.n(v.strict.minAuthorityDays)} days, plus either ${fig.n(v.strict.minDelivered)} loads delivered or ${fig.n(v.strict.orAuthorityDays)} days in business. Both want a clean record too.` : `Standard means at least ${fig.n(v.standard.minAuthorityDays)} days of authority, no open cargo claim and no unsatisfactory safety rating. Strict means ${fig.n(v.strict.minAuthorityDays)} days, plus either ${fig.n(v.strict.minDelivered)} loads delivered or ${fig.n(v.strict.orAuthorityDays)} days in business, and a clean record too.`}`;
       },
       {
         picture: timeline(
           [
             { at: 0, label: "Open" },
-            { at: (x) => x.cfg.fraud.vetting.standard.minAuthorityDays, label: "Standard" },
+            { at: (x) => x.cfg.fraud.vetting.standard.minAuthorityDays, label: (x) => (cleanLoads(x.cfg) ? "Standard, at the latest" : "Standard") },
             { at: (x) => x.cfg.fraud.vetting.strict.minAuthorityDays, label: "Strict" },
             { at: (x) => x.cfg.fraud.vetting.strict.orAuthorityDays, label: "Strict, any count" },
           ],
@@ -65,15 +67,15 @@ export const BROKERS_AND_VETTING = lesson({
         return `Loads that shippers post themselves are open, except hot loads, the urgent ones, which need at least standard. ${brokers} While you have an open cargo claim or an unsatisfactory safety rating, you can't take on any new standard or strict load.`;
       },
     ),
-    show("sheet.shipper", "The Shipper section also shows the poster's vetting, and whether the load counts toward your standing with that market. If you can't take a load yet, its card tells you why. It gives the date your authority will be old enough, or how many loads a strict poster wants and how many you have.", {
+    show("sheet.shipper", (x) => `The Shipper section also shows the poster's vetting, and whether the load counts toward your standing with that market. If you can't take a load yet, its card tells you why. It ${cleanLoads(x.cfg) ? "says how many loads the poster wants and how many you have, or the date your authority will be old enough" : "gives the date your authority will be old enough, or how many loads a strict poster wants and how many you have"}.`, {
       open: go.to("sheet.shipper"),
       notHere: "This would be the Shipper section on a load's sheet. None of your trucks can take a load right now, so there's no sheet to open. Come back when a truck is free.",
     }),
-    say("Everyone starts out on the open loads, so don't take it personally. Use the first month to learn the roads and deliver on time while more loads open up. You can't hurry the calendar, but you can hurry the number of loads, so start on day one. Your dispatcher never bids on a load your company can't take.", { mood: "laugh" }),
+    say((x) => cleanLoads(x.cfg) ? `Everyone starts out on the open loads, so don't take it personally. Deliver your first ${countWord(cleanLoads(x.cfg))} and the standard loads open up too. But if you release a load you booked or miss its pickup in your first ${x.cfg.fraud.vetting.standard.minAuthorityDays} days, you'll wait those days out. Your dispatcher never bids on a load your company can't take.` : "Everyone starts out on the open loads, so don't take it personally. Use the first month to learn the roads and deliver on time while more loads open up. You can't hurry the calendar, but you can hurry the number of loads, so start on day one. Your dispatcher never bids on a load your company can't take.", { mood: "laugh" }),
     ask("It's day 10 for your company, and the best load on the board is from a strict broker. Why can't you book it?", [
       right(
         (x) => `Strict means ${fig.n(x.cfg.fraud.vetting.strict.minAuthorityDays)} days of authority and a record of loads.`,
-        "Right. Time and deliveries will open it up. Until then you have the open loads, and that's where you build your record.",
+        "Right. Time and deliveries will open it up. Until then you have the other loads, and that's where you build your record.",
       ),
       wrong("The broker doesn't like the look of my trucks.", "It's nothing personal. Vetting only looks at how old your authority is and what's on your record. Give it time and loads."),
       wrong("Brokers only give loads to companies they own.", "No, a broker gives loads to any carrier its vetting allows. Strict wants a record you haven't had time to build yet."),

@@ -1,3 +1,4 @@
+import { countWord, type NewCarrier } from "./brokerrules.js";
 import { HAUL } from "./copy-haul.js";
 import { withGrammar } from "./format.js";
 
@@ -752,8 +753,8 @@ export const PENDING = withGrammar({
   // Client batch 8b items 31 and 62 (the director's K; the middleman's 90% margin): under the margin field (step 3 and
   // the standing order), before it's saved, the margin in figures and against the market, from the world's own loads at
   // the brokerage's hub. `marginUnder` when the pay it posts at sits under what loads like them clear at there.
-  marginFacts: (margin: string, carrier: string, perLoad: string, lo: string, hi: string, feeLo: string, feeHi: string) =>
-    `At ${margin}, carriers see ${carrier} of the shipper's rate, about ${perLoad} FD a load. Brokers here take ${lo}–${hi}. Loads that no carrier takes fall off the board, and each one costs you a fall-off fee (${feeLo}–${feeHi} FD on recent loads).`,
+  marginFacts: (margin: string, carrier: string, perLoad: string, lo: string, hi: string, feeLo: string, feeHi: string, moves = false) =>
+    `At ${margin}, carriers see ${carrier} of the shipper's rate, about ${perLoad} FD a load. Brokers here take ${lo}–${hi}. Loads that no carrier takes fall off the board, and each one costs you a fall-off fee (${feeLo}–${feeHi} FD on ${moves ? "recent loads, as things stand today" : "recent loads"}).`,
   marginUnder: (post: string, clears: string) => `At this margin, your loads post near ${post}/mi. Loads like them clear at ${clears}/mi here, so few carriers will take yours.`,
   // Client batch 8b item 33 (the middleman: "See what brokers earned last month" listed every broker as "#1" with no
   // figure): on each row when the list is sorted by the month, what the company kept in its last closed month; and over
@@ -2344,9 +2345,10 @@ export const PENDING = withGrammar({
   // which no first-year company reaches, so the line leaves it out.
   // `people`: a world of people's companies (population.humansOnly), where the game runs no broker and the loads that vet are
   // hot loads, vetted by their shippers, and freight a player posts with vetting set; the line says the loads vet.
-  stuckVet: (truck: number, place: string, held: number, kind: "standard" | "strictDate" | "strict", days: number, loads: number, d: number, l: number, date: string, people = false) =>
+  // `nc`: standard vetting's other way in, loads delivered (brokerrules.ts newCarrier); shut once a booked load wasn't hauled.
+  stuckVet: (truck: number, place: string, held: number, kind: "standard" | "strictDate" | "strict", days: number, loads: number, d: number, l: number, date: string, people = false, nc: NewCarrier | null = null) =>
     `Truck ${truck} is idle at ${place}. ${people ? (held === 1 ? "1 load near here vets its carrier" : `${held} loads near here vet their carriers`) : held === 1 ? "1 load near here is from a broker that vets" : `${held} loads near here are from brokers that vet`}${kind === "standard" ? "" : " strictly"}. ${
-      kind === "strict" ? `You need ${days} days in business and ${loads} loads delivered, and you have ${d} ${d === 1 ? "day" : "days"} and ${l} ${l === 1 ? "load" : "loads"}.` : `You need ${days} days in business, and you reach that on ${date}.`
+      kind === "strict" ? `You need ${days} days in business and ${loads} loads delivered, and you have ${d} ${d === 1 ? "day" : "days"} and ${l} ${l === 1 ? "load" : "loads"}.` : kind === "standard" && nc && !nc.missed ? `You need ${countWord(nc.need)} loads delivered, and you have ${nc.have}. Or you can wait: you reach ${days} days in business on ${date}.` : `You need ${days} days in business, and you reach that on ${date}.${kind === "standard" && nc ? " Delivering loads won't get you in sooner, because you've released or missed one." : ""}`
     }`,
   // Page batch P16, item 4: under that heading on the wall card (ui/panels/Fleet.tsx IdleAlerts), the ways the card itself
   // shows: `farther`, a load farther out the owner may Book now (the card's wallFarther line, or a Book now way among its

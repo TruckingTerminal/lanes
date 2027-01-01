@@ -29,9 +29,10 @@ export const DESK = withGrammar({
   warnBondGo: "Post more bond",
   warnCash: (due: string, by: string, have: string) => `You owe carriers ${due} FD by ${by}. Your cash plus what shippers pay you by then comes to ${have} FD. If you're short, your bond pays the rest.`,
   warnCashGo: "Money",
-  warnOffer: (lane: string, ask: string, post: string) => `${lane}: no truck is free near the pickup, and trucks ask ${ask}/mi while you'd pay ${post}. If you post it, you could lose it.`,
+  /** `reach`: the desk counts the trucks due there too (brokerdesk.ts trucksNear), and none is. */
+  warnOffer: (lane: string, ask: string, post: string, reach = false) => `${lane}: ${reach ? "no truck is near the pickup and none is due there" : "no truck is free near the pickup"}, and trucks ask ${ask}/mi while you'd pay ${post}. If you post it, you could lose it.`,
   warnOfferGo: "Decline it",
-  warnClosing: (lane: string, closes: string, fee: string) => `${lane}: no carrier yet, and pickup closes ${closes}. If you lose it, it costs you ${fee} FD.`,
+  warnClosing: (lane: string, closes: string, fee: string, moves = false) => `${lane}: no carrier yet, and pickup closes ${closes}. If you lose it, it costs you ${moves ? "about " : ""}${fee} FD.`,
   warnClosingGo: "See it",
   // Tickets.
   offerHead: "To decide",
@@ -54,19 +55,33 @@ export const DESK = withGrammar({
     return refused ? `${head}. Your carrier passed it to you, so you can't decline it. It posts when the hold ends.` : `${head}, so no other player's carrier can take it. Your carrier passed it to you, so you can't decline it.`;
   },
   near: (n: number) => (n === 0 ? "No truck free near the pickup" : `${n} trucks free near the pickup`),
+  /**
+   * With tenderReach on: the trucks this load's vetting accepts that are free near the pickup, and those that come free
+   * there later (brokerdesk.ts trucksNear). `hauling`: the due ones with a load to deliver first. The rule sets no time.
+   */
+  nearDue: (free: number, due: number, hauling: number) =>
+    free > 0
+      ? `${free} trucks free near the pickup${due > 0 ? `, ${due} more due there` : ""}`
+      : due > 0
+        ? `No truck free there yet. ${due === 1 ? "1 is" : `${due} are`} due${hauling === due ? (due === 1 ? " after it delivers" : " after they deliver") : " there"}.`
+        : "No truck near the pickup, and none due.",
   decideIn: (h: string) => `Decide in ${h}`,
   lostIn: (h: string) => `Lost in ${h}`,
   under: "This is less than trucks are asking, and the pay won't go up after you post it. You could lose the load.",
   // Why nobody takes a load: vetting no carrier passes yet (brokerdesk.ts vetShutsAll), a hot load's window (a team's).
-  vetShut: (tier: string) => `No carrier here passes ${tier} vetting yet, because every authority is too new. This load waits until one does. To let anyone haul the loads you post next, pick Open under Carriers.`,
+  // `noOffers`: shippers offer a load only where a truck the vetting lets take it is near (tenderReach).
+  vetShut: (tier: string) => `No carrier here passes ${tier} vetting yet. This load waits until one does. To let anyone haul the loads you post next, pick Open under Carriers.`,
   hotTeam: "This one's hot. Only a team can deliver it on time and stay legal, so a solo driver can't take it.",
-  vetShutTier: "No carrier here passes this yet, because every authority is too new. Loads vetted this way will wait. Open lets anyone haul.",
+  vetShutTier: (tier: string, noOffers = false) => `No carrier here passes ${tier} vetting yet. ${noOffers ? "Until one does, shippers won't offer you any loads." : "Loads vetted this way will wait."} Open lets anyone haul.`,
+  /** Under the vetting choices with tenderReach on: what the choice does to the loads offered (brokerrules.ts). */
+  vetOffers: (miles: number) => `Shippers only offer you a load when a truck with the right trailer is within ${miles} miles of the pickup, or will be once it delivers. Your vetting has to let that truck's carrier haul for you, so tighter vetting can mean fewer offers.`,
   // A posted load's pay stays as posted (engine windows.ts urgencyStep); lost at its pickup's close, it costs `fd` (board.ts giveUp).
-  stays: (fd: string) => `The pay won't go up. If no truck takes it in time, it costs you ${fd} FD.`,
+  // `moves`: the charge follows how much of the pickup city's freight gets hauled (brokerage.fallOffByCity), so it is today's.
+  stays: (fd: string, moves = false) => `The pay won't go up. If no truck takes it in time, it costs you ${moves ? "about " : ""}${fd} FD.`,
   postAt: (pct: string) => `Post at ${pct}`,
   marginLabel: (pct: string) => `Margin ${pct}`,
   details: "Fees and terms",
-  fallOff: (fd: string) => `Lost loads cost ${fd} FD`,
+  fallOff: (fd: string, moves = false) => (moves ? `If no truck takes it, it costs you about ${fd} FD` : `Lost loads cost ${fd} FD`),
   noneInReach: (carrier: string) => `${carrier} has no free truck near these pickups, so Tender is off for now.`,
   someInReach: (carrier: string, n: number) => `${carrier} can reach ${n === 1 ? "one of these pickups" : `${n} of these pickups`}, so Tender shows only there.`,
   noneOnBoard: "Nothing on the board.",
@@ -102,7 +117,7 @@ export const DESK = withGrammar({
   moving: "Moving money",
   movingLine: (pct: string, fd: string) => `${pct} each way · ${fd} FD on this`,
   risk: "Risk",
-  riskLine: (pct: string) => `If no truck takes a load, it costs you ${pct} of its pay. You pay your carriers even when a shipper doesn't pay you.`,
+  riskLine: (share: string) => `If no truck takes a load, it costs you ${share} of its pay. You pay your carriers even when a shipper doesn't pay you.`,
   amountField: (carrier: string) => `From ${carrier}`,
   after: (carrier: string, cFd: string, broker: string, bFd: string) => `${carrier} keeps ${cFd} · ${broker} starts with ${bFd}, including the bond`,
   fine: "Name, terms and fine print",

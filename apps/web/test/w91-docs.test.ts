@@ -67,8 +67,8 @@ function busiestByEngine<T extends { id: string }>(cfg: EconomyConfig, among: re
 
 describe("the switch as the live config has it", () => {
   it("is the world of people's companies, and GAME_RUN the world before it", () => {
-    expect([GAME_CONFIG.population.dial.enabled, GAME_CONFIG.population.humansOnly.enabled, GAME_CONFIG.freight.openMap.enabled, GAME_CONFIG.dispatcher.backhaul?.enabled, GAME_CONFIG.dispatcher.limits.cashFloor?.enabled]).toEqual([false, true, true, true, true]);
-    expect([GAME_RUN.population.dial.enabled, GAME_RUN.population.humansOnly.enabled, GAME_RUN.freight.openMap.enabled, GAME_RUN.dispatcher.backhaul?.enabled, GAME_RUN.dispatcher.limits.cashFloor?.enabled]).toEqual([true, false, false, false, false]);
+    expect([GAME_CONFIG.population.dial.enabled, GAME_CONFIG.population.humansOnly.enabled, GAME_CONFIG.freight.openMap.enabled, GAME_CONFIG.freight.localFreight?.enabled, GAME_CONFIG.dispatcher.backhaul?.enabled, GAME_CONFIG.dispatcher.limits.cashFloor?.enabled]).toEqual([false, true, false, true, true, true]);
+    expect([GAME_RUN.population.dial.enabled, GAME_RUN.population.humansOnly.enabled, GAME_RUN.freight.openMap.enabled, GAME_RUN.freight.localFreight?.enabled, GAME_RUN.dispatcher.backhaul?.enabled, GAME_RUN.dispatcher.limits.cashFloor?.enabled]).toEqual([true, false, false, false, false, false]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { cleanLoads, countWord, tenderReach } from "../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { type GuidePage, n, p, pct, see, table, ul } from "./util.js";
 
@@ -103,15 +104,15 @@ export function safetyPages(cfg: EconomyConfig): GuidePage[] {
           ["Tier", "Requires"],
           [
             ["Open", "Anyone"],
-            ["Standard", `Authority at least ${v.standard.minAuthorityDays} days old, no open claims, not rated unsatisfactory`],
-            ["Strict", `All of the above, plus at least ${v.strict.minAuthorityDays} days and ${v.strict.minDelivered} loads delivered (or a year old), no conditional rating or alerts, no revocation in the past year; tracking on the load`],
+            ["Standard", cleanLoads(cfg) ? `Authority at least ${v.standard.minAuthorityDays} days old, or ${countWord(cleanLoads(cfg))} loads delivered, with none released or missed. No open claims, not rated unsatisfactory` : `Authority at least ${v.standard.minAuthorityDays} days old, no open claims, not rated unsatisfactory`],
+            ["Strict", `${cleanLoads(cfg) ? "No open claims, not rated unsatisfactory" : "All of the above"}, plus at least ${v.strict.minAuthorityDays} days and ${v.strict.minDelivered} loads delivered (or a year old), no conditional rating or alerts, no revocation in the past year; tracking on the load`],
           ],
         ) +
-        p(`Hot loads are at least standard. A new carrier starts on open freight and works its way up. Open freight draws more bidders, so it usually goes for less.`) +
+        p(`Hot loads are at least standard. A new carrier starts on open freight and works its way up.${cleanLoads(cfg) ? ` A late delivery still counts toward the ${countWord(cleanLoads(cfg))}. If you release a load you booked or miss its pickup, you'll have to wait out the ${v.standard.minAuthorityDays} days.` : ""} Open freight draws more bidders, so it usually goes for less.`) +
         // A world of people's companies opens with every authority new (a test world's stand-ins too): until the first
         // reach the standard days, a standard or strict load, a hot one included, has no carrier that may take it.
         (cfg.population.humansOnly?.enabled === true
-          ? p(`In a world that has just opened, every carrier's authority is new. Until the first ones reach ${v.standard.minAuthorityDays} days, nobody can take a standard or strict load, including the hot ones, and a brokerage's vetted loads wait for somebody who can. A hot load also needs a team, because a solo driver can't make its deadline legally.`)
+          ? p(`In a world that has just opened, every carrier's authority is new. ${cleanLoads(cfg) ? `Until the first ones have delivered ${countWord(cleanLoads(cfg))} loads, nobody can take a standard load, including the hot ones, and nobody can take a strict one until they reach ${v.strict.minAuthorityDays} days.${tenderReach(cfg) ? " Shippers don't offer loads to a brokerage whose vetting no carrier nearby passes." : ""}` : `Until the first ones reach ${v.standard.minAuthorityDays} days, nobody can take a standard or strict load, including the hot ones, and a brokerage's vetted loads wait for somebody who can.`} A hot load also needs a team, because a solo driver can't make its deadline legally.`)
           : ""),
     },
   ];

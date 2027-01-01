@@ -1,4 +1,5 @@
 import { economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { countWord, type NewCarrier } from "./brokerrules.js";
 import { opensCityByCity } from "./localfreight.js";
 
 /** The live levers, for lines that get no config (the first-load beats on Loads): the same windows and settlement fee as GAME_CONFIG. */
@@ -80,7 +81,13 @@ export const ANSWER = {
   // Page batch P16, item 4: whose rule it is and in plain words ("days in business", as the wall card says it).
   // Who vets is the load's poster (board.ts vetPoster): its broker, or with none the shipper posting it itself (a hot load).
   bookVetting: (days: number, loads: number, d: number, l: number, who: VetPoster = "broker") => `This load's ${who} vets strictly: you need ${days} days in business and ${loads} loads delivered. You have ${d} ${d === 1 ? "day" : "days"} and ${l} ${l === 1 ? "load" : "loads"}.`,
-  bookVettingStd: (days: number, d: number, who: VetPoster = "broker") => `This load's ${who} wants ${days} days in business. You have ${d}.`,
+  /** `nc`: standard vetting's other way in, loads delivered (brokerrules.ts newCarrier); shut once a load was released or missed. */
+  bookVettingStd: (days: number, d: number, who: VetPoster = "broker", nc: NewCarrier | null = null) =>
+    !nc
+      ? `This load's ${who} wants ${days} days in business. You have ${d}.`
+      : nc.missed
+        ? `This load's ${who} wants ${days} days in business, because you've released or missed a load. You have ${d}.`
+        : `This load's ${who} wants ${countWord(nc.need)} loads delivered, or ${days} days in business. You have ${nc.have} ${nc.have === 1 ? "load" : "loads"} and ${d} ${d === 1 ? "day" : "days"}.`,
   ceiling: (ceiling: string) => `That's above the ceiling. This shipper pays ${ceiling}/mi at most.`,
   lease: (make: string, hub: string, deposit: string) => `You leased a ${make} at ${hub} for a ${deposit} FD deposit. It's on the Truck tab.`,
   leaseDeposit: (fd: string, have: string) => `Deposit: ${fd} FD. You have ${have}.`,
@@ -104,7 +111,12 @@ export const ANSWER = {
 export const WALL = {
   // Page batch P16, item 4: the board's chips and load sheet in the wall card's plain words ("days in business").
   // Who vets is the load's poster (board.ts vetPoster): its broker, or with none the shipper posting it itself (a hot load).
-  vettingStandard: (days: number, date: string, who: VetPoster = "broker") => `Its ${who} wants ${days} days in business. You'll have them on ${date}.`,
+  vettingStandard: (days: number, date: string, who: VetPoster = "broker", nc: NewCarrier | null = null) =>
+    !nc
+      ? `Its ${who} wants ${days} days in business. You'll have them on ${date}.`
+      : nc.missed
+        ? `Its ${who} wants ${days} days in business, because you've released or missed a load. You'll have them on ${date}.`
+        : `Its ${who} wants ${countWord(nc.need)} loads delivered, or ${days} days in business. You've delivered ${nc.have === 0 ? "none so far" : nc.have}.`,
   vettingStrict: (days: number, n: number, d: number, l: number, who: VetPoster = "broker") => `Its ${who} vets strictly: ${days} days in business and ${n} loads delivered. You have ${d} days and ${l} loads.`,
   vettingStrictDate: (days: number, date: string, who: VetPoster = "broker") => `Its ${who} vets strictly: you need ${days} days in business, and you'll get there on ${date}.`,
   localFirst: (hh: string) => `Local carriers go first until ${hh}, then everyone else.`,
@@ -372,7 +384,7 @@ export const STARTERS: Record<string, { character: string; short: string; name: 
   EWR: { character: "The ports of New York are next door. There's plenty to haul, the roads are tight, and the insurance companies know it.", short: "New York's ports. Tight roads.", name: "Meadowlands Transport" },
   MEM: { character: "The river, the rails and the air freight meet here. Vans leave full, and living here is cheap.", short: "River, rails, air. Cheap to live.", name: "Bluff City Freight" },
   CMH: { character: "You're a day's drive from half the country. Vans leave full, and the insurance is the lowest on the list.", short: "A day from half the country.", name: "Scioto Freight Lines" },
-  MIA: { character: "This is the end of the road. Freight comes in by the boatload, but not much goes out, so the locals keep what there is.", short: "End of the road. Freight leaves thin.", name: "Biscayne Freight" },
+  MIA: { character: "This is the end of the road. Freight comes in by the boatload, and the only way out is north.", short: "End of the road. Every load heads north.", name: "Biscayne Freight" },
 };
 export const defaultName = (id: string): string => STARTERS[id]?.name ?? "";
 
@@ -1749,7 +1761,11 @@ export const BROKERAGE = {
   fromChip: (carrier: string) => `Passed by ${carrier}`,
   ownFirst: (carrier: string) => `Offer to ${carrier} first`,
   posted: (rate: string, hh: string, wait: string) => `Posted at ${rate}/mi · clears ${hh} · in ${wait}`,
-  bookEmpty: (hh: string) => `No loads yet. Shippers offer loads to brokers every round, and yours start at ${hh}.`,
+  /** `reach`: the miles within which shippers look for a truck before they offer a load (brokerrules.ts tenderReach); null, they don't look. */
+  bookEmpty: (hh: string, reach: number | null = null) =>
+    reach === null
+      ? `No loads yet. Shippers offer loads to brokers every round, and yours start at ${hh}.`
+      : `No loads yet. Every round, shippers offer loads to brokers. They only offer you one when a truck with the right trailer is within ${reach} miles of the pickup, or will be once it delivers. The next round is at ${hh}.`,
   whoMayHaul: "Who can haul your loads",
   haulers: "Carriers who've hauled for you",
   cash: (fd: string) => `Cash · ${fd} FD`,
@@ -1798,7 +1814,9 @@ export const BROKERAGE = {
   rowOpenLoads: (n: number) => `Open loads, at most: ${n}`,
   whoMayHaulRow: "Who can haul your loads",
   vetting: ["Open", "Standard", "Strict"] as const,
-  vettingLines: (std: number, strict: number, delivered: number) => ["Any carrier", `${std} days of authority`, `${strict} days and ${delivered} loads delivered`] as const,
+  /** `clean`: the loads that pass a carrier at Standard before its days (brokerrules.ts cleanLoads); 0, the days alone. */
+  vettingLines: (std: number, strict: number, delivered: number, clean = 0) =>
+    ["Any carrier", clean > 0 ? `${std} days of authority, or ${countWord(clean)} loads delivered, with none released or missed` : `${std} days of authority`, `${strict} days and ${delivered} loads delivered`] as const,
   tighter: "Tighter is safer, but loads take longer to fill.",
   confirmTitle: (name: string) => `Start ${name}`,
   sumName: (name: string, hub: string) => `Name · ${name}, home ${hub}`,

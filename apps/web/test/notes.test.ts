@@ -22,7 +22,9 @@ const NOT_NOTES: Record<string, string> = {
   "trucknos.ts BY_ID": "the truck numbers, in cutExtras",
   "server/notes.ts FROM": "the minute the notes begin at, in each of the browser's own cuts of a server's world",
   // Caches: worked out again from the world when asked.
+  "books.ts FALL_OFFS": "the hour's fall-off charges, emptied once the hour's hooks have read them",
   "hubcard.ts measured": "a hub's reading for the minute",
+  "brokerdesk.ts nearTrucks": "the trucks near each pickup for the minute",
   "intel.ts cache": "the intel rows for the hour",
   "ranks.ts cache": "the races for the hour",
   "office.ts KEPT": "the Business tiles' lines for the hour",

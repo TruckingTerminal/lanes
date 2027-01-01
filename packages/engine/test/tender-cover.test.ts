@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig } from "@lanes/config";
+import { applyLevers, economyConfig, LEVERS_BEFORE_2026_12_30, LIVE_LEVERS, withLiveLevers, type EconomyConfig } from "@lanes/config";
 import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
@@ -62,10 +62,12 @@ const BY_CITY = { "brokerage.fallOffByCity.enabled": true };
 const CLEAN = { "fraud.vetting.standard.orCleanLoads": 3 };
 const SPOT_LEVEL = { "brokerage.tenderAtSpotLevel": true };
 const D = 1440;
+/** The three switches the live levers have on since 2026-12-30, off: each test turns on its own. */
+const OFF = LEVERS_BEFORE_2026_12_30;
 
-/** A world of `n` stand-ins on the live levers, `warm` days in, with a person's brokerage formed then. */
+/** A world of `n` stand-ins on the live levers with those three off, `warm` days in, with a person's brokerage formed then. */
 function played(levers: Record<string, unknown>, k: { n?: number; warm?: number; vet?: 0 | 1 | 2; seed?: number } = {}): { w: World; b: Company; c: Company } {
-  const cfg = applyLevers(withLiveLevers(), { ...NO_LADDER, ...EVERY_CITY_OPEN, ...levers });
+  const cfg = applyLevers(withLiveLevers(), { ...NO_LADDER, ...EVERY_CITY_OPEN, ...OFF, ...levers });
   const w = createWorld({ cfg, net: buildNetwork(hubs, cfg), feeds: neutralFeeds, seed: k.seed ?? 4 });
   populate(w, { freeOwnerOperators: k.n ?? 30, fleets: 0, brokers: 0, standIns: true } as never);
   hours(w, (k.warm ?? 0) * 24);
@@ -85,11 +87,61 @@ function hours(w: World, n: number, each?: () => void): void {
 const text = (w: World): string => encodeWorld(w, botState(w));
 
 describe("the switches", () => {
-  it("are off in the base config and in the live levers", () => {
-    for (const cfg of [economyConfig, withLiveLevers()] as EconomyConfig[]) {
-      const k = cfg.brokerage;
-      expect([k.tenderReach!.enabled, k.fallOffByCity!.enabled, k.tenderAtSpotLevel, cfg.fraud.vetting.standard.orCleanLoads]).toEqual([false, false, false, 0]);
+  const read = (cfg: EconomyConfig) => {
+    const k = cfg.brokerage;
+    return [k.tenderReach!.enabled, k.fallOffByCity!.enabled, k.tenderAtSpotLevel, cfg.fraud.vetting.standard.orCleanLoads];
+  };
+
+  it("are off in the base config; the live levers have the first two on, standard vetting's clean loads at 3 and the price switch off", () => {
+    expect(read(economyConfig)).toEqual([false, false, false, 0]);
+    expect(read(withLiveLevers())).toEqual([true, true, false, 3]);
+    expect(read(applyLevers(withLiveLevers(), OFF))).toEqual([false, false, false, 0]);
+    expect(read(LIVE)).toEqual([false, false, false, 0]); // a world of the game's companies, as it ran before
+    // The levers name each rule's figures beside its switch, at the config's.
+    const live = withLiveLevers().brokerage;
+    expect(live.tenderReach).toEqual({ ...economyConfig.brokerage.tenderReach, enabled: true });
+    expect(live.fallOffByCity).toEqual({ ...economyConfig.brokerage.fallOffByCity, enabled: true });
+    for (const [rule, k] of [["tenderReach", live.tenderReach], ["fallOffByCity", live.fallOffByCity]] as const)
+      expect(Object.keys(LIVE_LEVERS).filter((p) => p.startsWith(`brokerage.${rule}.`)).sort()).toEqual(Object.keys(k!).map((x) => `brokerage.${rule}.${x}`).sort());
+    expect("brokerage.tenderAtSpotLevel" in LIVE_LEVERS).toBe(false);
+  });
+
+  it("the live levers as they stand, played for two weeks: tenders reach a standard brokerage only where a truck may take them, new carriers haul its loads, and a lost one costs 1% to 7% of its pay", () => {
+    const { w, b } = played(Object.fromEntries(Object.keys(OFF).map((p) => [p, LIVE_LEVERS[p]])), { n: 100, warm: 12, vet: 1 });
+    const seen = { tenders: 0, none: 0, young: 0, unclean: 0, lost: [] as number[] };
+    const pay = new Map<number, number>();
+    const set = w.loads.set.bind(w.loads);
+    w.loads.set = (id, l) => {
+      if (l.brokerId === b.id && !w.loads.has(id)) {
+        seen.tenders++;
+        if (trucksInReach(w, 1, l) === 0) seen.none++;
+      }
+      return set(id, l);
+    };
+    const post = w.ledger.post.bind(w.ledger);
+    w.ledger.post = (t, from, to, fd, ref, mode) => {
+      if (to === "sink:broker_falloff" && from === companyAccount(b.id)) seen.lost.push(fd / pay.get(Number(ref.slice(5)))!);
+      return post(t, from, to, fd, ref, mode);
+    };
+    w.listener = (e) => {
+      if (e.kind !== "won" || w.loads.get(e.loadId)!.brokerId !== b.id) return;
+      const c = w.companies[e.companyId - 1]!;
+      if (dayOf(w.t, w.cfg) - c.authority.since >= 30) return;
+      seen.young++;
+      if (c.delivered < 3 || (c.failed ?? 0) > 0) seen.unclean++;
+    };
+    hours(w, 14 * 24, () => {
+      for (const l of w.loads.values()) if (l.brokerId === b.id) pay.set(l.id, l.shipperRate * l.miles);
+    });
+    expect(seen.tenders).toBeGreaterThan(5);
+    expect(seen.young).toBeGreaterThan(2);
+    expect([seen.none, seen.unclean]).toEqual([0, 0]);
+    expect(seen.lost.length).toBeGreaterThan(0);
+    for (const x of seen.lost) {
+      expect(x).toBeGreaterThanOrEqual(0.01 - 1e-9);
+      expect(x).toBeLessThanOrEqual(SHARE + 1e-9);
     }
+    expect(Math.min(...seen.lost)).toBeLessThan(SHARE - 0.005);
   });
 
   it("off, a brokerage may be tendered any load, every lost load costs the whole charge, and no city's hauled loads are counted", () => {

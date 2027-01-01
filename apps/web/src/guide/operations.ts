@@ -1,3 +1,4 @@
+import { fallOffHow, fallOffSaid } from "../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { fairTurnOn, type World } from "@lanes/engine";
 import { type GuidePage, h, n, p, pct, pctx, see, table, ul } from "./util.js";
@@ -246,7 +247,7 @@ export function operationsPages(cfg: EconomyConfig): GuidePage[] {
               `<b>The pay in the last days.</b> A load's price stays the same until the last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days before its pickup closes. Then it goes up as the pickup window closes (unless a player posted the load). If you wait, you could get a better price, but another carrier could book the load first, or the pickup could close with nobody on it.`,
               `<b>Claims.</b> Whoever posted the load claims a share of the pay it was booked at: ${pct(cfg.windows.lateClaimShare)} for a late delivery and ${pct(cfg.windows.noShowClaimShare)} for a no-show (your truck isn't at the shipper when the pickup closes). Each one is also a mark on your record.${cfg.windows.claimsInFull ? " You pay a claim in full like any other bill, including one for a release, even if it takes your cash below zero." : ""}`,
               `<b>Booking ahead.</b> A truck on a job can book its next load: one ahead, never two. Releasing it costs ${pct(cfg.windows.cancelClaimShare.early)} of its pay, or ${pct(cfg.windows.cancelClaimShare.urgent)} in the last ${cfg.windows.urgencyRounds / cfg.time.boardRoundHours.length} days before its pickup closes, and it puts a mark on your record. If a breakdown puts the load out of reach and your dispatcher booked it, the dispatcher releases it for ${pct(cfg.windows.cancelClaimShare.early)}. If you booked it by hand, it waits for you. You can release it for ${pct(cfg.windows.cancelClaimShare.early)} within a round, or keep it and see if you make it before the pickup closes.${cfg.windows.releaseCurrent ? ` You can also release the load a truck is on its way to, for the same shares, until loading starts. The truck stops at the nearest town, its empty miles so far earn nothing, and you can't book that load again.` : ""}`,
-              `<b>Lost loads.</b> If nobody books a load by the time its pickup closes, it's lost. A broker whose load is lost pays a fall-off charge of ${pct(cfg.brokerRisk.fallOffShare)} of what the shipper agreed to pay. If it's a shipper's load, the goods go unsold.`,
+              `<b>Lost loads.</b> If nobody books a load by the time its pickup closes, it's lost. A broker whose load is lost pays a fall-off charge of ${fallOffSaid(cfg)} of what the shipper agreed to pay.${fallOffHow(cfg)} If it's a shipper's load, the goods go unsold.`,
             ])
           : "") +
         h("Hot loads") +

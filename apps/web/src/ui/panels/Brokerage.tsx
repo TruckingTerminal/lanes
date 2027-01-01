@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, laneRate, handReachMi, ownBand, emptyMiles, type Company, type Load, type World } from "@lanes/engine";
+import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, fallOffShareOf, laneRate, handReachMi, ownBand, emptyMiles, type Company, type Load, type World } from "@lanes/engine";
 import { BROKERAGE, FINANCE } from "../../copy.js";
 import { DESK } from "../../copy-broker.js";
 import { hasTwo, kindInView, switchCompany } from "../../companies.js";
@@ -24,7 +24,8 @@ import { brokerageClosing, spanLabel } from "../../windowsui.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
-import { START_MARGIN, deskHaulers, deskMoney, deskFloor, deskResults, deskToday, fallOffOf, freeNear, orderDeclines, ticketOf, vetShutsAll } from "../../brokerdesk.js";
+import { cleanLoads, fallOffSaid, fallOffVaries, tenderReach } from "../../brokerrules.js";
+import { START_MARGIN, deskHaulers, deskMoney, deskFloor, deskResults, deskToday, fallOffOf, orderDeclines, ticketOf, trucksNear, vetShutsAll } from "../../brokerdesk.js";
 import { DEVICE } from "../../copy-server.js";
 import { olderThanNotes, partlyCounted, sinceDate } from "../../server/notes.js";
 import { CountedSince } from "../CountedSince.js";
@@ -233,7 +234,7 @@ function StartBrokerage(): JSX.Element {
   const tooSmall = capital - licence < bond;
   const hub = w.net.hubs[carrier.homeHub]!.name;
   const formCallBack = callBackSheetLine(w, carrier, { name }, capital);
-  const lines = BROKERAGE.vettingLines(k.fraud.vetting.standard.minAuthorityDays, k.fraud.vetting.strict.minAuthorityDays, k.fraud.vetting.strict.minDelivered);
+  const lines = BROKERAGE.vettingLines(k.fraud.vetting.standard.minAuthorityDays, k.fraud.vetting.strict.minAuthorityDays, k.fraud.vetting.strict.minDelivered, cleanLoads(k));
   const facts = marginFacts(margin);
   const earned = (
     <button type="button" class="linkish" {...help("company.brokersEarned")} onClick={() => openIntel({ brokers: true, sort: "month" })}>
@@ -273,7 +274,7 @@ function StartBrokerage(): JSX.Element {
           <dt class="label">{DESK.moving}</dt>
           <dd>{DESK.movingLine(pct(feePct), fd(fee))}</dd>
           <dt class="label">{DESK.risk}</dt>
-          <dd>{DESK.riskLine(pct(k.brokerRisk.fallOffShare))}</dd>
+          <dd>{DESK.riskLine(fallOffSaid(k))}</dd>
         </dl>
         <label class="field" for="bfund">
           <span class="label">{DESK.amountField(carrier.name)}</span>
@@ -352,11 +353,11 @@ function marginFacts(margin: number): { facts: string; under: string | null; per
   if (!loads.length) return null;
   const gross = loads.map((l) => l.shipperRate * l.miles);
   const avg = gross.reduce((a, b) => a + b, 0) / gross.length;
-  const fall = gross.map((x) => x * w.cfg.brokerRisk.fallOffShare);
+  const fall = loads.map((l) => fallOffShareOf(w, l, false) * l.shipperRate * l.miles); // each as lost with no carrier on it (engine tenderCover.ts)
   const ai = w.companies.filter((c) => c.role === "broker" && c.partnerId === undefined).map((c) => c.orders.find((o) => o.kind === "broker")).filter((o): o is Extract<Company["orders"][number], { kind: "broker" }> => !!o).map((o) => o.marginPct);
   const lo = ai.length ? Math.min(...ai) : margin;
   const hi = ai.length ? Math.max(...ai) : margin;
-  const facts = PENDING.marginFacts(pct(margin), pct(1 - margin), fdFull(Math.round((avg * (1 - margin)) / 10) * 10), pct(lo), pct(hi), fdFull(Math.min(...fall)), fdFull(Math.max(...fall)));
+  const facts = PENDING.marginFacts(pct(margin), pct(1 - margin), fdFull(Math.round((avg * (1 - margin)) / 10) * 10), pct(lo), pct(hi), fdFull(Math.min(...fall)), fdFull(Math.max(...fall)), fallOffVaries(w.cfg));
   const post = loads.reduce((s, l) => s + l.shipperRate * (1 - margin), 0) / loads.length;
   const clears = loads.reduce((s, l) => s + clearsNear(w, l), 0) / loads.length;
   return { facts, under: post < clears - 0.005 ? PENDING.marginUnder(post.toFixed(2), clears.toFixed(2)) : null, perLoad: Math.round((avg * (margin - w.cfg.board.posterFeePct)) / 10) * 10 };
@@ -385,6 +386,8 @@ function Terms(p: { margin: number; setMargin: (x: number) => void; open: number
 
 /** Who may haul: Open · Standard · Strict, a line under each. */
 function Vetting({ vet, setVet, lines }: { vet: 0 | 1 | 2; setVet: (x: 0 | 1 | 2) => void; lines: readonly string[] }): JSX.Element {
+  const w = S.game!.w;
+  const reach = tenderReach(w.cfg);
   return (
     <div class="stack">
       <span class="label">{BROKERAGE.whoMayHaulRow}</span>
@@ -396,8 +399,9 @@ function Vetting({ vet, setVet, lines }: { vet: 0 | 1 | 2; setVet: (x: 0 | 1 | 2
         ))}
       </div>
       <p class="muted small">{lines[vet]}</p>
-      {vetShutsAll(S.game!.w, vet) ? <p class="small warn vetshut">{DESK.vetShutTier}</p> : null}
+      {vetShutsAll(w, vet) ? <p class="small warn vetshut">{DESK.vetShutTier(BROKERAGE.vetting[vet] ?? "", reach !== null)}</p> : null}
       <p class="muted small">{BROKERAGE.tighter}</p>
+      {reach ? <p class="muted small">{DESK.vetOffers(reach.miles)}</p> : null}
     </div>
   );
 }
@@ -445,17 +449,6 @@ export function coverLine(w: World, c: Company): string | null {
   return PENDING.coverClosed(names, shut.length - names.length, pct(w.cfg.windows.brokerMaxLostShare), w.cfg.windows.coverDays);
 }
 
-/** Trucks free near a pickup, read once per load per game minute (a draw reads it for every ticket). */
-const nearMemo = new Map<number, { t: number; n: number }>();
-function nearOf(w: World, l: Load): number {
-  const m = nearMemo.get(l.id);
-  if (m && m.t === w.t) return m.n;
-  if (nearMemo.size > 400) nearMemo.clear();
-  const n = freeNear(w, l);
-  nearMemo.set(l.id, { t: w.t, n });
-  return n;
-}
-
 /** Hours (or minutes) to a minute, as the windows' screens say them; two days or more in days. */
 const until = (w: World, t: number): string => (t - w.t >= 48 * 60 ? `${Math.round((t - w.t) / (24 * 60))} d` : spanLabel(t - w.t));
 
@@ -471,6 +464,7 @@ export function Book(): JSX.Element {
   const owed = w.receivables.filter((r) => r.holder === c.id && r.amountFd > 0.005);
   const [tendering, setTendering] = useState<number | null>(S.openLoad);
   const cover = coverLine(w, c);
+  const reach = tenderReach(w.cfg);
   // The tickets most at risk first: the soonest to be lost, then the thinnest spread.
   const board = [...onBoard].sort((a, b) => (a.latestPickupT ?? Infinity) - (b.latestPickupT ?? Infinity) || a.id - b.id);
   const offers = [...held].sort((a, b) => a.hold!.until - b.hold!.until || a.id - b.id);
@@ -536,7 +530,9 @@ export function Book(): JSX.Element {
             );
           })}
         </div>
-        {!board.length && !tendered.length ? <p class="muted small">{mine.length || owed.length ? DESK.noneOnBoard : BROKERAGE.bookEmpty(nextRoundHour())}</p> : null}
+        {!board.length && !tendered.length ? <p class="muted small">{mine.length || owed.length ? DESK.noneOnBoard : BROKERAGE.bookEmpty(nextRoundHour(), reach?.miles ?? null)}</p> : null}
+        {/* brokerage.tenderReach: with no carrier the vetting lets through, no shipper offers it a load. */}
+        {reach && !board.length && !tendered.length && !offers.length && vetShutsAll(w, c.vetting) ? <p class="small warn vetshut">{DESK.vetShutTier(BROKERAGE.vetting[c.vetting] ?? "", true)}</p> : null}
       </section>
       <CoveredRun c={c} moving={moving} owed={owed} partner={partner} />
       {cover ? (
@@ -636,11 +632,11 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
         </Btn>
       </Card>
     );
-  const closing = brokerageClosing(w, c).find((x) => nearOf(w, x.load) === 0);
+  const closing = brokerageClosing(w, c).find((x) => trucksNear(w, x.load).free === 0);
   if (closing)
     return (
       <Card alert class="bwarn">
-        <p class="small">{DESK.warnClosing(lane(w, closing.load), hhmm(closing.load.latestPickupT!), fd(Math.round(closing.fallOffFd)))}</p>
+        <p class="small">{DESK.warnClosing(lane(w, closing.load), hhmm(closing.load.latestPickupT!), fd(Math.round(closing.fallOffFd)), fallOffVaries(w.cfg))}</p>
         <Btn sm help="broker.warnClosing" onClick={() => document.querySelector(`[data-load="${closing.load.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" })}>
           {DESK.warnClosingGo}
         </Btn>
@@ -648,7 +644,8 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
     );
   const o = c.orders.find((x) => x.kind === "broker");
   const atRisk = offers.find((l) => {
-    if (!l.hold!.declinable || nearOf(w, l) > 0) return false;
+    const near = trucksNear(w, l);
+    if (!l.hold!.declinable || near.free + near.due > 0) return false;
     const t = ticketOf(w, l, Math.min(l.hold!.marginPct ?? 0.9, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct));
     return t.askPerMi > t.postPerMi + 0.005;
   });
@@ -656,8 +653,8 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
     const t = ticketOf(w, atRisk, Math.min(atRisk.hold!.marginPct ?? 0.9, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct));
     return (
       <Card alert class="bwarn">
-        <p class="small">{DESK.warnOffer(lane(w, atRisk), rate(t.askPerMi), rate(t.postPerMi))}</p>
-        <Btn act="decline_tender" sm help="broker.warnDecline" onClick={() => void order({ type: "decline_tender", loadId: atRisk.id }, BROKERAGE.decline, "brokerage")}>
+        <p class="small">{DESK.warnOffer(lane(w, atRisk), rate(t.askPerMi), rate(t.postPerMi), tenderReach(w.cfg) !== null)}</p>
+        <Btn act="decline_tender" sm help="broker.warnDecline" helpArg={tenderReach(w.cfg) ? "due" : null} onClick={() => void order({ type: "decline_tender", loadId: atRisk.id }, BROKERAGE.decline, "brokerage")}>
           {DESK.warnOfferGo}
         </Btn>
       </Card>
@@ -734,7 +731,8 @@ function TicketHead({ w, l, clock, urgent }: { w: World; l: Load; clock: string 
 
 /** A ticket's figure: the spread at this pay, big, green or red, with what the shipper pays and the trucks near. */
 function TicketFig({ w, l, spread, shipFd }: { w: World; l: Load; spread: number; shipFd: number }): JSX.Element {
-  const n = nearOf(w, l);
+  const near = trucksNear(w, l);
+  const n = near.free;
   return (
     <div class="btmid">
       <div class="btfig">
@@ -743,9 +741,9 @@ function TicketFig({ w, l, spread, shipFd }: { w: World; l: Load; spread: number
       </div>
       <div class="btside small">
         <span class="muted">{DESK.ofShipper(fd(shipFd))}</span>
-        <span class={cls("btnear", n === 0 && "warn")}>
+        <span class={cls("btnear", n + near.due === 0 && "warn")}>
           {n > 0 ? <i class="pips" style={{ "--n": Math.min(8, n) } as JSX.CSSProperties} aria-hidden="true" /> : null}
-          {DESK.near(n)}
+          {tenderReach(w.cfg) ? DESK.nearDue(n, near.due, near.hauling) : DESK.near(n)}
         </span>
       </div>
     </div>
@@ -767,7 +765,7 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
         <span class="muted">{DESK.ask(rate(t.askPerMi))}</span>
         <span class="muted">{DESK.ship(rate(t.shipPerMi))}</span>
       </div>
-      {under ? <p class="small warn">{DESK.stays(fd(fallOffOf(w, load)))}</p> : null}
+      {under ? <p class="small warn">{DESK.stays(fd(fallOffOf(w, load)), fallOffVaries(w.cfg))}</p> : null}
       {vetShutsAll(w, load.vet) ? <p class="small warn vetshut">{DESK.vetShut(BROKERAGE.vetting[load.vet] ?? "")}</p> : null}
       {load.hot > 0 ? <p class="small muted hotteam">{DESK.hotTeam}</p> : null}
       {children}
@@ -844,7 +842,7 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
       <details class="btfold">
         <summary class="small muted" {...help("broker.details")}>{DESK.details}</summary>
         <p class="small">
-          {BROKERAGE.boardFee(fd(t.feeFd))} · {DESK.fallOff(fd(fallOffOf(w, load)))}
+          {BROKERAGE.boardFee(fd(t.feeFd))} · {DESK.fallOff(fd(fallOffOf(w, load)), fallOffVaries(w.cfg))}
         </p>
         <p class="muted small">{ifNot}</p>
         {skips ? <p class="muted small">{(declines ? BROKERAGE.ownFirstSkipsFloor : BROKERAGE.ownFirstSkips)(passedFrom!.name, TRAILER_NAME[load.equipment].toLowerCase(), w.net.hubs[load.origin]!.name)}</p> : null}
@@ -1011,7 +1009,7 @@ export function Carriers(): JSX.Element {
   const w = g.w;
   const c = me();
   const k = w.cfg.fraud.vetting;
-  const lines = BROKERAGE.vettingLines(k.standard.minAuthorityDays, k.strict.minAuthorityDays, k.strict.minDelivered);
+  const lines = BROKERAGE.vettingLines(k.standard.minAuthorityDays, k.strict.minAuthorityDays, k.strict.minDelivered, cleanLoads(w.cfg));
   const o = c.orders.find((x) => x.kind === "broker");
   const [margin, setMargin] = useState<number>(o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct);
   const [open, setOpen] = useState<number>(o && o.kind === "broker" ? o.maxOpenLoads : w.cfg.brokerage.defaultOpenLoads);

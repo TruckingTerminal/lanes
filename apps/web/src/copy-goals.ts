@@ -1,3 +1,5 @@
+import { countWord, type NewCarrier } from "./brokerrules.js";
+
 /**
  * This week's three (neargoals.ts, ui/NearGoals.tsx): three goals a game week on Money, the next door (brokers that vet),
  * the line when one is done and the count on Company. Plain, short and dry; every figure is the world's own. Nothing is
@@ -64,7 +66,13 @@ export const GOALS = {
    * The next door: brokers that vet, in the board's own words. In a world of people's companies (population.humansOnly)
    * the game runs no broker: a hot load's shipper vets, and so may a player for the freight they post (`people`).
    */
-  doorStandard: (date: string, days: number, people = false) => `${people ? "Hot loads, and players who vet their freight," : "Brokers that vet"} open to you on ${date}, when you reach ${days} days in business.`,
+  /** `nc`: standard vetting's other way in, loads delivered (brokerrules.ts newCarrier); shut once a load was released or missed. */
+  doorStandard: (date: string, days: number, people = false, nc: NewCarrier | null = null) => {
+    const who = people ? "Hot loads, and players who vet their freight," : "Brokers that vet";
+    if (!nc) return `${who} open to you on ${date}, when you reach ${days} days in business.`;
+    if (nc.missed) return `${who} open to you on ${date}, when you reach ${days} days in business. Deliveries won't open them sooner, because you've released or missed a load.`;
+    return `${who} open to you after ${countWord(nc.need)} deliveries (you have ${nc.have}). If you release or miss a load, you'll have to wait until ${date}, when you reach ${days} days in business.`;
+  },
   doorStrict: (loads: number, have: number, days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${loads} loads delivered (you have ${have}) and ${days} days in business (on ${date}).`,
   doorStrictLoads: (loads: number, have: number, days: number, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${loads} loads delivered (you have ${have}). You already have your ${days} days in business.`,
   doorStrictDate: (days: number, date: string, people = false) => `${people ? "Players who vet their freight strictly" : "Brokers that vet strictly"} want ${days} days in business (on ${date}). You already have the loads.`,

@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { brokerBooks, companyAccount, postedBondFd } from "@lanes/engine";
+import { brokerBooks, companyAccount, fallOffShareOf, postedBondFd } from "@lanes/engine";
 import { TestGame } from "../src/game.js";
 import { deskHaulers, deskMoney, deskResults, deskToday, fallOffOf, spreadOf, ticketOf } from "../src/brokerdesk.js";
 import { clearsNearSource } from "../src/board.js";
@@ -65,7 +65,7 @@ describe("the broker's desk (brokerdesk.ts)", () => {
         expect(t.askPerMi).toBe(clearsNearSource(g.w, open).rate);
         expect(t.postPerMi).toBe(open.ceiling);
         expect(t.fd).toBeCloseTo(open.shipperRate * open.miles * (1 - g.w.cfg.board.posterFeePct) - open.ceiling * open.miles, 6);
-        expect(fallOffOf(g.w, open)).toBeCloseTo(g.w.cfg.brokerRisk.fallOffShare * open.shipperRate * open.miles, 6);
+        expect(fallOffOf(g.w, open)).toBeCloseTo(fallOffShareOf(g.w, open, false) * open.shipperRate * open.miles, 6); // the city's charge since 2026-12-30
       }
     }), 240_000);
 

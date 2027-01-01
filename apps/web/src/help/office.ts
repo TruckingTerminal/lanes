@@ -193,7 +193,7 @@ export const HELP_OFFICE = {
   "broker.margin": "Your margin is your share of the shipper's pay. The carrier gets the rest. A bigger one earns more. A smaller one finds trucks sooner.",
   "broker.openLoads": "The most loads you'll have open at once. This keeps the desk from taking on more than it can cover.",
   "broker.vet.open": "Lets any carrier with authority haul your loads. You get the most trucks to choose from, and know the least about them.",
-  "broker.vet.standard": "Lets carriers with some time on the road haul your loads. It's the sensible middle, and the usual choice.",
+  "broker.vet.standard": "Lets carriers with a little history haul your loads. It's the sensible middle, and the usual choice.",
   "broker.vet.strict": "Lets only carriers with a long, proven record haul your loads. You get fewer trucks to choose from, and fewer surprises.",
   "broker.frontGo": "Switches to your brokerage's desk: its loads, its carriers and its money. Your carrier will be waiting right here.",
   "broker.underStake": "Stakes what you're short from the brokerage's cash, so it can take new loads again. It goes through right away.",
@@ -201,7 +201,8 @@ export const HELP_OFFICE = {
   "broker.coverFold": "Opens the list of hubs that aren't sending you any shipper loads right now, and why.",
   "broker.warnMoney": "Opens Money, where you'll find the brokerage's cash and bond, so you can sort this out.",
   "broker.warnClosing": "Takes you to that load on the board, so you can act before its window closes.",
-  "broker.warnDecline": "Turns this offer down. No truck nearby would take it at the rate it would post for. It goes back to the shipper.",
+  // `reach`: the desk counts the trucks due there too, and none is (brokerdesk.ts trucksNear); empty where it counts the free ones.
+  "broker.warnDecline": (reach: string) => `Turns this offer down, and it goes back to the shipper. ${reach ? "No truck is near the pickup or due there" : "No truck is free near the pickup right now"}, and the pay is under what trucks ask.`,
   // `floor`: the lane's floor's mark on the rail (copy-broker.ts railFloor), while the desk shows one.
   "broker.rail": (floor: string) =>
     floor

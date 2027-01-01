@@ -12,6 +12,7 @@ import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAME
 import { COMMODITIES } from "@lanes/data";
 import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, vetPoster, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning } from "../ProfitChip.js";
+import { newCarrier } from "../../brokerrules.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
 import { cls, fdFull, grouped, hhmm, pct, profitNotRed, profitSigned, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
 import { FRAME } from "../../frame.js";
@@ -973,7 +974,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     if (!/don't pass the poster's vetting/.test(reason) || !/authority|loads delivered/.test(reason)) return reason;
     const k = w.cfg.fraud.vetting;
     const age = Math.floor(w.t / w.cfg.time.gameMinutesPerDay) - me().authority.since;
-    return l.vet === 1 ? ANSWER.bookVettingStd(k.standard.minAuthorityDays, age, vetPoster(l)) : ANSWER.bookVetting(k.strict.minAuthorityDays, k.strict.minDelivered, age, me().delivered, vetPoster(l));
+    return l.vet === 1 ? ANSWER.bookVettingStd(k.standard.minAuthorityDays, age, vetPoster(l), newCarrier(w.cfg, me())) : ANSWER.bookVetting(k.strict.minAuthorityDays, k.strict.minDelivered, age, me().delivered, vetPoster(l));
   };
   const sent = (at: number | null) => (at !== null ? setNote({ text: LOAD.sent(hhmm(at)), bad: false }) : undefined);
   const book = async () => {

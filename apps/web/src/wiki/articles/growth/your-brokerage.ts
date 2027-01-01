@@ -1,6 +1,8 @@
 import type { EconomyConfig } from "@lanes/config";
+import { cleanLoads, countWord, fallOffHow, fallOffSaid, fallOffVaries, tenderReach } from "../../../brokerrules.js";
 import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { standInsSaid } from "../../../copy.js";
+import { DESK } from "../../../copy-broker.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, steps, table, term } from "../../kit.js";
 
 /** C11: Your brokerage: forming one, the bond, the tenders that come to it, posting them, and the rules between it and your carrier. */
@@ -20,6 +22,14 @@ export default (cfg: EconomyConfig) => {
   const follow = cfg.freight.followTrucks;
   const vet = cfg.fraud.vetting;
   const win = cfg.windows;
+  const clean = cleanLoads(cfg);
+  const cleanN = countWord(clean);
+  const reach = tenderReach(cfg);
+  const byCity = fallOffVaries(cfg) ? cfg.brokerage.fallOffByCity! : null;
+  // The lost load's example: a city's past week (an illustration), and the part hauled as the engine works it out
+  // (tenderCover.ts cityHauled).
+  const lostEx = { hauled: 16, lost: 30 };
+  const lostShare = byCity ? (lostEx.hauled + byCity.leanLoads) / (lostEx.hauled + lostEx.lost + byCity.leanLoads) : 1;
 
   // Forming with the default working cash: what the carrier must hold.
   const capital = bond + licence + k.startCashFd;
@@ -115,6 +125,13 @@ export default (cfg: EconomyConfig) => {
       p(
         `${brokeredSaid(cfg)} of the freight the game's shippers post is offered to a broker first. That offer is called a tender.${tenderMost(cfg)} Each round, the shipper picks one of the brokers that can take the load. To be one of them, a broker needs a license, room under its bond, and fewer open loads than its maximum. If no broker can take the load, it goes on the board as the shipper's own. A broker with a thinner margin and better credit is more likely to get picked, and the margin counts the most. ${rivals}`,
       ),
+      ...(reach
+        ? [
+            p(
+              `Shippers also look for a truck before they offer you a load. One with the right trailer has to be within ${mi(reach.miles)} of the pickup, or due to be once it delivers. It needs a driver, and its company has to pass your vetting. Your own carrier's trucks count too. Each of those trucks makes room for ${reach.loadsPerTruck === 1 ? "one open load" : `${countWord(reach.loadsPerTruck)} open loads`} from players' brokerages, and all the brokerages share that room. When it's full, or when no truck is near, the load goes on the board as the shipper's own.`,
+            ),
+          ]
+        : []),
       ...(!humansOnly && win.enabled && win.coverEveryBroker
         ? [
             p(
@@ -152,15 +169,15 @@ export default (cfg: EconomyConfig) => {
         ["Vetting", "Who can haul"],
         [
           ["Open", "Any carrier"],
-          ["Standard", `${days(vet.standard.minAuthorityDays)} of authority or more`],
+          ["Standard", `${days(vet.standard.minAuthorityDays)} of authority or more${clean ? `, or ${cleanN} loads delivered, with none released or missed` : ""}`],
           ["Strict", `${days(vet.strict.minAuthorityDays)} of authority and ${num(vet.strict.minDelivered)} loads delivered`],
         ],
         `New brokerages start at Standard. ${link("vetting", "Vetting")} explains the full rule.`,
       ),
       ...(humansOnly
-        ? [p(`When a world has just opened, every carrier's authority is new. Until the first ones reach ${days(vet.standard.minAuthorityDays)}, no carrier passes Standard or Strict, and a load you post that way just waits. Open lets anyone haul it. A hot load (one with a very tight window) also needs a team of two drivers, because a solo driver can't make the window legally. If nobody can take a load, the desk tells you so.`)]
+        ? [p(`When a world has just opened, every carrier's authority is new. ${clean ? `Until the first ones have delivered ${cleanN} loads, no carrier passes Standard, and none passes Strict until the first ones reach ${days(vet.strict.minAuthorityDays)}. ${reach ? "Until then, shippers don't offer you any loads at that level, and one you've already posted just waits." : "A load you post that way just waits."}` : `Until the first ones reach ${days(vet.standard.minAuthorityDays)}, no carrier passes Standard or Strict, and a load you post that way just waits.`} Open lets anyone haul it. A hot load (one with a very tight window) also needs a team of two drivers, because a solo driver can't make the window legally. If nobody can take a load, the desk tells you so.`)]
         : []),
-      p(`Tighter vetting is safer, but your loads take longer to fill. ${floorLine}`),
+      p(`Tighter vetting is safer, but your loads take longer to fill${reach ? ", and shippers may offer you fewer of them" : ""}. ${floorLine}`),
       h3("When the load moves"),
       flow(
         [
@@ -173,7 +190,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `On delivery, the shipper owes you its rate for the miles, and you owe the carrier its rate. The board charges you ${pct(boardFee)} of what the shipper pays.`,
         `Shippers never pay for about ${pct(risk.defaultRate)} of loads, and it's more than that in a slump. You still owe your carrier.`,
-        `If nobody hauls a load before its pickup closes, you pay a fall-off charge of ${pct(risk.fallOffShare)} of what the shipper would have paid.`,
+        `If nobody hauls a load before its pickup closes, you pay a fall-off charge of ${fallOffSaid(cfg)} of what the shipper would have paid.${fallOffVaries(cfg) ? " See What a lost load costs, below." : ""}`,
         `You earn up to ${num(cfg.miles.brokerPerMile, 2)} ${link("miles", "Miles")} per mile others haul for you.`,
       ]),
       example({
@@ -186,6 +203,21 @@ export default (cfg: EconomyConfig) => {
         result: { say: "Yours on the load", fig: fd(kept), op: "=" },
         note: `The shipper's contract rate here is for an even market, at the rate level a new world opens with. This is the worst case, because the carrier took the most the load pays. If a carrier takes it for ${pct(under)} less than the ceiling, you keep ${fd(keptUnder)}. The surety, the license and the shippers that don't pay all come out of what's left.`,
       }),
+      ...(byCity
+        ? [
+            h3("What a lost load costs", "what-a-lost-load-costs"),
+            p(`The charge follows the pickup city.${fallOffHow(cfg)} The idea is simple: in a city where carriers leave a lot of freight behind, a lost load isn't much of a surprise, so it doesn't cost you much.`),
+            p(`To work it out, the game counts the shippers' own loads in that city whose outcome came in the past ${days(win.coverDays)}: the ones a truck left with, and the ones nobody booked before the pickup closed. It adds ${countWord(byCity.leanLoads)} hauled loads to that count, so one lost load in a quiet city doesn't bring the charge down very far. Loads that players' brokerages post aren't counted. In the Book, a load you're offered shows today's figure under ${DESK.details}. A load you've posted shows it when it pays less than trucks are asking. The figure can change before the pickup closes.`),
+            example({
+              title: `The ${mi(miles)} load above, lost in a city where carriers hauled ${num(lostEx.hauled)} loads and left ${num(lostEx.lost)} behind`,
+              lines: [
+                { say: "The full charge", fig: fd(risk.fallOffShare * billed) },
+                { say: `The city's share hauled, ${num(lostEx.hauled + byCity.leanLoads)} of ${num(lostEx.hauled + byCity.leanLoads + lostEx.lost)}`, fig: pct(lostShare), op: "×" },
+              ],
+              result: { say: "What the lost load costs you", fig: fd(risk.fallOffShare * lostShare * billed), op: "=" },
+            }),
+          ]
+        : []),
       h3("Choosing a margin"),
       p(
         `Your margin does two jobs at once. It sets the most a carrier can be paid on your loads, so it sets what you keep. It also decides how often shippers pick you. Your odds depend on the square of your margin, so a thinner one helps a lot. If you cut your margin in half, you're about four times as likely to be chosen, all else being equal.`,
@@ -223,7 +255,7 @@ export default (cfg: EconomyConfig) => {
         `<b>A thin margin wins tenders and loses money.</b> It gets you picked more often, but the board fee and unpaid shippers don't shrink along with it.`,
         `<b>Your bond sets your size.</b> It caps how much you can owe at one time. If you want more loads, you need more bond.`,
         `<b>Your carrier is your backstop.</b> A load nobody else will take at your ceiling can go to your own trucks, inside the band.`,
-        `<b>Vetting trades speed for safety.</b> A load that sits past its pickup costs you the fall-off charge.`,
+        `<b>Vetting trades speed for safety.</b> A load that sits past its pickup costs you the fall-off charge.${reach ? " And shippers only offer you a load when a carrier your vetting accepts has a truck near the pickup, or one due there." : ""}`,
       ]),
       h2("Common mistakes"),
       list([

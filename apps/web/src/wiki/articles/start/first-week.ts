@@ -1,3 +1,4 @@
+import { orLoads } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, clock, days, enginePay, example, fd, flow, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, p, pct, stack, steps, table, term, timeline } from "../../kit.js";
 
@@ -89,7 +90,7 @@ export default (cfg: EconomyConfig) => {
       h2("Your authority"),
       p(`The ${fd(authority)} on day one buys your operating authority. Without an active authority, a company can't book or bid on anything. Yours is brand-new, and the market knows it:`),
       list([
-        `Brokers who check carriers at the <b>standard</b> level won't give you a load until your authority is ${days(v.standard.minAuthorityDays)} old.`,
+        `Brokers who check carriers at the <b>standard</b> level won't give you a load until your authority is ${days(v.standard.minAuthorityDays)} old${orLoads(cfg, "you")}.`,
         `The <b>strict</b> ones want your authority to be ${days(v.strict.minAuthorityDays)} old, and they want you to have delivered ${v.strict.minDelivered} loads.`,
         `Weigh stations pull in carriers with a new authority more often during its first ${days(auditDay)}. Around the end of that time, the regulator reviews your record for the first time.`,
       ]),
@@ -142,7 +143,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `The lessor takes ${pct(share)} of every load you haul on its truck, so a load needs a bigger margin than it would on a truck you own. The profit you see on the board already takes that share out.`,
         `Because of the deposit, your cash grows more slowly than your profit for a while. That's normal, and you get the money back when you buy.`,
-        `A new authority closes some doors for a few weeks. Take the loads you can get and deliver them on time, and those doors open on their own.`,
+        `A new authority closes some doors at first. Take the loads you can get and haul every load you book, and those doors open one by one.`,
       ]),
       h2("Common mistakes"),
       list([

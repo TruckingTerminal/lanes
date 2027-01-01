@@ -1,5 +1,5 @@
 import { MENUS } from "./copy-menus.js";
-import { tenderReleaseCost, dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, claimFd, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
+import { tenderReleaseCost, dockHoursAt, lastOpenEnd, nextOpen, AHEAD_STATUSES, canMake, claimFd, clearsWhen, companyAccount, crewed, homeCallOffOn, hubMiles, offAtHomeTrucks, dayOf, fallOffFdNow, freeOf, lostShare, memoryLift, npcKey, pickupReachT, releaseStopOf, resting, urgent, waitingAtDock, weekdayName, whenLabel, windowsOn, type Company, type Free, type Load, type Reach, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { WINDOWS } from "./copy-windows.js";
 import { FIXES } from "./copy-fixes.js";
@@ -438,7 +438,7 @@ export const lostBidLine = (w: World, l: Load): string | null =>
 
 /**
  * A player's brokerage's posted loads with no carrier and their pickup closing within the day (§5's Needs you line), with
- * the fall-off losing one costs. (The director's line also names a raise; no action raises a posted load's pay yet.)
+ * the fall-off losing one costs as things stand (engine tenderCover.ts fallOffFdNow). (The director's line also names a raise; no action raises a posted load's pay yet.)
  */
 export function brokerageClosing(w: World, c: Company): { load: Load; fallOffFd: number }[] {
   if (!windowsOn(w)) return [];
@@ -446,7 +446,7 @@ export function brokerageClosing(w: World, c: Company): { load: Load; fallOffFd:
   for (const l of w.loads.values()) {
     if (l.status !== "open" || l.brokerId !== c.id || l.latestPickupT === undefined) continue;
     if (l.latestPickupT - w.t > w.cfg.time.gameMinutesPerDay || l.latestPickupT <= w.t) continue;
-    out.push({ load: l, fallOffFd: w.cfg.brokerRisk.fallOffShare * l.shipperRate * l.miles });
+    out.push({ load: l, fallOffFd: fallOffFdNow(w, l) });
   }
   return out.sort((a, b) => a.load.latestPickupT! - b.load.latestPickupT!);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
+import { applyLevers, economyConfig, LIVE_LEVERS, withLiveLevers, type EconomyConfig, type Equipment } from "@lanes/config";
 import { buildNetwork, COMMODITY_COUNT, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { liveWith, MAP_OPENS } from "./freight-ways.js";
 import {
@@ -103,9 +103,12 @@ const loadsDay = (w: World, i: number): number => cityMult(w, i) * cityLoadsAtOn
 const byTrailer = (w: World, i: number): number[] => TRAILERS.map((eq) => cityMult(w, i, eq) * cityLoadsAtOneFor(w, i, eq));
 
 describe("the switch", () => {
-  it("is off in the config and in the live levers, and with it off nothing is written and the freight is the nation's", () => {
+  it("is off in the config and on in the live levers with openMap off, and with it off nothing is written and the freight is the nation's", () => {
     expect(economyConfig.freight.localFreight).toEqual({ enabled: false, ...K, floorLoadsDay: 5, floorAdds: true });
-    expect(withLiveLevers().freight.localFreight!.enabled).toBe(false);
+    // The live levers name every one of its values beside the switch, at the config's.
+    expect(withLiveLevers().freight.localFreight).toEqual({ ...economyConfig.freight.localFreight, enabled: true });
+    expect(Object.keys(LIVE_LEVERS).filter((p) => p.startsWith("freight.localFreight.")).sort()).toEqual(["enabled", ...Object.keys(K)].map((k) => `freight.localFreight.${k}`).sort());
+    expect(withLiveLevers().freight.openMap.enabled).toBe(false);
     const w = world(LIVE);
     fleet(w, company(w, "DAL"), 3);
     day(w, 0);

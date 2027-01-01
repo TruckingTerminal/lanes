@@ -1,3 +1,4 @@
+import { fallOffSaid, fallOffVaries } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, clock, enginePay, example, fd, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, steps, table, term, timeline } from "../../kit.js";
 
@@ -129,7 +130,7 @@ export default (cfg: EconomyConfig) => {
 
       h2("The last days and lost loads", "lost-loads"),
       p(`A load's Book now price goes up as its pickup window closes. In its last ${num(lastDays)} days, the board marks it as closing, with its rate rising. A load that a player posted keeps its price.`),
-      p(`A load nobody books before its pickup closes is a ${term("lost-load")}. It doesn't get posted again. A broker that loses a load pays a fall-off charge of ${pct(cfg.brokerRisk.fallOffShare)} of what the shipper agreed to pay, and a shipper's goods go unsold. You can hold out for a better price, but another carrier may book the load first, or it may expire before anyone does.`),
+      p(`A load nobody books before its pickup closes is a ${term("lost-load")}. It doesn't get posted again. A broker that loses a load pays a fall-off charge of ${fallOffSaid(cfg)} of what the shipper agreed to pay, and a shipper's goods go unsold.${fallOffVaries(cfg) ? ` ${link("your-brokerage", "Your brokerage")} explains how the charge is set.` : ""} You can hold out for a better price, but another carrier may book the load first, or it may expire before anyone does.`),
 
       h2("Where it is in the game"),
       inLanes({ screen: "Loads tab", control: "a load's card and sheet" }, [

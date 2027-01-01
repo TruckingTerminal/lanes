@@ -1,3 +1,5 @@
+import { countWord } from "./brokerrules.js";
+
 /**
  * The fees, in Julia's words (feeview.ts, ui/FeeNotice.tsx, ui/FeeCard.tsx, ui/panels/Fees.tsx): the notice under the top
  * bar, the sheet that says a stop or a closing once, the feed's one line per change, the Fees page and the card on Money.
@@ -457,10 +459,10 @@ export const FEES = {
     `The next week's bill comes due ${week} game days later. If the first is still unpaid then, that's ${weeks} in a row, and the company closes. ${CLOSE_TAKES} ${CLOSE_FORFEIT(burn, pot, spendOnly)}`,
   /**
    * `vet`: how long the close counts where brokers vet (fraud.ts vettingBlock): a new authority's days under standard vetting,
-   * counted from the comeback (solvency.ts refile), and the days a revocation counts under strict vetting, from the close.
+   * counted from the comeback (solvency.ts refile), or the loads that pass it sooner (`loads`; brokerrules.ts cleanLoads), and the days a revocation counts under strict vetting, from the close.
    */
-  stepBack: (days: number, n: number, safetyDays: number | null, vet: { newDays: number; revokedDays: number }) =>
-    `A closed company can come back once its liquidation is over, ${days} game days after it closed at the earliest, if you pay for its unpaid weeks, with interest. The close stays on its record as a revoked authority, and brokers see that when they vet. Its authority's age starts over, so brokers who vet turn the company down for its first ${vet.newDays} game days back. Brokers who vet strictly turn it down for at least ${vet.revokedDays} game days after the close. It comes back without its authority filed (up to ${n} trucks until you file it again), and its debts don't go away. ${recordsBack(safetyDays)}`,
+  stepBack: (days: number, n: number, safetyDays: number | null, vet: { newDays: number; revokedDays: number; loads?: number }) =>
+    `A closed company can come back once its liquidation is over, ${days} game days after it closed at the earliest, if you pay for its unpaid weeks, with interest. The close stays on its record as a revoked authority, and brokers see that when they vet. Its authority's age starts over, so brokers who vet turn the company down for its first ${vet.newDays} game days back${vet.loads ? `, or until it has delivered ${countWord(vet.loads)} loads and hasn't released or missed one` : ""}. Brokers who vet strictly turn it down for at least ${vet.revokedDays} game days after the close. It comes back without its authority filed (up to ${n} trucks until you file it again), and its debts don't go away. ${recordsBack(safetyDays)}`,
   stepNow: (when: string, left: string) => `For you right now: your next bill is due ${when}, in ${left}.`,
   stepNowStopped: (closes: string) => `For you right now: the company closes ${closes} unless the fee is paid first.`,
 

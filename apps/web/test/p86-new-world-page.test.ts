@@ -379,9 +379,12 @@ describe("A6: who vets, in a world with no game brokers", () => {
   it("the next door names hot loads and players in a world of people's companies, and brokers elsewhere", () => {
     const w = co.w;
     const people = nextDoor(w, c)!;
-    expect(people.line).toMatch(/^Hot loads, and players who vet their freight, open to you on .+, when you reach \d+ days in business\.$/);
+    expect(people.line).toMatch(/^Hot loads, and players who vet their freight, open to you after three deliveries \(you have \d\)\. If you release or miss a load, you'll have to wait until .+, when you reach 30 days in business\.$/);
+    // Without the loads that pass a carrier sooner (the live levers before 2026-12-30), the days alone.
+    const days = withRules(w, { "fraud.vetting.standard.orCleanLoads": 0 }, () => nextDoor(w, c)!);
+    expect(days.line).toMatch(/^Hot loads, and players who vet their freight, open to you on .+, when you reach 30 days in business\.$/);
     const game = withRules(w, { "population.humansOnly.enabled": false }, () => nextDoor(w, c)!);
-    expect(game.line).toMatch(/^Brokers that vet open to you on /);
+    expect(game.line).toMatch(/^Brokers that vet open to you after three deliveries /);
     expect(GOALS.doorStrict(25, 3, 90, "Apr 1", true)).toMatch(/^Players who vet their freight strictly want /);
     expect(GOALS.doorStrict(25, 3, 90, "Apr 1")).toMatch(/^Brokers that vet strictly want /);
     expect(GOALS.doorOpenPeople).not.toContain("Broker");

@@ -52,6 +52,7 @@ import { windUpRefuses } from "./feeview.js";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
 import { boardRows, profitOver, vetWall } from "./board.js";
+import { fallOffVaries, newCarrier, ownReason } from "./brokerrules.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { ARRIVAL, BROKERAGE, CASHNOW, DEBT, DISPATCHER, FEED, FIRST_ENTRY, MOVE, NEEDS, SAFETY_NEWS, TRUCK } from "./copy.js";
@@ -192,7 +193,7 @@ export function wallLine(t: Truck): string {
     const c = ownerOf(t);
     const age = dayOf(w.t, w.cfg) - c.authority.since;
     const days = wall.vet.kind === "standard" ? k.standard.minAuthorityDays : k.strict.minAuthorityDays;
-    return PENDING.stuckVet(truckNo(t.id), place, wall.vet.n, wall.vet.kind, days, k.strict.minDelivered, age, c.delivered, shortDate(c.authority.since + days), w.cfg.population.humansOnly?.enabled === true);
+    return PENDING.stuckVet(truckNo(t.id), place, wall.vet.n, wall.vet.kind, days, k.strict.minDelivered, age, c.delivered, shortDate(c.authority.since + days), w.cfg.population.humansOnly?.enabled === true, newCarrier(w.cfg, c));
   }
   if (wall.reason) return NEEDS.stuck(truckNo(t.id), place, wall.reason);
   const c = ownerOf(t);
@@ -617,7 +618,7 @@ function needsInView(fleet: boolean): Need[] {
   if (!fleet)
     for (const x of brokerageClosing(w, c)) {
       const l = x.load;
-      out.push({ key: `closing:${l.id}`, order: "rebroker_load", text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd))), tab: "book", target: `[data-need="closing:${l.id}"]`, button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
+      out.push({ key: `closing:${l.id}`, order: "rebroker_load", text: WINDOWS.brokerageClosing(here(l.originPlace), here(l.destPlace), hhmm(l.latestPickupT!), fdFull(Math.round(x.fallOffFd)), fallOffVaries(w.cfg)), tab: "book", target: `[data-need="closing:${l.id}"]`, button: WINDOWS.riskButton, icon: "money", dueMin: l.latestPickupT });
     }
   // Page batch P31, item A: a truck loan in default inside its week to restore it, ranked by what waiting puts at stake: the
   // truck's worth over the days left (for a truck still on order, the sum that keeps it).
@@ -1055,7 +1056,7 @@ export function idleWhy(t: Truck): IdleWhy {
   }
   if (loads.every((l) => l.hot > 0) && !canMakeHot(c, t)) return { why: `The only ${trailer} loads in range are hot, and one driver alone can't legally make a hot load's deadline.`, fixes: [<Btn primary help="needs.coDriver" onClick={goStaff}>Seat a co-driver</Btn>] };
   const blocked = loads.map((l) => vettingBlock(w, c, l)).filter((x): x is string => x !== null);
-  if (blocked.length === loads.length) return { why: `You don't pass the vetting on any load in range. The reason: ${blocked[0]}.`, fixes: [] };
+  if (blocked.length === loads.length) return { why: `You don't pass the vetting on any load in range. The reason: ${ownReason(blocked[0]!)}.`, fixes: [] };
   const floorPct = floor?.breakEvenPlusPct ?? 0;
   const running = operatingTrucks(w, c.id);
   const prof = dispatchProfile(w, c, running);

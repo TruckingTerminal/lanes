@@ -9,7 +9,7 @@ import { GAME_RUN, LIVE_BEFORE } from "./gamerun.js";
 
 /**
  * The live config since 2026-12-23 is a world of people's companies (config/live.ts): a test world opens with the
- * stand-ins over the open starter hubs, the map opens city by city, NPC freight follows the trucks, and a person's
+ * stand-ins over the open starter hubs, every city is open, each city's NPC freight follows the trucks there, and a person's
  * dispatcher reads its cash, a leg's cash and the backhaul rule. The page's own game object makes that world, runs it a
  * month and replays it from its log; a world saved under the earlier levers reads as from older rules.
  */
@@ -25,7 +25,7 @@ describe("a test world of people's companies, on the live config", () => {
     expect([k.enabled, k.standIns, k.standInsPerMonth, k.standInsCap, k.testTrucksPerHub, k.firstBidEases]).toEqual([true, 60, 10, 400, 15, true]);
     expect([k.standInTrailers, k.standInCashFloor, k.standInLeasesAgain]).toEqual(["mix", true, true]);
     expect(GAME_CONFIG.population.dial.enabled).toBe(false);
-    expect([GAME_CONFIG.freight.workingTrucks.enabled, GAME_CONFIG.freight.followTrucks.enabled, GAME_CONFIG.freight.openMap!.enabled]).toEqual([true, true, true]);
+    expect([GAME_CONFIG.freight.workingTrucks.enabled, GAME_CONFIG.freight.followTrucks.enabled, GAME_CONFIG.freight.localFreight!.enabled, GAME_CONFIG.freight.openMap!.enabled]).toEqual([true, true, true, false]);
     expect(GAME_CONFIG.freight.followTrucks.opening).toMatchObject({ enabled: true });
     expect([GAME_CONFIG.freight.followTrucks.perTruckDay, GAME_CONFIG.freight.followTrucks.band]).toEqual([0.8, [0.36667, 0.83333]]);
     expect([GAME_CONFIG.freight.followTrucks.minLoadsDay, GAME_CONFIG.freight.followTrucks.growthCapPerMonth]).toEqual([20, 1]);

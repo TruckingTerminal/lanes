@@ -1,3 +1,4 @@
+import { cleanLoads, countWord } from "../../../brokerrules.js";
 import { ask, fig, go, lesson, right, say, show, worked, wrong } from "../../kit.js";
 
 /**
@@ -24,7 +25,7 @@ export const HOT_LOADS_AND_TEAMS = lesson({
       const h = x.cfg.safety.hotLoads;
       return `The catch is the deadline. It assumes ${h.hoursPerDay} hours of driving a day from the time the load is ready, plus time at the docks and ${fig.n(h.slackMinutes / 60)} hours to spare. One driver gets ${x.cfg.hos.drivingHoursPerDay}. If you miss the deadline, you keep only ${fig.pct(h.lateKeepsPremium)} of the premium, and the load counts as late like any other.`;
     }),
-    say((x) => `So a truck with one driver on legal hours can't book a hot load. The board says "A hot load needs a team." Your company also needs an authority, its license to haul, that's at least ${x.cfg.fraud.vetting.standard.minAuthorityDays} days old, with no open cargo claim and no unsatisfactory safety rating.`),
+    say((x) => `So a truck with one driver on legal hours can't book a hot load. The board says "A hot load needs a team." ${cleanLoads(x.cfg) ? `Your authority, your license to haul, also has to be ${x.cfg.fraud.vetting.standard.minAuthorityDays} days old, unless you've delivered ${countWord(cleanLoads(x.cfg))} loads and haven't released or missed one. And you can't have an open cargo claim or an unsatisfactory safety rating.` : `Your company also needs an authority, its license to haul, that's at least ${x.cfg.fraud.vetting.standard.minAuthorityDays} days old, with no open cargo claim and no unsatisfactory safety rating.`}`),
     show("board.filter", "Filter narrows the board by destination, rate, trip length, empty miles or a word. It doesn't have a switch for hot loads. If your truck has one driver, a hot load's row is locked and says why, so you'll know one when you see it.", {
       open: go.to("board.filter"),
       notHere: "Filter is at the top of the load board. None of your trucks can read the board right now: your company is still being set up, or every truck is busy. Take this step again when one is free.",

@@ -48,6 +48,7 @@ import {
   type World,
 } from "@lanes/engine";
 import { owedBy } from "./books.js";
+import { cleanLoads } from "./brokerrules.js";
 import { FEES, type BrokerHold } from "./copy-fees.js";
 import { fdCents } from "./copy-sale.js";
 import { fdFull, grouped, hhmm, shortDate, weekdayDate } from "./format.js";
@@ -554,9 +555,10 @@ export function closureTakes(w: World, v: FeeView): (FeeClosureForfeit & { broke
 export const airdropSpendOnly = (w: World): boolean => w.cfg.token.airdrop.logbook.enabled && w.cfg.token.airdrop.logbook.paidLocked;
 
 /** How long a closure counts where a load's poster vets (fraud.ts vettingBlock): from the comeback under standard vetting, from the close under strict. */
-export const closeVetDays = (w: World): { newDays: number; revokedDays: number } => {
+export const closeVetDays = (w: World): { newDays: number; revokedDays: number; loads?: number } => {
   const v = w.cfg.fraud.vetting;
-  return { newDays: v.standard.minAuthorityDays, revokedDays: v.strict.revokedLookbackDays };
+  const loads = cleanLoads(w.cfg);
+  return { newDays: v.standard.minAuthorityDays, revokedDays: v.strict.revokedLookbackDays, ...(loads > 0 ? { loads } : {}) };
 };
 
 /** FD from the opening auction kept from a closed company's forfeit for its way back (the fee account's `held`), and the day it is kept until (null: counted from the wind-up's end). */

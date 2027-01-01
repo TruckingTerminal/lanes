@@ -1,3 +1,4 @@
+import { orLoads } from "../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { type GuidePage, n, p, pct, see, storyLink, table, ul } from "./util.js";
 import { FLEET_START_EXTRA_FD } from "../game.js";
@@ -46,7 +47,7 @@ export function startPages(cfg: EconomyConfig): GuidePage[] {
           `<b>First goal:</b> your own truck. The used lot sells a worn one for about a quarter of the ${n(cfg.dealerFd.tractor.workhorse + cfg.dealerFd.trailer.van)} FD a new rig costs. Your lease deposit counts toward it, and a purchase loan covers the rest. That's only the price. The first-truck card on Dealer names the cheapest sound truck and the cash it takes to sign, and Julia tells you how much you still need. Once you own your truck, the lessor stops taking a cut. See ${see("buying", "Buying trucks")}.`,
           `<b>Then:</b> more trucks, drivers to run them (${see("drivers", "Drivers")}), a dispatcher once you pass ${cfg.labor.owner.span} trucks (${see("dispatchers", "Dispatchers")}).`,
         ]) +
-        p(`Your operating authority, which is your license to haul, is new. Some brokers won't load you until it's ${cfg.fraud.vetting.standard.minAuthorityDays} days old. The strictest ones want ${cfg.fraud.vetting.strict.minAuthorityDays} days and a track record. See ${see("vetting", "Vetting")}.`),
+        p(`Your operating authority, which is your license to haul, is new. Some brokers won't load you until it's ${cfg.fraud.vetting.standard.minAuthorityDays} days old${orLoads(cfg, "you")}. The strictest ones want ${cfg.fraud.vetting.strict.minAuthorityDays} days and a track record. See ${see("vetting", "Vetting")}.`),
     },
     {
       id: "worlds",

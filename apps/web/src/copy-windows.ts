@@ -65,7 +65,7 @@ export const WINDOWS = withGrammar({
   lostBid: (from: string, to: string, closes: string) => `${from} → ${to} is gone: no carrier took it by its ${closes} pickup. It won't be reposted.`,
   // The director's line names a raise ("Raise the pay to 3.40 or lose it"); no action raises a posted load's pay yet, so
   // this says the close and the fall-off only (engineering's note).
-  brokerageClosing: (from: string, to: string, closes: string, fd: string) => `Your ${from} → ${to} load has no carrier, and its pickup closes at ${closes}. If no carrier takes it by then, it's lost and you pay a ${fd} FD fall-off charge.`,
+  brokerageClosing: (from: string, to: string, closes: string, fd: string, moves = false) => `Your ${from} → ${to} load has no carrier, and its pickup closes at ${closes}. If no carrier takes it by then, it's lost and you pay ${moves ? `a fall-off charge of about ${fd} FD` : `a ${fd} FD fall-off charge`}.`,
   brokerageLost: (closes: string, fd: string) => `Lost: no carrier took it by ${closes}. You paid a ${fd} FD fall-off charge.`,
   shipperUnsold: (from: string, to: string, fd: string) => `Not hauled: ${from} → ${to}. Your goods went unsold (${fd} FD of goods).`,
   /** The fold's help line's end (help "intel.lost"): whether lost loads lift the rates posted there next (rateset.ts lostFreightLifts). */

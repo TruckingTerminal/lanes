@@ -1,6 +1,7 @@
 import { dayOf, operatingTrucks, standingCard, standingMarkets, standingOn, type Company, type World } from "@lanes/engine";
 import { afterHour, keepNote } from "./books.js";
 import { boardRows, vetWall } from "./board.js";
+import { newCarrier, passedOnLoads } from "./brokerrules.js";
 import { GOALS } from "./copy-goals.js";
 import { STANDING } from "./copy-standing.js";
 import { fdFull, hoursLabel, pct, shortDate } from "./format.js";
@@ -463,8 +464,8 @@ export function nextDoor(w: World, c: Company): NextDoor | null {
   const strictDate = shortDate(c.authority.since + k.strict.minAuthorityDays);
   const people = peoplesWorld(w);
   const line =
-    age < k.standard.minAuthorityDays
-      ? GOALS.doorStandard(shortDate(c.authority.since + k.standard.minAuthorityDays), k.standard.minAuthorityDays, people)
+    age < k.standard.minAuthorityDays && !passedOnLoads(w.cfg, c)
+      ? GOALS.doorStandard(shortDate(c.authority.since + k.standard.minAuthorityDays), k.standard.minAuthorityDays, people, newCarrier(w.cfg, c))
       : have >= k.strict.minDelivered
         ? GOALS.doorStrictDate(k.strict.minAuthorityDays, strictDate, people)
         : age >= k.strict.minAuthorityDays

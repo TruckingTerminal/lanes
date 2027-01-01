@@ -1,3 +1,4 @@
+import { orLoads, reachSaid } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, perMile, steps, table, term } from "../../kit.js";
@@ -38,7 +39,7 @@ export default (cfg: EconomyConfig) => {
     summary: `${localFreightRuns(cfg) ? "Some of the" : "Half the"} shippers' freight goes through a broker: who the brokers are, how a broker's load is priced, why broker rates lag behind the market, what happens when a shipper doesn't pay, and where new brokers come from.`,
     level: "game",
     body: [
-      p(`A ${term("broker")} doesn't own any trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")} (a trucking company like yours), pays it, and keeps the difference. In LANES, ${brokeredSaid(cfg, true)} of the freight shippers post goes through a broker first.${tenderMost(cfg)} The shipper posts the rest itself.`),
+      p(`A ${term("broker")} doesn't own any trucks. It holds the shipper's business, posts the load, finds a ${term("carrier")} (a trucking company like yours), pays it, and keeps the difference. In LANES, ${brokeredSaid(cfg, true)} of the freight shippers post goes through a broker first.${tenderMost(cfg)}${reachSaid(cfg)} The shipper posts the rest itself.`),
       fromZero(
         [
           p(`In real trucking, brokers move a large share of the freight. A shipper with loads in many places would rather call one broker than a hundred carriers, and a small carrier would rather call one broker than a hundred shippers. The broker earns its margin by matching them.`),
@@ -115,7 +116,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `Compare the ceilings on broker loads with the ones on shippers' own loads. Broker ceilings move more slowly, so either kind can pay better, depending on the week.`,
         `Broker loads don't build standing with the market's shippers. If you're building standing somewhere, only the shippers' own loads count (${link("standing", "Standing")}).`,
-        `A broker that vets its carriers is closed to a brand-new company for a while. Standard posters open up once your authority is ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old, and strict ones take longer than that (${link("vetting", "Vetting")}). Until then, you'll be hauling for the open posters.`,
+        `A broker that vets its carriers is closed to a brand-new company for a while. Standard posters open up once your authority is ${days(cfg.fraud.vetting.standard.minAuthorityDays)} old${orLoads(cfg, "you")}, and strict ones take longer than that (${link("vetting", "Vetting")}). Until then, you'll be hauling for the open posters.`,
       ]),
       h2("Common mistakes"),
       list([

@@ -537,8 +537,24 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "freight.followTrucks.growthCapPerMonth": 1,
   "freight.followTrucks.byTrailer.enabled": true,
   "freight.followTrucks.capacityFollows": true,
-  // The map opens at four cities and adds the nearest by road as the trucks fill it (2026-12-23; freight.openMap).
-  "freight.openMap.enabled": true,
+  // Every city is open, and each city's NPC loads follow the trucks counted there (2026-12-30; freight.localFreight; the
+  // figures are economy.config.ts's): a floor of 5 loads a day for a city of the average size, by size for the others, with
+  // the loads its counted trucks call for on top, up to the city's share of a full world. The map that opened at four cities
+  // and added one at a time (2026-12-23; freight.openMap) is off with it. followTrucks above still sets the loads a day a
+  // truck calls for, the slow wave and the split by trailer.
+  "freight.openMap.enabled": false,
+  "freight.localFreight.enabled": true,
+  "freight.localFreight.homeShare": 0.5,
+  "freight.localFreight.floorLoadsDay": 5,
+  "freight.localFreight.floorAdds": true,
+  "freight.localFreight.fullWorld": 1,
+  "freight.localFreight.growthCapPerMonth": 1,
+  "freight.localFreight.fallCapPerMonth": 0.25,
+  "freight.localFreight.stepLoadsDay": 1,
+  "freight.localFreight.openingDays": 30,
+  "freight.localFreight.leastPlaces": 5,
+  "freight.localFreight.steadyTrucks": 5,
+  "freight.localFreight.stock": "called",
   // The dispatcher on cash (2026-12-23). A truck its owner drives that has had no load for the desperation's idle hours is
   // priced on the load's cash cost, not the card's break-even (dispatcher.limits.cashFloor). That cash cost is read as the
   // ledger posts it, the nights' idling and a reefer's unit included (dispatcher.limits.legCash).
@@ -566,6 +582,20 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "brokerage.bidAtLaneFloor": true,
   "brokerage.laneRateSkipsPlayerLoads": true,
   "brokerage.refusePostUnderFloor": true,
+  // Brokered freight where the freight follows each city's trucks (2026-12-30; the figures are economy.config.ts's). Shippers
+  // tender a load to a person's brokerage only where a truck its vetting lets take it stands, or comes free, within 150
+  // miles of the pickup, one open brokered load for each such truck (brokerage.tenderReach). A brokered load no carrier
+  // takes costs its broker brokerRisk.fallOffShare times the part of its pickup city's freight carriers hauled in the past
+  // week, 1% of the shipper's pay at the least, and one whose carrier didn't show the whole share (brokerage.fallOffByCity).
+  // Standard vetting passes a carrier in its first 30 days once it has delivered three loads, with none it booked and didn't
+  // haul (fraud.vetting.standard.orCleanLoads). brokerage.tenderAtSpotLevel stays off.
+  "brokerage.tenderReach.enabled": true,
+  "brokerage.tenderReach.miles": 150,
+  "brokerage.tenderReach.loadsPerTruck": 1,
+  "brokerage.fallOffByCity.enabled": true,
+  "brokerage.fallOffByCity.leanLoads": 4,
+  "brokerage.fallOffByCity.floorShare": 0.01,
+  "fraud.vetting.standard.orCleanLoads": 3,
   // The dispatcher's clocks and the backhaul run (2026-12-25). The leg reader gives the day's and the week's hours back
   // after a rest (dispatcher.limits.legCash.offDutyClock), the idle clock stops when a truck takes a load
   // (dispatcher.limits.noLoadClockStopsAtTake), and a backhaul run takes a pickup only at its last market and ends when the
@@ -627,11 +657,24 @@ export const LEVERS_BEFORE_2026_12_26: Record<string, unknown> = {
 };
 
 /**
+ * 3 levers the live set first took on 2026-12-30, each at its value before that day, the base config's: which loads are
+ * tendered to a person's brokerage, what a lost load costs a broker, and the clean loads that pass a new carrier. That
+ * day's freight rule (freight.localFreight, with freight.openMap off) is not among them: GAME_RUN_LEVERS and the engine's
+ * freight-ways.ts set it.
+ */
+export const LEVERS_BEFORE_2026_12_30: Record<string, unknown> = {
+  "brokerage.tenderReach.enabled": false,
+  "brokerage.fallOffByCity.enabled": false,
+  "fraud.vetting.standard.orCleanLoads": 0,
+};
+
+/**
  * A world of the game's companies, as the live levers ran before the world of people's companies (2026-12-23): each lever
  * that switch set, at its value before it (the population dial on, population.humansOnly, freight.workingTrucks,
- * freight.followTrucks and freight.openMap off at their base sizes, the dispatcher's cash floor, leg cash and backhaul rule
- * off, the owner's draw in a team as before), and the levers the live set took on 2026-12-25 and on 2026-12-26 at their
- * values before those days (LEVERS_BEFORE_2026_12_25, LEVERS_BEFORE_2026_12_26). Applied over the live levers it gives the rules exactly as they were, for the tests and
+ * freight.followTrucks, freight.openMap and freight.localFreight off at their base sizes, the dispatcher's cash floor, leg cash and backhaul rule
+ * off, the owner's draw in a team as before), and the levers the live set took on 2026-12-25, 2026-12-26 and 2026-12-30 at
+ * their values before those days (LEVERS_BEFORE_2026_12_25, LEVERS_BEFORE_2026_12_26, LEVERS_BEFORE_2026_12_30). Applied
+ * over the live levers it gives the rules exactly as they were, for the tests and
  * the sim tools of a world of rule bots spread over every hub (the engine's game-run-world.ts, the page's gamerun.ts, the
  * sim's `bots` profile). No world the page runs reads it.
  */
@@ -652,6 +695,7 @@ export const GAME_RUN_LEVERS: Record<string, unknown> = {
   "freight.followTrucks.perTruckDay": 1.2,
   "freight.followTrucks.band": [0.55, 1.25],
   "freight.openMap.enabled": false,
+  "freight.localFreight.enabled": false,
   "dispatcher.limits.cashFloor.enabled": false,
   "dispatcher.limits.legCash.enabled": false,
   "dispatcher.backhaul.enabled": false,
@@ -659,6 +703,7 @@ export const GAME_RUN_LEVERS: Record<string, unknown> = {
   "labor.owner.drawOwnShare.enabled": false,
   ...LEVERS_BEFORE_2026_12_25,
   ...LEVERS_BEFORE_2026_12_26,
+  ...LEVERS_BEFORE_2026_12_30,
 };
 
 /** A config with the levers applied by path; throws on a path the config doesn't have. */
