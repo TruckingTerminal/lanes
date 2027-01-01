@@ -12,7 +12,7 @@
  *                          the stabilizer's volume dial and the player-base scale. So this rule stands in for those two
  *                          national scalars; seasons, the sector, weather and the cycle feed and the emission's volume
  *                          lever still multiply on top, in planFreight, as before.
- *   wanted multiplier    = target x counted trucks / base (openMap.ts countedTrucks).
+ *   wanted multiplier    = target x counted trucks / base (followCounted).
  *   the multiplier       moves from yesterday's toward the wanted one by at most growthCapPerMonth up or fallCapPerMonth
  *                          down over daysPerMonth each day (compounded over a month: about +28% or -22% at 0.25), and is
  *                          never under minLoadsDay / base. On its first day it takes the wanted one (or that floor) at
@@ -27,6 +27,8 @@
  * the wanted one with no growth cap (the fall cap and the floor as above). On the first day after them the count is the
  * working weights again and the multiplier falls at once to the wanted one where that is lower; from then on the caps
  * hold it. Only this multiplier reads the opening's count; the working weights and their other readers are unchanged.
+ * With `opening.idleAfterDays` over 0, a truck that counts for being in service alone counts 0 once it has no load in hand
+ * and has delivered none for that many days, its company no younger than that (workingTrucks.ts serviceCount).
  *
  * byTrailer (freight.followTrucks.byTrailer, off by default): the day's NPC loads at the multiplier are split between the
  * trailers by the trucks each pulls (followCountedByTrailer: the same count as the multiplier's, by the truck's trailer),
@@ -48,8 +50,9 @@
 import type { Equipment } from "@lanes/config";
 import { dsin } from "@lanes/data";
 import { cityMult, dailyLocalFreight, localCounts } from "./localFreight.js";
-import { countedTrucks, hubOpen, localFreightOn } from "./openMap.js";
-import { truckWeight } from "./workingTrucks.js";
+import { hubOpen, inService, localFreightOn } from "./openMap.js";
+import { serviceCount } from "./workingTrucks.js";
+import type { Truck } from "./types.js";
 import type { World } from "./world.js";
 
 const TRAILERS: readonly Equipment[] = ["van", "reefer", "flatbed"];
@@ -202,16 +205,20 @@ export function followOpeningDays(w: World): number {
 /** Whether the multiplier for the day after `day` is an opening day's (freight.followTrucks.opening). */
 export const followOpening = (w: World, day: number): boolean => day + 1 < followOpeningDays(w);
 
+/** What a truck in service counts for the multiplier of the day after `day`: in the opening 1, else its working weight (serviceCount, with opening.idleAfterDays). */
+const countOf = (w: World, t: Truck, day: number, opening: boolean): number => serviceCount(w, t, day, opening, w.cfg.freight.followTrucks.opening?.idleAfterDays);
+
 /**
  * The trucks the multiplier for the day after `day` counts: during the opening every company truck in service, each 1
- * (none retired, parked, listed or of no company); otherwise countedTrucks, by the working weights. With
- * freight.localFreight on, the cities' counts added up (localCounts).
+ * (none retired, parked, listed or of no company); otherwise each by its working weight, as openMap.ts countedTrucks. With
+ * opening.idleAfterDays over 0, a truck counted for being in service alone is left out once it is not at work (countOf).
+ * With freight.localFreight on, the cities' counts added up (localCounts).
  */
 export function followCounted(w: World, day: number): number {
   if (localFreightOn(w)) return localCounts(w, day, w.localFreight?.first ?? []).counted.reduce((s, x) => s + x, 0);
-  if (!followOpening(w, day)) return countedTrucks(w);
+  const opening = followOpening(w, day);
   let n = 0;
-  for (const t of w.trucks) if (t.companyId !== 0 && t.status !== "retired" && t.status !== "parked" && t.status !== "listed") n++;
+  for (const t of w.trucks) if (inService(t)) n += countOf(w, t, day, opening);
   return n;
 }
 
@@ -224,8 +231,8 @@ export function followCountedByTrailer(w: World, day: number): Record<Equipment,
   }
   const opening = followOpening(w, day);
   for (const t of w.trucks) {
-    if (t.companyId === 0 || t.status === "retired" || t.status === "parked" || t.status === "listed") continue;
-    n[t.trailer] += opening ? 1 : truckWeight(w, t);
+    if (!inService(t)) continue;
+    n[t.trailer] += countOf(w, t, day, opening);
   }
   return n;
 }

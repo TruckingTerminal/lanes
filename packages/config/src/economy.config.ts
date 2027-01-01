@@ -496,6 +496,10 @@ export const economyConfig = {
     // have a full record of their work when it ends. Only this multiplier reads the count: the working weights and every
     // other reader of them (the hubs' load-to-truck ratio, the map's window, contracts) are as without it. Optional in the
     // type, so a config written before it reads as off.
+    // opening.idleAfterDays (0, and absent: off): over 0, a truck this rule counts for being in service alone (as 1 in the
+    // opening, or with no working weight yet) counts only while it has a load in hand, or delivered one for its company
+    // within this many game days, or its company is younger than this many; else it counts 0 there. Reads the deliveries
+    // workingTrucks records, so with workingTrucks off it changes nothing, and it looks back at most workingTrucks.days.
     followTrucks: {
       enabled: false,
       perTruckDay: 1.2,
@@ -505,7 +509,7 @@ export const economyConfig = {
       minLoadsDay: 40,
       growthCapPerMonth: 0.25,
       fallCapPerMonth: 0.25,
-      ...({ opening: { enabled: false, days: 30 } } as { opening?: { enabled: boolean; days: number } }),
+      ...({ opening: { enabled: false, days: 30, idleAfterDays: 0 } } as { opening?: { enabled: boolean; days: number; idleAfterDays?: number } }),
       // byTrailer (off by default): the day's NPC loads at the multiplier, split between the trailers by the trucks each
       // pulls (the same count as the multiplier's: the opening's or the working weights), each trailer's share at least
       // `standingShare` (the others share the rest by their trucks), so a trailer nobody runs keeps that share of the
@@ -563,6 +567,7 @@ export const economyConfig = {
     // its first day and the city's multiplier has no growth cap; on the day after, it falls at once to the wanted one where
     // that is lower. A city with no truck based there for as many days opens again with its next first one. Whole days
     // (rounded); 0, no city has an opening.
+    // idleAfterDays: as followTrucks.opening's, for the trucks a city's opening counts as 1; 0 (and absent), off.
     // leastPlaces: docks open in step. A city's places open in one fixed order, its own point first and then the largest by
     // freight, as many as its multiplier's share of fullWorld and at least this many; NPC loads and contract offers run
     // between open places, a contract in its term between its own two.
@@ -573,7 +578,7 @@ export const economyConfig = {
     // them once its trucks call for more than it posts); "all", in full, as with the switch off; "none", not at all.
     // Optional in the type, so a config written before it reads as off.
     ...({
-      localFreight: { enabled: false, homeShare: 0.5, floorLoadsDay: 5, floorAdds: true, fullWorld: 1, growthCapPerMonth: 1, fallCapPerMonth: 0.25, stepLoadsDay: 1, openingDays: 30, leastPlaces: 5, steadyTrucks: 5, stock: "called" },
+      localFreight: { enabled: false, homeShare: 0.5, floorLoadsDay: 5, floorAdds: true, fullWorld: 1, growthCapPerMonth: 1, fallCapPerMonth: 0.25, stepLoadsDay: 1, openingDays: 30, idleAfterDays: 0, leastPlaces: 5, steadyTrucks: 5, stock: "called" },
     } as {
       localFreight?: {
         enabled: boolean;
@@ -585,6 +590,7 @@ export const economyConfig = {
         fallCapPerMonth: number;
         stepLoadsDay: number;
         openingDays: number;
+        idleAfterDays?: number;
         leastPlaces: number;
         steadyTrucks: number;
         stock: "called" | "all" | "none";
@@ -1323,6 +1329,10 @@ export const economyConfig = {
     // again from nothing, held back from pay as for a newcomer (restart). A bot is untouched. Off: as before. Optional in
     // the type, so a config written before it reads as off.
     ...({ windUpSettlesFully: false } as { windUpSettlesFully?: boolean }),
+    // countAllDeposits, with windUpSettlesFully on, for a person's company: the weekly check counts the deposit of every
+    // truck it leases from the NPC lessor, the extra leases' (freeEntry.leases) beside the free path's (solvency.ts
+    // windUpFd). False (and absent): the free path's alone.
+    ...({ countAllDeposits: false } as { countAllDeposits?: boolean }),
     // blocksStandingOrders (the director's ruling 6e of 2026-12-14): a person's company being wound up cannot set standing
     // orders (actions.ts); its orders come back at the restart. Off: the action is taken as before. Optional in the type.
     ...({ blocksStandingOrders: false } as { blocksStandingOrders?: boolean }),
@@ -2174,6 +2184,9 @@ export const economyConfig = {
     // Over 0, the week's exempt profit is the larger of the figure above and this for each working truck of the owner's
     // carrier and brokerage together (engine token.ts profitTaxFreeFd, workingTrucks.ts). 0 (and absent): the figure above.
     ...({ profitTaxAllowancePerTruckFd: 0 } as { profitTaxAllowancePerTruckFd?: number }),
+    // The week's profit tax is paid from cash, as far as it goes. true: what cash lacks is paid from the company's Reserve
+    // (cashReserve), as far as that goes, to the same accounts (engine token.ts chargeProfitTax). False (and absent): cash.
+    ...({ profitTaxFromReserve: false } as { profitTaxFromReserve?: boolean }),
     // After launch the profit-tax rate is the first stabilizer: each month it moves
     // 5 points toward the sink target, within 20–70%. NPC freight volume moves only
     // once the rate is pinned at a limit — so the sink grows with the economy (more

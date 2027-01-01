@@ -104,8 +104,8 @@ const byTrailer = (w: World, i: number): number[] => TRAILERS.map((eq) => cityMu
 
 describe("the switch", () => {
   it("is off in the config and on in the live levers with openMap off, and with it off nothing is written and the freight is the nation's", () => {
-    expect(economyConfig.freight.localFreight).toEqual({ enabled: false, ...K, floorLoadsDay: 5, floorAdds: true });
-    // The live levers name every one of its values beside the switch, at the config's.
+    expect(economyConfig.freight.localFreight).toEqual({ enabled: false, ...K, floorLoadsDay: 5, floorAdds: true, idleAfterDays: 0 });
+    // The live levers name every one of its values but idleAfterDays beside the switch, at the config's.
     expect(withLiveLevers().freight.localFreight).toEqual({ ...economyConfig.freight.localFreight, enabled: true });
     expect(Object.keys(LIVE_LEVERS).filter((p) => p.startsWith("freight.localFreight.")).sort()).toEqual(["enabled", ...Object.keys(K)].map((k) => `freight.localFreight.${k}`).sort());
     expect(withLiveLevers().freight.openMap.enabled).toBe(false);

@@ -1,7 +1,7 @@
 import { doneShares, logbookWeek, milestoneText, openBook, openLogbook } from "./logbook.js";
 import { lockBetaHoldings } from "./betaLocks.js";
 import { launchHold, partnerOf } from "./brokerage.js";
-import { emptyReserve, reserveOn } from "./cashReserve.js";
+import { emptyReserve, reserveAccount, reserveFd, reserveOn } from "./cashReserve.js";
 import { dpow } from "@lanes/data";
 import { allowanceHolder, allowanceOn, allowanceRate, allowanceSold, HAUL_POT } from "./allowance.js";
 import { startCeiling } from "./ceiling.js";
@@ -1032,12 +1032,24 @@ export function profitTaxFreeFd(w: World, c: Company): number {
 /**
  * Weekly: a share of each company's operating profit this week, above the
  * allowance (profitTaxFreeFd), is burned. Loss-making weeks and small operators pay nothing.
+ * A company pays from its cash, as far as it goes; with token.profitTaxFromReserve, what its cash lacks is paid from its
+ * Reserve (cashReserve.ts), as far as that goes, to the same accounts.
  * Player brokerages (brokerage.ts): an owner's two companies share one allowance, their week's results together.
  */
 function chargeProfitTax(w: World): void {
   const profitTaxRate = w.token.profitTaxRate;
-  const pay = (c: Company, tax: number) => {
-    tax = Math.min(tax, Math.max(0, w.ledger.balance(companyAccount(c.id))));
+  // token.profitTaxFromReserve: what the cash lacks, to the cent, split as the cash's part is below.
+  const payFromReserve = (c: Company, lacks: number) => {
+    const fd = Math.round(Math.min(lacks, reserveFd(w, c.id)) * 100) / 100;
+    if (fd <= 0.01) return;
+    const burn = w.cfg.token.circular.enabled ? Math.round(fd * w.cfg.token.circular.taxBurnShare * 100) / 100 : 0;
+    w.ledger.post(w.t, reserveAccount(c.id), "sink:profit_tax_burn", burn, `tax:${c.id}`);
+    w.ledger.post(w.t, reserveAccount(c.id), "sink:profit_tax", fd - burn, `tax:${c.id}`);
+    c.reserveLowFd = Math.min(c.reserveLowFd ?? Infinity, reserveFd(w, c.id)); // the week's low falls with it, as with a withdrawal
+  };
+  const pay = (c: Company, due: number) => {
+    const tax = Math.min(due, Math.max(0, w.ledger.balance(companyAccount(c.id))));
+    if (w.cfg.token.profitTaxFromReserve === true && reserveOn(w)) payFromReserve(c, due - tax);
     if (tax <= 0.01) return;
     // The circular economy: a share of the tax still burns (circular.taxBurnShare), the rest refills the reserve.
     const burn = w.cfg.token.circular.enabled ? tax * w.cfg.token.circular.taxBurnShare : 0;

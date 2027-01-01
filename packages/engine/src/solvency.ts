@@ -72,13 +72,15 @@ export function chargeHoldingCost(w: World): void {
  * The figure the weekly winding-up check reads. With insolvency.countReserve (the director's sprint §15) it's cash plus
  * the Reserve and what's settling out of it, the claims cap's own figure: what turns into cash within a day, for free,
  * is cash in another drawer. Off, it's cash alone, as before. With insolvency.windUpSettlesFully, a person's company's
- * figure also counts the deposit its NPC lease holds (leaseDepositFd), which its wind-up hands back to pay its debts. The
- * page's debt lines read this, never their own.
+ * figure also counts the deposit its NPC lease holds (leaseDepositFd), which its wind-up hands back to pay its debts; with
+ * insolvency.countAllDeposits beside it, the deposit of every lease the company holds (allDepositsFd): each comes back when
+ * its truck goes back to the lessor. The page's debt lines read this, never their own.
  */
 export function windUpFd(w: World, c: Company): number {
   const cash = w.ledger.balance(companyAccount(c.id));
   const held = w.cfg.insolvency.countReserve === true && reserveOn(w) ? cash + reserveHeldFd(w, c.id) : cash;
-  return settlesFully(w, c) ? held + leaseDepositFd(w, c) : held;
+  if (!settlesFully(w, c)) return held;
+  return held + (w.cfg.insolvency.countAllDeposits === true ? allDepositsFd(w, c) : leaseDepositFd(w, c));
 }
 
 /** insolvency.windUpSettlesFully binds a person's company. */
@@ -91,6 +93,10 @@ const npcLeaseOf = (w: World, c: Company) => (w.trucksByCompany.get(c.id) ?? [])
 export function leaseDepositFd(w: World, c: Company): number {
   return npcLeaseOf(w, c)?.depositFd ?? 0;
 }
+
+/** The deposits of every truck the company leases from the NPC lessor: the free path's and each extra one (capacity.ts leaseTruck). */
+export const allDepositsFd = (w: World, c: Company): number =>
+  (w.trucksByCompany.get(c.id) ?? []).reduce((s, t) => s + (t.lease !== "owned" ? t.depositFd : 0), 0);
 
 /** insolvency.paysFromHoldings: the payer's own account holding what it could not pay, for its payees (Company.owedTo). */
 export const owedAccount = (companyId: number) => `co:owed:${companyId}`;

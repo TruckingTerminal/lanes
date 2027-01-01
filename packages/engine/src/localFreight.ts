@@ -29,6 +29,9 @@
  *                   there: every truck based there counts 1 from its first day, and the multiplier takes the wanted one with
  *                   no growth cap. On the first day after, it falls at once to the wanted one where that is lower. A city with
  *                   no truck based there at openingDays days' ends in a row starts a new opening with its next first truck.
+ *   idleAfterDays = over 0, a truck that counts 1 for being in service alone (in an opening) counts 0 once it has no load
+ *                   in hand and has delivered none for that many days, its company no younger than that
+ *                   (workingTrucks.ts serviceCount). The opening's own days go by the trucks based there, as without it.
  *
  * As with the nation's multiplier, the floor, the ceiling and the caps hold the multiplier, not the loads posted: the
  * seasons, the sector, weather, the cycle feed and the emission's volume lever multiply on top in planFreight, and the
@@ -68,7 +71,7 @@ import { clamp } from "./economics.js";
 import { followByTrailerOn, followTarget, trailerShares } from "./followTrucks.js";
 import { inService, localFreightOn } from "./openMap.js";
 import type { Truck } from "./types.js";
-import { truckWeight } from "./workingTrucks.js";
+import { serviceCount } from "./workingTrucks.js";
 import type { World } from "./world.js";
 
 const TRAILERS: readonly Equipment[] = ["van", "reefer", "flatbed"];
@@ -160,7 +163,7 @@ export function localCounts(w: World, day: number, first: readonly (number | nul
     if (!inService(t)) continue;
     const from = w.companies[t.companyId - 1]!.homeHub;
     based[from]!++;
-    const x = inOpening(w, first[from] ?? null, day) ? 1 : truckWeight(w, t);
+    const x = serviceCount(w, t, day, inOpening(w, first[from] ?? null, day), K(w).idleAfterDays);
     const e = TRAILERS.indexOf(t.trailer);
     const to = nextFreeHub(w, t);
     counted[from]! += x * home;

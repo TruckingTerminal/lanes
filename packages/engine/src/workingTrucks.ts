@@ -16,6 +16,9 @@
  * a key of its own that is 0 by default: the Miles of a day (trips.ts milesDayLimit), the week's profit free of the profit
  * tax (token.ts profitTaxFreeFd) and the FD sold in a day (token.ts sellLimitFd).
  *
+ * The deliveries are also what the freight rules' idleAfterDays reads (followTrucks.ts, localFreight.ts; 0 by default):
+ * how long a truck they count for being in service alone goes on counting without one (serviceCount).
+ *
  * The weights are set once a day (step.ts endOfDay, just before the day's metrics close) and read until the next day's;
  * a truck with no weight yet counts 1. Nothing is drawn from any world stream. With the switch off nothing is written and
  * every truck counts 1.
@@ -62,6 +65,32 @@ export function workingTrucksOf(w: World, c: Company): number {
     n += arrived ? (t.loadId !== null ? 1 : 0) : truckWeight(w, t);
   }
   return n;
+}
+
+/**
+ * Whether a truck with no work of late still counts where it counts for being in service alone, `idleAfterDays` game days
+ * read at the end of game day `day`: it has a load in hand, or it delivered one for its company within that many days (the
+ * day itself included), or its company is younger than that. Always with `idleAfterDays` 0 or absent, and with the switch
+ * off, where no delivery is recorded. The records go back `days` days (sweepWorkingTrucks), so a longer idleAfterDays
+ * finds no delivery older than that.
+ */
+export function atWork(w: World, t: Truck, day: number, idleAfterDays = 0): boolean {
+  if (!(idleAfterDays > 0) || !workingTrucksOn(w) || t.companyId === 0) return true;
+  if (t.loadId !== null || day - w.companies[t.companyId - 1]!.createdDay < idleAfterDays) return true;
+  const r = w.workTrucks?.recs[t.id];
+  // Oldest first, in pairs: the last pair's day is the last delivery's.
+  return r !== undefined && r.co === t.companyId && r.hauls.length > 0 && r.hauls[r.hauls.length - 2]! > day - idleAfterDays;
+}
+
+/**
+ * What a company truck in service counts for the freight rules at the end of game day `day`: its weight by its work; or,
+ * where it counts for being in service alone (in an opening, and with no weight yet), 1, and 0 once it is not at work
+ * (atWork).
+ */
+export function serviceCount(w: World, t: Truck, day: number, opening: boolean, idleAfterDays = 0): number {
+  const weighed = workingTrucksOn(w) && w.workTrucks?.weight[t.id] !== undefined;
+  if (!opening && weighed) return truckWeight(w, t);
+  return atWork(w, t, day, idleAfterDays) ? 1 : 0;
 }
 
 /** A delivery (trips.ts deliver): the truck's loaded miles, on today's date, for its current company. */
