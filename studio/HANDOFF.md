@@ -39,13 +39,15 @@ or `/private/tmp/claude-501/…` are the old laptop's; the repo is wherever you 
 Append a dated line to the state log saying the studio now runs on the Mac Studio (use `date`, mark it REAL CLOCK).
 
 ## 4. Verify the world (read-only; change nothing)
-1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.32.1-phase0.60"` should
+1. The public test page: `curl -s https://truckingterminal.github.io/lanes-play/ | grep -c "0.33.0-phase0.61"` should
    print 1 (the build that CI deployed from `main`). `gh run list --limit 3` shows the deploys. The live profile's
-   ten-day digest, `npx tsx apps/sim/src/determinism.ts` (behind the test gate), reads `30cdb1dc876dad03` at
-   0.32.1-phase0.60 on the Mac Studio's Node, as it did at 0.32.0-phase0.59: 0.32.1 changes how a truck order is
-   checked, and neither ten-day run orders a truck (0.31.3-phase0.58 read `002c42f67897866e`; the company fees' three
-   levers of 2026-12-26 changed it, the Reserve's opening share among them), and with `--game-run` (a world of the game's
-   companies, on the levers as they stood before 2026-12-25 and with those three off) `bf999621f193a14c`, which the
+   ten-day digest, `npx tsx apps/sim/src/determinism.ts` (behind the test gate), reads `675435249fa0fb04` at
+   0.33.0-phase0.61 on the Mac Studio's Node: 0.33.0 switches on local freight with every city open, the two brokerage
+   rules that go with it, three clean deliveries for Standard vetting and the walk of a brokered load's pay as its
+   pickup closes, which this run has no brokerage to show (0.32.1-phase0.60 and 0.32.0-phase0.59 read
+   `30cdb1dc876dad03`, and 0.31.3-phase0.58 `002c42f67897866e`; the company fees' three levers of 2026-12-26 changed
+   that one, the Reserve's opening share among them), and with `--game-run` (a world of the game's companies, on the
+   levers as they stood before 2026-12-25, with those three off and the five of 2026-12-30 off) `bf999621f193a14c`, which the
    live profile read at 0.30.0-phase0.54; CI's Node reads other values, so no test pins them. At 0.30.0 the live
    profile with the levers of
    `costs.newEquipmentTax` off read 0.29.0's `7eb6fc5389daed73`, as at 0.28.0-phase0.52 and 0.27.0-phase0.51 (AI
