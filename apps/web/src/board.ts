@@ -1,9 +1,10 @@
-import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, handBidFloorFd, ownLoadBlock, ownFloor, centUp, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
+import { newEntrant, canMakeHot, filesForOpening, freeOf, homeBlock, windowsOn, type Reach, homeEdge, resting, profitAt, clearsNear as engineClearsNear, clearsNearParts, dayOf, dockHoursAt, dutyResetAt, nextOpen, dispatchProfile, EQUIPMENT, emptyMiles, expectedReloadDeadheadMi, mayTakeWhy, operatingTrucks, ownerDrawFd, placeMiles, placeToll, planIndex, vettingBlock, handBidFloorBlock, handBidFloorFd, ownLoadBlock, ownFloor, centUp, clearsAt, ownMost, samePerson, tenderedRate, pickupClosed, roundT, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
 import { trueBreakEven } from "./breakeven.js";
 import { newCarrier } from "./brokerrules.js";
-import { LOAD, WALL, type VetPoster } from "./copy.js";
+import { ANSWER, LOAD, WALL, type VetPoster } from "./copy.js";
 import { grammar, grouped, shortDate } from "./format.js";
+import { DESK } from "./copy-broker.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
 import { truckNumber } from "./trucknos.js";
@@ -224,14 +225,15 @@ export function bidRange(w: World, l: Load, be: number, c?: Company): [number, n
  * Each applies only where the engine's own check refuses a bid of nothing; the figure is the one its words give.
  */
 export function bidFloorOf(w: World, c: Company, l: Load): number {
-  const hand = handBidFloorBlock(w, c, l, 0) !== null ? centUp(handBidFloorFd(w, c, l)) : 0;
+  const at = w.loads.get(l.id) ?? l; // its share of the load's own Book now, whatever `c` clears at (loadFor)
+  const hand = handBidFloorBlock(w, c, at, 0) !== null ? centUp(handBidFloorFd(w, c, at)) : 0;
   const lane = l.passedBy !== c.id && ownLoadBlock(w, c, l, 0) !== null ? centUp(ownFloor(w, l)) : 0;
   return Math.max(hand, lane);
 }
 
 /** Page batch P30, item 5: the engine's own words for a hand bid at `rate` under a floor (handBidFloorBlock, ownLoadBlock), else null. */
 export function bidFloorWhy(w: World, c: Company, l: Load, rate: number): string | null {
-  const hand = handBidFloorBlock(w, c, l, rate);
+  const hand = handBidFloorBlock(w, c, w.loads.get(l.id) ?? l, rate);
   if (hand) return hand;
   if (l.passedBy === c.id) return null; // a block of its own, said where blocks are
   return sentenceOf(ownLoadBlock(w, c, l, rate));
@@ -256,8 +258,8 @@ export function nextRoundHH(w: World): string {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
-/** The load sheet's line for a block: "Not yet: …", except a released load's, which is a sentence of its own (QA's 0.25.4 replay). */
-export const blockLine = (block: string): string => (block === FIXES.releasedByYou ? block : LOAD.blocked(block.replace(/\.\s*$/, "")));
+/** The load sheet's line for a block: "Not yet: …", except a released load's (QA's 0.25.4 replay) and ownCantTake's, each a sentence of its own. */
+export const blockLine = (block: string): string => (block === FIXES.releasedByYou || block === DESK.ownBlocked ? block : LOAD.blocked(block.replace(/\.\s*$/, "")));
 
 /**
  * Page batch P16, item 4: which of the vetting walls blockReason gives a load (fraud.ts vettingBlock on the poster's vet
@@ -319,7 +321,7 @@ export function blockReason(w: World, c: Company, truck: Truck, l: Load, reachLi
   if (why === "local") return localClosesFirst(w, l) ? PENDING.wallLocalCloses(whenAt(w, l.latestPickupT!)) : WALL.localFirst(opensWords(w, localOpensT(w, l)));
   if (why === "released") return FIXES.releasedByYou;
   if (why !== null) return PENDING.wallNotOffered;
-  return null;
+  return ownCantTake(w, c, w.loads.get(l.id) ?? l) ? DESK.ownBlocked : null;
 }
 
 /**
@@ -521,6 +523,33 @@ export function pickupFromPlace(w: World, truck: Truck): number {
   return free ? free.place : truck.place;
 }
 
+/**
+ * A load as `c` can take it. On one its own brokerage posted whose shipper has raised its pay (brokerage.tenderWalk), the
+ * carrier clears at no more than the ceiling the load was tendered at (engine brokerage.ts clearsAt, ownMost), so a copy
+ * with Book now, the ceiling and the shipper's pay as they are for it. Any other load is the world's own.
+ */
+export function loadFor(w: World, c: Company | null | undefined, l: Load): Load {
+  if (!c || l.brokerId === null || l.brokerId === c.id || !(ownMost(l) < l.ceiling - 1e-9) || !samePerson(w, l.brokerId, c.id)) return l;
+  return { ...l, shipperRate: tenderedRate(l), ceiling: ownMost(l), bookNow: clearsAt(w, l, c.id, l.bookNow) };
+}
+
+/**
+ * What a bid over the ceiling is told: the shipper's most, or on the owner's own brokerage's raised load (loadFor) the most
+ * that load pays its carrier, as the engine's refusal says it (actions.ts place_bid), or the lane's floor where that most is under it.
+ */
+export function overCeilingWords(w: World, c: Company, l: Load): string {
+  const x = w.loads.get(l.id) ?? l;
+  const mine = loadFor(w, c, x);
+  if (ownCantTake(w, c, x)) return laneFloorLine(w, c, x)!;
+  return mine === x ? ANSWER.ceiling(bidCeiling(l).toFixed(2)) : DESK.ownAtMost(bidCeiling(mine).toFixed(2));
+}
+
+/**
+ * Whether the owner's carrier can take its own brokerage's raised load at no rate: the most it clears at (ownMost) is under
+ * the lane's floor its brokerage has to pay it (ownLoadBlock). `l` as the world has it.
+ */
+export const ownCantTake = (w: World, c: Company, l: Load): boolean => loadFor(w, c, l) !== l && l.passedBy !== c.id && ownLoadBlock(w, c, l, l.ceiling) !== null;
+
 /** Every open load this truck could haul within the filter, with its numbers. */
 export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): BoardRow[] {
   const prof = dispatchProfile(w, c, operatingTrucks(w, c.id));
@@ -532,8 +561,9 @@ export function boardRows(w: World, c: Company, truck: Truck, f: BoardFilter): B
   const from = pickupFromPlace(w, truck);
   const no = truckNumber(w, truck);
   const bar = truck.nextLoadId !== undefined ? bookBar(w, truck, no)?.line ?? null : null;
-  for (const l of w.loads.values()) {
-    if (f.id !== undefined && l.id !== f.id) continue;
+  for (const x of w.loads.values()) {
+    if (f.id !== undefined && x.id !== f.id) continue;
+    const l = loadFor(w, c, x);
     if (l.status !== "open" || l.equipment !== truck.trailer || l.brokerId === c.id) continue;
     if (l.tenderedTo !== 0 && l.tenderedTo !== c.id) continue; // someone else's contract tender
     if (l.hold) continue; // page batch P6, C3: held for a brokerage's answer, not on the board yet

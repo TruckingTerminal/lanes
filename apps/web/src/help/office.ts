@@ -190,7 +190,11 @@ export const HELP_OFFICE = {
   "broker.fund": "How much to move from your carrier into the new brokerage. It takes at least the bond and the license. The fee is extra.",
   "broker.start": "Starts the brokerage with the name, money and terms here. I'll show you the whole cost and check with you first.",
   "broker.fine": "Opens the name, the terms and the fine print. They're all filled in with sensible choices, so there's no homework.",
-  "broker.margin": "Your margin is your share of the shipper's pay. The carrier gets the rest. A bigger one earns more. A smaller one finds trucks sooner.",
+  // `raise`: a shipper raises its pay only for a brokerage that pays trucks enough of it (brokerrules.ts tenderWalk).
+  "broker.margin": (raise: string) =>
+    raise
+      ? "Your margin is your share of the shipper's pay. The carrier gets the rest. If it's too wide, the shipper won't raise its pay later on."
+      : "Your margin is your share of the shipper's pay. The carrier gets the rest. A bigger one earns more. A smaller one finds trucks sooner.",
   "broker.openLoads": "The most loads you'll have open at once. This keeps the desk from taking on more than it can cover.",
   "broker.vet.open": "Lets any carrier with authority haul your loads. You get the most trucks to choose from, and know the least about them.",
   "broker.vet.standard": "Lets carriers with a little history haul your loads. It's the sensible middle, and the usual choice.",

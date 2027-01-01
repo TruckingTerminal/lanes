@@ -1,8 +1,9 @@
-import { brokerBooks, comesFreeAt, companyAccount, crewed, dayOf, fallOffFdNow, placeMiles, postedBondFd, postFloor, vettingBlock, type Company, type Load, type VettingTier, type World } from "@lanes/engine";
+import { brokerBooks, centUp, comesFreeAt, companyAccount, crewed, dayOf, fallOffFdNow, feeCeased, openWindow, ownFloor, ownMost, placeMiles, postedBondFd, postFloor, samePerson, tenderedRate, vettingBlock, type Company, type Load, type VettingTier, type World } from "@lanes/engine";
 import type { Equipment } from "@lanes/config";
 import { afterHour, fallOffPaid, keepNote } from "./books.js";
-import { clearsNearSource } from "./board.js";
-import { tenderReach } from "./brokerrules.js";
+import { ceilingShown, clearsNearSource, loadFor, ownCantTake } from "./board.js";
+import { DESK } from "./copy-broker.js";
+import { LEAST_FOR_RAISE, ownPayAfter, tenderReach, tenderWalk, walkFrom, type TenderWalk, type WalkPay } from "./brokerrules.js";
 
 /**
  * The broker's desk (ui/panels/Brokerage.tsx Book): what a player's brokerage has covered and lost, read from the world
@@ -57,9 +58,18 @@ function memoOf(w: World, id: number): Memo {
   return m;
 }
 
+/**
+ * What the shipper pays the brokerage a mile on a load, as the engine bills it (trips.ts collectUpstream): on one the
+ * owner's own carrier hauls, what it was tendered at, before any raise of brokerage.tenderWalk.
+ */
+export function shipperPays(w: World, l: Load): number {
+  const hauler = l.doubleBroker?.companyId ?? l.carrierId;
+  return l.brokerId !== null && hauler && samePerson(w, l.brokerId, hauler) ? tenderedRate(l) : l.shipperRate;
+}
+
 /** What a covered load leaves the broker: the shipper's pay, less the carrier's and the board's fee (trips.ts collectUpstream). */
 export function spreadOf(w: World, l: Load): { shipFd: number; carrierFd: number; feeFd: number; fd: number } {
-  const shipFd = l.shipperRate * l.miles;
+  const shipFd = shipperPays(w, l) * l.miles;
   const carrierFd = (l.doubleBroker ? l.doubleBroker.upstreamRate : l.clearedRate) * l.miles;
   const feeFd = w.cfg.board.posterFeePct * shipFd;
   return { shipFd, carrierFd, feeFd, fd: shipFd - carrierFd - feeFd };
@@ -149,7 +159,7 @@ export function deskMoney(w: World, c: Company): { cashFd: number; toCarriersFd:
   const posted = book?.postedFd ?? 0;
   let fromShippers = 0;
   for (const r of w.receivables) if (r.payeeId === c.id && r.holder === c.id && r.amountFd > 0.005) fromShippers += r.amountFd;
-  for (const l of w.loads.values()) if (l.brokerId === c.id && (l.status === "assigned" || l.status === "inTransit")) fromShippers += l.shipperRate * l.miles;
+  for (const l of w.loads.values()) if (l.brokerId === c.id && (l.status === "assigned" || l.status === "inTransit")) fromShippers += shipperPays(w, l) * l.miles;
   const bond = postedBondFd(c);
   return { cashFd: w.ledger.balance(companyAccount(c.id)), toCarriersFd: ap, fromShippersFd: fromShippers, bondFd: bond, postedFd: posted, roomFd: bond - ap - posted };
 }
@@ -253,6 +263,115 @@ export function ticketOf(w: World, l: Load, marginPct?: number): { shipFd: numbe
   const postPerMi = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
   const feeFd = w.cfg.board.posterFeePct * shipFd;
   return { shipFd, shipPerMi: l.shipperRate, askPerMi: clearsNearSource(w, l).rate, postPerMi, feeFd, fd: shipFd - postPerMi * l.miles - feeFd };
+}
+
+// --- How a load's pay moves as its pickup nears (brokerage.tenderWalk) ---------------------------
+
+/**
+ * The rule for this load, or null where it stays as posted: with the rule off, and for a load a carrier passed to its
+ * brokerage, one a carrier re-posted and any that no shipper tendered to a person's brokerage (windows.ts walkTender), and
+ * while the brokerage is being wound up or stopped for a fee unpaid.
+ */
+export function walkOf(w: World, l: Load): TenderWalk | null {
+  if (l.shipperId !== null || l.brokerId === null || l.passedBy !== undefined || l.doubleBroker) return null;
+  const b = w.companies[l.brokerId - 1];
+  return b?.human && b.role === "broker" && b.liquidatingSince === null && !feeCeased(w, b) ? tenderWalk(w.cfg) : null;
+}
+
+/**
+ * The rounds of the walk a load has ahead of it: the board's rounds before its pickup closes, of the last ones it walks in,
+ * less those behind it. A held tender's pickup window opens as it's posted (brokerage.ts endHold), so it's read here on a
+ * copy, as for a post now.
+ */
+export function walkRounds(w: World, l: Load, k: TenderWalk): number {
+  let at = l;
+  if (l.hold?.lead !== undefined) openWindow(w, (at = { ...l }), l.hold.lead);
+  const close = at.latestPickupT;
+  if (close === undefined) return 0;
+  const day = w.cfg.time.gameMinutesPerDay;
+  const hours = w.cfg.time.boardRoundHours;
+  const from = close - (k.rounds * day) / hours.length;
+  let n = 0;
+  for (let d = Math.floor(Math.max(w.t, from) / day); d * day < close; d++) for (const h of hours) if (d * day + h * 60 > w.t && d * day + h * 60 >= from && d * day + h * 60 < close) n++;
+  return Math.min(n, k.rounds - (l.urgentSteps ?? 0));
+}
+
+/** Where an open load's pay goes from here if nobody takes it: the figures at its last round before the pickup closes. */
+export interface DeskWalk extends WalkPay {
+  /** The shipper raises its pay in at least one of the rounds ahead. */
+  raises: boolean;
+  /** Book now goes up in the rounds ahead. */
+  climbs: boolean;
+}
+
+/** An open load's walk from its posting now, or for a held tender from a post at `marginPct`. Null where nothing moves: no walk, or no round of it ahead. */
+export function deskWalk(w: World, l: Load, marginPct?: number): DeskWalk | null {
+  const k = walkOf(w, l);
+  if (!k) return null;
+  const n = walkRounds(w, l, k);
+  if (n <= 0) return null;
+  const ceiling = marginPct !== undefined ? l.shipperRate * (1 - marginPct) : l.ceiling;
+  const now: WalkPay = { ship: l.shipperRate, ceiling, bookNow: Math.min(l.bookNow, ceiling) };
+  const end = walkFrom(k, now, l.spotShipperRate, l.bookNowOpen ?? now.bookNow, l.urgentSteps ?? 0, n).at(-1)!;
+  return { ...end, raises: end.ship > now.ship + 1e-9, climbs: end.bookNow > now.bookNow + 0.005 };
+}
+
+/** The most a margin may take from a tender (brokerage.ts postHeld). */
+const MOST_MARGIN = 0.9;
+
+/** A held tender against the shipper's test for a raise (brokerage.tenderWalk.minPassOn). */
+export interface RaiseLine {
+  /** The least the brokerage has to pay trucks a mile for the raise, up to the cent. */
+  perMi: number;
+  /** The widest whole-percent margin that gets it, as a share; null where even no margin does. */
+  widest: number | null;
+  /** The margin given gets it. */
+  passes: boolean;
+}
+
+/**
+ * The line a held tender's post has to reach for the shipper to raise its pay. `null` where there is no line to show: the
+ * load doesn't walk, the rule has no test, or it never raises the shipper's pay. "never": the test aside, the shipper raises nothing on this load (it pays as
+ * much as its limit lets it, tenderWalk.overOwn, or no round is ahead). The test is judged each round on what the
+ * shipper's own load would pay by then, so the line is the one at the first round the limit leaves room for a raise.
+ */
+export function raiseLine(w: World, l: Load, marginPct: number): RaiseLine | "never" | null {
+  const k = walkOf(w, l);
+  if (!k || !k.raises || !(k.minPassOn > 0)) return null;
+  const n = walkRounds(w, l, k);
+  let step = 1;
+  while (step <= n && k.overOwn !== null && !(k.overOwn * ownPayAfter(k, l.spotShipperRate, step) > l.shipperRate)) step++;
+  if (step > n) return "never";
+  const line = k.minPassOn * ownPayAfter(k, l.spotShipperRate, step - 1);
+  const at = (m: number) => l.shipperRate * (1 - m) >= line * (1 - 1e-9);
+  let widest: number | null = null;
+  for (let p = Math.round(MOST_MARGIN * 100); widest === null && p >= 0; p--) if (at(p / 100)) widest = p / 100;
+  return { perMi: centUp(line), widest, passes: at(marginPct) };
+}
+
+/**
+ * The margin the desk offers to post a held tender at: the standing order's, no wider than the one the tender was drawn at.
+ * Where the shipper raises its pay only for a brokerage that pays trucks enough (raiseLine), it's the widest that gets the
+ * raise, if that leaves LEAST_FOR_RAISE or more.
+ */
+export function deskMargin(w: World, b: Company, l: Load): number {
+  const o = b.orders.find((x) => x.kind === "broker");
+  const most = Math.min(MOST_MARGIN, l.hold?.marginPct ?? MOST_MARGIN);
+  const margin = Math.min(most, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct);
+  const line = raiseLine(w, l, margin);
+  if (line === null || line === "never" || line.passes || line.widest === null || line.widest < LEAST_FOR_RAISE) return margin;
+  return line.widest;
+}
+
+/** The shipper has raised its pay on this load since it was tendered (Load.tenderedAt). */
+export const raisedOn = (l: Load): boolean => l.shipperRate > tenderedRate(l) + 1e-9;
+
+/** On the load's sheet, for the owner's carrier: its own brokerage's load, raised, pays it no more than ownMost, and why it can't take it where that is under the lane's floor. Else null. */
+export function ownRaiseLine(w: World, c: Company, l: Load): string | null {
+  const x = w.loads.get(l.id) ?? l; // the board's rows hold it as `c` can take it (board.ts loadFor)
+  if (x.status !== "open" || loadFor(w, c, x) === x) return null;
+  const most = ceilingShown(ownMost(x));
+  return ownCantTake(w, c, x) ? DESK.ownCant(most, centUp(ownFloor(w, x)).toFixed(2)) : DESK.ownRaised(w.companies[x.brokerId! - 1]!.name, most);
 }
 
 /** A tender on the desk against the lane's floor (deskFloor). */

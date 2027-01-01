@@ -4,8 +4,10 @@ import { ratioLeans } from "../../localfreight.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { crewed, dispatchProfile, hubOpen, expectedReloadDeadheadMi, isLocal, operatingTrucks, localOnly, handReachMi, MANUAL_BID_MAX_DEADHEAD_MI, ownerDrawFd, emptyMiles, placeToll, VETTING_NAMES, windowsOn, type Load, type Truck } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFloorOf, bidFloorWhy, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, overCeiling, profitOver, rateShown, suggestBid } from "../../board.js";
+import { allInRate, bidCeiling, bidFloorOf, bidFloorWhy, bidLossFd, bidFiles, bidRange, newBrokerLine, typedRate, blockReason, chipPair, clampToCeiling, clearsNear, leaseHold, loadFor, overCeiling, overCeilingWords, profitOver, rateShown, suggestBid } from "../../board.js";
 import { ANSWER } from "../../copy.js";
+import { DESK } from "../../copy-broker.js";
+import { ownRaiseLine } from "../../brokerdesk.js";
 import { BOARD, LOAD, ROUND } from "../../copy.js";
 import { DockWarning, ProfitChip } from "../ProfitChip.js";
 import { trueBreakEven } from "../../breakeven.js";
@@ -148,7 +150,8 @@ export function LoadsTable(): JSX.Element {
   const sent = g.kind === "live" ? g.pending().find((r) => r.a.type === "place_bid" && r.a.truckId === truck.id) : undefined;
   const q = query.trim().toLowerCase();
   const rows: Row[] = [];
-  for (const l of w.loads.values()) {
+  for (const x of w.loads.values()) {
+    const l = loadFor(w, me(), x);
     if (l.status !== "open" || l.equipment !== truck.trailer || l.brokerId === me().id) continue;
     if (l.tenderedTo !== 0 && l.tenderedTo !== me().id) continue; // someone else's contract tender
     if (l.hold) continue; // page batch P6, C3: held for a brokerage's answer, not on the board yet
@@ -381,7 +384,9 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
   const noDriver = !crewed(truck);
   const off = Boolean(r.block) || noDriver;
   // Why Book now and the bid are shut, in the words the row's note gives.
-  const offWhy = r.block ? `You can't take it yet: ${r.block}.` : noDriver ? PENDING.bookNeedsDriver : null;
+  const ownCant = r.block === DESK.ownBlocked ? ownRaiseLine(w, me(), l) : null;
+  const blocked = r.block ? (ownCant ?? `You can't take it yet: ${r.block}.`) : null;
+  const offWhy = blocked ? blocked : noDriver ? PENDING.bookNeedsDriver : null;
   // leverage.localHoldHandBids: Book now stays shut through the hold; a bid is filed for its opening round.
   const bidOff = off && !r.files;
   const bidId = `bid-${l.id}`;
@@ -397,7 +402,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
     if (read.kind === "empty") return toast(PENDING.bidEmpty, true);
     const rate = clampToCeiling(l, read.rate);
     // Client batch 8a item 4: more than a cent over the shown ceiling is refused in words, and nothing is placed.
-    if (overCeiling(l, rate)) return toast(ANSWER.ceiling(bidCeiling(l).toFixed(2)), true);
+    if (overCeiling(l, rate)) return toast(overCeilingWords(w, me(), l), true);
     // Page batch P30, item 5: under the engine's floor, its own words, and nothing is placed.
     const under = bidFloorWhy(w, me(), l, rate);
     if (under) return toast(under, true);
@@ -424,7 +429,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
           {op.name}, {op.state} <span class="accent">→</span> {dp.name}, {dp.state}
         </b>
         <span class="muted">{l.miles} mi</span>
-        {r.block ? <span class="bad">You can't take it yet: {r.block}.</span> : noDriver ? <span class="bad">{PENDING.bookNeedsDriver}</span> : null}
+        {ownCant ? <span class="bad">{ownCant}</span> : r.block ? <span class="bad">You can't take it yet: {r.block}.</span> : noDriver ? <span class="bad">{PENDING.bookNeedsDriver}</span> : null}
       </div>
       <div class="row loadacts" ref={acts}>
         {/* Page batch P12, item 1: Book now takes P9's second tap, the load sheet's row from the same builder (sitsui.ts
@@ -505,7 +510,7 @@ function LoadDetail({ r, truck, mine, pendingRate }: { r: Row; truck: Truck; min
               ["Usually clears near", <Num>{rateShown(l, clearsNear(w, l))}/mi</Num>],
               ["Ceiling", <Num>{bidCeiling(l).toFixed(2)}/mi</Num>],
               // QA's 0.25.2 replay: as the sheet does (Board.tsx), no one-cent range when the break-even is at or over the ceiling.
-              ["Bid range", ((lo: number, hi: number) => (hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Num>{lo.toFixed(2)} – {hi.toFixed(2)}</Num>))(...bidRange(w, l, r.be, me()))],
+              ["Bid range", ((lo: number, hi: number) => (hi - lo < 0.005 && r.be < hi && ownRaiseLine(w, me(), l) ? <Num>{hi.toFixed(2)}/mi</Num> : hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Num>{lo.toFixed(2)} – {hi.toFixed(2)}</Num>))(...bidRange(w, l, r.be, me()))],
               ["Profit at your bid", r.profit === null ? PENDING.bidBookBetter : <Num class={r.profit > 0 ? "good" : "bad"}>{fd(r.profit)} FD</Num>],
             ]}
           />
@@ -535,7 +540,7 @@ export function HubLoadsTable({ hub }: { hub: number }): JSX.Element {
   const w = S.game!.w;
   const h = w.net.hubs[hub]!;
   const all = openLoadsAt(hub);
-  const loads = [...all].sort((a, b) => b.ceiling - a.ceiling).slice(0, 12);
+  const loads = all.map((l) => loadFor(w, S.game!.carrier, l)).sort((a, b) => b.ceiling - a.ceiling).slice(0, 12);
   return (
     <Card title={`${h.name} (${h.id})`}>
       <p class="muted">

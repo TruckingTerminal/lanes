@@ -10,8 +10,9 @@ import { marketLine } from "../../hubcard.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { crewed, handReachMi, hubMiles, MANUAL_BID_MAX_DEADHEAD_MI, VETTING_NAMES, windowsOn, type Load, type Truck, type World } from "@lanes/engine";
 import { COMMODITIES } from "@lanes/data";
-import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, vetPoster, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
+import { allInRate, bidCeiling, bidFieldWhy, bidFloorWhy, bidOfField, laneFloorLine, localOpensWords, bidRange, blockLine, boardRows, loadFor, overCeilingWords, newBrokerLine, typedRate, clampToCeiling, chipCash, chipFd, chipPair, clearsNear, clearsNearSource, dockWaits, overCeiling, posterOf, profitOver, vetPoster, rateShown, sortRows, type BoardRow, type BoardSort, type ChipPair } from "../../board.js";
 import { DockWarning } from "../ProfitChip.js";
+import { ownRaiseLine } from "../../brokerdesk.js";
 import { newCarrier } from "../../brokerrules.js";
 import { ANSWER, BOARD, CHIP, DELIVERED, INTEL, LOAD, ROUND, WALL } from "../../copy.js";
 import { cls, fdFull, grouped, hhmm, pct, profitNotRed, profitSigned, roundsToZero, shortDate, TRAILER_NAME, weekdayDate } from "../../format.js";
@@ -922,7 +923,8 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
   // load a player's brokerage posted) is said under the field in the engine's own words, and BID is shut (board.ts).
   const floorWhy = liveBid !== null ? bidFloorWhy(w, me(), l, liveBid) : null;
   const laneFloor = laneFloorLine(w, me(), l);
-  const bidWhy = fieldWhy === "bad" ? PENDING.bidNotARate : fieldWhy === "ceiling" ? ANSWER.ceiling(bidCeiling(l).toFixed(2)) : fieldWhy === "empty" ? PENDING.bidEmpty : floorWhy;
+  const ownRaise = ownRaiseLine(w, me(), l);
+  const bidWhy = fieldWhy === "bad" ? PENDING.bidNotARate : fieldWhy === "ceiling" ? overCeilingWords(w, me(), l) : fieldWhy === "empty" ? PENDING.bidEmpty : floorWhy;
   // The bid's controls: shut with the load's wall, open through a locals-first hold's last round (filed for the opening).
   const bidShut = !!r.block && !r.files;
   // The engine's reach for a bid by hand is market to market (actions.ts place_bid, hubMiles), where Book now's is the
@@ -970,7 +972,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     // Client batch W: the two-deep limit, in the director's words.
     if (/already has its next load booked/.test(reason)) return WINDOWS.twoDeep(truckNo(truck.id));
     // board.refuseOverCeiling: the engine's "above the ceiling, {rate}/mi", in the writer's words (R20).
-    if (/above the ceiling/i.test(reason)) return ANSWER.ceiling(bidCeiling(l).toFixed(2));
+    if (/above the ceiling/i.test(reason)) return overCeilingWords(w, me(), l);
     if (!/don't pass the poster's vetting/.test(reason) || !/authority|loads delivered/.test(reason)) return reason;
     const k = w.cfg.fraud.vetting;
     const age = Math.floor(w.t / w.cfg.time.gameMinutesPerDay) - me().authority.since;
@@ -1004,7 +1006,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
     // whatever is in the box decides it, never the last figure behind it (bidOfField).
     const why = bidFieldWhy(l, bidText, bidState);
     if (why === "bad") return setNote({ text: PENDING.bidNotARate, bad: true });
-    if (why === "ceiling") return setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
+    if (why === "ceiling") return setNote({ text: overCeilingWords(w, me(), l), bad: true });
     const bid = bidOfField(l, bidText, bidState, hi);
     if (bid === null) return;
     const under = bidFloorWhy(w, me(), l, bid); // page batch P30, item 5
@@ -1233,6 +1235,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
       {bidHere ? <p class="small bidinhere">{PENDING.bidInHere(mine!.rate.toFixed(2), nextRoundHour())}</p> : null}
       {betLine && !bidShut && !shutsFirst ? <p class="small muted betline">{betLine}</p> : null}
       {bidOut && !bidShut && !shutsFirst ? <p class="small muted">{PENDING.bidReach(Math.floor(handMi))}</p> : null}
+      {ownRaise ? <p class="small muted ownraise">{ownRaise}</p> : null}
       {laneFloor && !bidShut && !shutsFirst && !floorWhy ? <p class="small muted lanefloor">{laneFloor}</p> : null}
       {bidWhy && !bidShut && !shutsFirst && !bidOut && note?.text !== bidWhy ? <p class={cls("small", fieldWhy === "empty" ? "muted" : "bad", floorWhy && !fieldWhy ? "bidfloor" : false)}>{bidWhy}</p> : null}
       <div class="actions pinned">
@@ -1293,7 +1296,7 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
               // break-even is kept, its loss said under the field.
               // Page batch P30, item 5: under the engine's floor its words are said here too, as the ceiling's are (board.ts bidFloorWhy).
               const under = bidFloorWhy(w, me(), l, read.rate);
-              if (overCeiling(l, read.rate)) setNote({ text: ANSWER.ceiling(bidCeiling(l).toFixed(2)), bad: true });
+              if (overCeiling(l, read.rate)) setNote({ text: overCeilingWords(w, me(), l), bad: true });
               else if (under) setNote({ text: under, bad: true });
               else {
                 clearRefusal();
@@ -1308,8 +1311,9 @@ function LoadSheet({ r, truck }: { r: BoardRow; truck: Truck }): JSX.Element {
           <Btn sm disabled={bidShut || (bid !== null && bid >= hi)} onClick={() => step(0.05)} label="Bid 0.05 higher" help="sheet.up">
             +
           </Btn>
-          {/* QA's M4.5: no "range 2.52–2.52" when the break-even is at or over the ceiling; say no bid pays. */}
-          {hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Fig k="board.bid" label={LOAD.bidButton("")} ctx={{ ...fx, fd: bid ?? undefined }}><span class="muted small">{LOAD.range(rail.lo.toFixed(2), hi.toFixed(2))}</span></Fig>}
+          {/* QA's M4.5: no "range 2.52–2.52" when the break-even is at or over the ceiling; say no bid pays. On the
+              owner's own raised load the range can close at its lane's floor instead (ownRaise says so). */}
+          {ownRaise && hi - lo < 0.005 && r.be < hi ? null : hi - lo < 0.005 ? <span class="muted small">{FIXES.noBidPays(r.be.toFixed(2), hi.toFixed(2))}</span> : <Fig k="board.bid" label={LOAD.bidButton("")} ctx={{ ...fx, fd: bid ?? undefined }}><span class="muted small">{LOAD.range(rail.lo.toFixed(2), hi.toFixed(2))}</span></Fig>}
         </div>
           {shutsFirst ? <p class="small warn bidodds">{BIDRAIL.shutsFirst(hhmm(l.latestPickupT!))}</p> : !bidGone ? <p class="small bidodds">{oddsLine}</p> : null}
         </div>
@@ -1365,7 +1369,7 @@ function PosterLoads({ poster }: { poster: number }): JSX.Element {
       <PosterChip name={name} />
       {loads.map((l) => (
         <p key={l.id} class="small">
-          {BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))} · {rateShown(l, l.bookNow)}/mi
+          {BOARD.line1(place(l.originPlace), place(l.destPlace), grouped(Math.round(l.miles)))} · {rateShown(l, loadFor(w, S.game!.carrier, l).bookNow)}/mi
         </p>
       ))}
     </div>

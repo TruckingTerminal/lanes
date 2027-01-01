@@ -72,7 +72,7 @@ import {
 import { leaseBackCost, leaseBackWords } from "./leaseui.js";
 import type { Equipment } from "@lanes/config";
 import { actsApplied } from "./actsapplied.js";
-import { bidCeiling, bidRange, boardRows, clearsNear, cutsDaysOff, daysOffLeft, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
+import { bidCeiling, bidRange, boardRows, clearsNear, cutsDaysOff, daysOffLeft, loadFor, nextRoundHH, profitOver, rateShown, type BoardRow } from "./board.js";
 import { PENDING, type RentWeek } from "./copy-pending.js";
 import { dhCapLimits } from "./dispatcherform.js";
 import { exitsFor, type Exit } from "./exits.js";
@@ -836,7 +836,7 @@ export function bookableNow(w: World, c: Company, t: Truck, row: BoardRow): bool
 /** The truck's floor for a load as the dispatcher bids it, to the cent above, held to the load's ceiling. */
 function namedFloor(w: World, c: Company, t: Truck, l: Load): number {
   const be = cardBreakEvenAt(w, t, l, teamOf(w, c), fuelPrice(w));
-  return Math.min(Math.floor(l.ceiling * 100 + 1e-6) / 100, Math.ceil(truckFloor(w, c, t, l, be) * 100 - 1e-6) / 100);
+  return Math.min(Math.floor(loadFor(w, c, l).ceiling * 100 + 1e-6) / 100, Math.ceil(truckFloor(w, c, t, l, be) * 100 - 1e-6) / 100);
 }
 
 /** The least bid in the sheet's range whose profit is 0 or more, by the cent; null when the ceiling's doesn't pay. */
@@ -913,7 +913,8 @@ export function payingInReach(w: World, c: Company, t: Truck): number {
     // Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): a load ready on a later day pays only at or over the floor plus
     // the wait for it, as whySits reads it beside this count (truckSits.ts waitHere: from the reading's clock, the round's day).
     const day = sitsAtNextRound(w).day;
-    for (const l of w.loads.values()) {
+    for (const x of w.loads.values()) {
+      const l = loadFor(w, c, x);
       // Past the reach as the engine's scan holds it (truckSits.ts pastLimit): by the quick estimate, or by the road's miles
       // for a human company with board.roadMilesHuman on (world.ts emptyMiles; page batch P2, G7).
       if (l.status !== "open" || l.equipment !== t.trailer || placeMiles(w, t.place, l.originPlace) > lim.currentMi || emptyMiles(w, c, t.place, l.originPlace) > lim.currentMi) continue;
@@ -1027,7 +1028,7 @@ function sitReason(w: World, t: Truck, roundAt: number | undefined, homeRunFirst
     if (why.later) return PENDING.sitNothingLater(trailer, fdFull(lim.currentMi), why.later.count, whenAt(w, why.later.readyT), cardRoundHH(w, c, t, roundAt), readyAheadDaysOf(w, c)) + tail;
     return PENDING.sitNothing(trailer, fdFull(lim.currentMi)) + tail;
   }
-  const l = why.load;
+  const l = loadFor(w, c, why.load);
   const from = placeWithState(w, l.originPlace);
   const to = placeWithState(w, l.destPlace);
   // Page batch P19, item 1: what loads like it clear near as the board gives it now (board.ts clearsNear), the present's
@@ -1096,7 +1097,7 @@ export function losingWhat(c: Company): string {
  */
 function promiseLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, trailer: string): string {
   const b = ans.bids[0]!;
-  const l = w.loads.get(b.loadId)!;
+  const l = loadFor(w, c, w.loads.get(b.loadId)!);
   const from = placeWithState(w, l.originPlace);
   const to = placeWithState(w, l.destPlace);
   const n = ans.bids.length;
@@ -1126,12 +1127,12 @@ function promiseLine(w: World, c: Company, t: Truck, ans: DispatcherWouldBid, tr
  * the same profit at that rate). The easing is left to the truck card's Leave-it line (limitsui.ts insteadLine).
  */
 function shortLine(w: World, c: Company, t: Truck, why: WhySits, from: string, to: string): string {
-  const l = why.load!;
+  const l = loadFor(w, c, why.load!);
   // The ceiling as the load's sheet shows it (board.ts bidCeiling).
   const ceiling = bidCeiling(l).toFixed(2);
   const dhMi = Math.round(emptyMiles(w, c, t.place, l.originPlace));
   const dh = dhMi >= 1 ? fdFull(dhMi) : null;
-  const p = Math.round(why.profitAtCeilingFd);
+  const p = Math.round(l === why.load ? why.profitAtCeilingFd : profitOver(w, t, l.ceiling, why.breakEven, l.miles, l));
   // Page batch P24, item 1 (dispatcher.limits.readyWaitFloor): a load ready on a later day must clear the floor plus the wait
   // for it (WhySits.readyWaitPerMile). Its ceiling at or over the floor: the wait is what holds it, said with both figures.
   const wait = waitShown(why.readyWaitPerMile);
@@ -1323,7 +1324,8 @@ export function sitWays(w: World, c: Company, t: Truck): SitWay[] {
   if (memo.ways) return memo.ways;
   const why = memo.why;
   // Page batch P6, B1: the load the card names (the engine's first bid when it bids) and whether it bids, as sitFigure reads them.
-  const l = namedLoad(w, c, t);
+  const named = namedLoad(w, c, t);
+  const l = named && loadFor(w, c, named);
   const bids = bidding(w, c, t);
   const out: SitWay[] = [];
   const hand = handOn(w, c, t);

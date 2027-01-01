@@ -51,7 +51,7 @@ import {
 import { windUpRefuses } from "./feeview.js";
 import { DISPATCHER_ORDERS, GAME_CONFIG, PLAYER_DISPATCHER_ORDERS } from "./game.js";
 import { trueBreakEven } from "./breakeven.js";
-import { boardRows, profitOver, vetWall } from "./board.js";
+import { boardRows, loadFor, profitOver, vetWall } from "./board.js";
 import { fallOffVaries, newCarrier, ownReason } from "./brokerrules.js";
 import { PENDING } from "./copy-pending.js";
 import { FIXES } from "./copy-fixes.js";
@@ -1065,7 +1065,7 @@ export function idleWhy(t: Truck): IdleWhy {
   const mayTakeNow = new Set(boardRows(w, c, t, { dest: "any", maxDh, query: "" }).filter((r) => !r.block).map((r) => r.l.id));
   if (!loads.some((l) => mayTakeNow.has(l.id))) return { why: PENDING.idleStranded(trailer), fixes: [<Btn primary help="needs.waysOut" onClick={() => waysOut(t)}>{NEEDS.waysOut}</Btn>] };
   // The board's own break-even (breakeven.ts), so the alert and the cards never disagree about what pays.
-  const payable = loads.filter((l) => mayTakeNow.has(l.id) && l.ceiling >= trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
+  const payable = loads.filter((l) => mayTakeNow.has(l.id) && loadFor(w, c, l).ceiling >= trueBreakEven(w, t, l, emptyMiles(w, c, t.place, l.originPlace), placeToll(w, t.place, l.originPlace), prof.foresightDays, prof.reloadWeight) * (1 + floorPct));
   if (payable.length === 0) return { why: PENDING.idleUnderFloor(loads.length, trailer, Math.round(floorPct * 100)), fixes: [board] };
   if (prof.coverage < 1) return { why: `Your dispatcher is stretched thin. You run ${running} trucks and dispatch only covers ${prof.span}, so this truck sits out about ${Math.round((1 - prof.coverage) * 100)}% of rounds.`, fixes: [<Btn primary help="needs.hireDispatcher" onClick={goStaff}>Hire a dispatcher</Btn>, board] };
   return { why: PENDING.idleBidsLosing(payable.length, trailer), fixes: [<Btn primary help="truck.bidByHand" onClick={() => goLoads(t.id)}>Bid by hand</Btn>] };

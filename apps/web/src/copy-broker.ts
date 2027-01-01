@@ -1,5 +1,6 @@
 import { withGrammar } from "./format.js";
 
+
 /**
  * The broker's desk (ui/panels/Brokerage.tsx): Book as a desk of tickets, the covered run, Carriers as a call list and the
  * one-sheet start. Every figure is the engine's or the board's own (brokerdesk.ts); these are the words around them.
@@ -67,6 +68,7 @@ export const DESK = withGrammar({
         : "No truck near the pickup, and none due.",
   decideIn: (h: string) => `Decide in ${h}`,
   lostIn: (h: string) => `Lost in ${h}`,
+  // This one and `stays`: a load whose pay doesn't move (brokerdesk.ts deskWalk null). underWalk and staysWalk: one that walks.
   under: "This is less than trucks are asking, and the pay won't go up after you post it. You could lose the load.",
   // Why nobody takes a load: vetting no carrier passes yet (brokerdesk.ts vetShutsAll), a hot load's window (a team's).
   // `noOffers`: shippers offer a load only where a truck the vetting lets take it is near (tenderReach).
@@ -78,6 +80,56 @@ export const DESK = withGrammar({
   // A posted load's pay stays as posted (engine windows.ts urgencyStep); lost at its pickup's close, it costs `fd` (board.ts giveUp).
   // `moves`: the charge follows how much of the pickup city's freight gets hauled (brokerage.fallOffByCity), so it is today's.
   stays: (fd: string, moves = false) => `The pay won't go up. If no truck takes it in time, it costs you ${moves ? "about " : ""}${fd} FD.`,
+  /**
+   * With brokerage.tenderWalk on, for a tender whose pay moves as its pickup nears (brokerdesk.ts deskWalk): `top`, where
+   * Book now gets to; `raises`, the shipper raises its pay at this margin; `climbs`, Book now has room to go up; `said`, the
+   * line about the shipper's raise stands on the ticket already.
+   */
+  underWalk: (top: string, raises: boolean, climbs: boolean, said = false) =>
+    raises
+      ? `This is less than trucks are asking right now. ${said ? `With that raise, Book now can go up to ${top}/mi` : `Book now can go up to ${top}/mi as pickup gets close, because the shipper raises its pay too`}. You could still lose the load.`
+      : climbs
+        ? `This is less than trucks are asking. Book now goes up as pickup gets close, but it only gets to ${top}/mi${said ? "" : ", and the shipper won't raise its pay"}. You could lose the load.`
+        : `This is less than trucks are asking. Book now starts at ${top}/mi, the most you'd pay, so it can't go up${said ? "" : ", and the shipper won't raise its pay"}. You could lose the load.`,
+  /** The same for a load on the board. `again`: the shipper has raised its pay already. `climbs`: Book now has room to go up. */
+  staysWalk: (top: string, raises: boolean, again: boolean, climbs: boolean, fd: string, moves = false) => {
+    const lost = `If no truck takes it in time, it costs you ${moves ? "about " : ""}${fd} FD.`;
+    if (raises) return `As pickup gets close, Book now can go up to ${top}/mi, and the shipper raises its pay${again ? " again" : " too"}. ${lost}`;
+    const pay = again ? "the shipper won't raise its pay again" : "the shipper won't raise its pay on this load";
+    return climbs ? `As pickup gets close, Book now goes up to ${top}/mi, but ${pay}. ${lost}` : `Book now is as high as it goes, and ${pay}. ${lost}`;
+  },
+  /** Under a tender's rail, whether the margin chosen gets the shipper's raise (brokerdesk.ts raiseLine): `line`, the least pay that does; `widest`, the widest margin that does. */
+  raisePasses: (pct: string, line: string, widest: string | null) =>
+    `At ${pct}, the shipper will raise its pay as pickup gets close. It does that if you'll pay trucks ${line}/mi or more, ${widest === null ? "and any margin you can pick here does" : `so keep your margin at ${widest} or less`}.`,
+  raiseFails: (pct: string, line: string, widest: string) => `At ${pct}, the shipper won't raise its pay as pickup gets close. At ${widest} or less it will, because then you'll pay trucks ${line}/mi or more.`,
+  /** No margin the desk would offer gets it (brokerdesk.ts LEAST_FOR_RAISE): `widest`, the one that does, or null for none at all. */
+  raiseWont: (line: string, widest: string | null) =>
+    widest === null
+      ? `The shipper won't raise its pay on this load. It would want you to pay trucks at least ${line}/mi, and that's more than it pays you.`
+      : `The shipper won't raise its pay on this load unless you cut your margin to ${widest}${widest === "0%" ? "" : " or less"} and pay trucks ${line}/mi or more.`,
+  raiseNever: "The shipper won't raise its pay on this load, whatever margin you pick.",
+  /** In a tender's fold, where the standing order would post it at a margin that doesn't get the raise. */
+  raiseIfNot: "At that margin, the shipper won't raise its pay.",
+  /** Under the margin of the standing terms. */
+  raiseTerms: "If your margin is too wide, the shipper won't raise its pay when a load has trouble finding a truck. Each offer on your Book shows how wide you can go.",
+  // A posted load that walks: Book now and the most it pays trucks in the key, and the shipper's raise so far.
+  bookNowAt: (rate: string) => `Book now ${rate}`,
+  /** The first figure of a tender's key, with brokerage.tenderWalk on: the ceiling a post at this margin sets, which Book now starts under. */
+  upTo: (rate: string) => `You pay up to ${rate}`,
+  atMost: (rate: string) => `At most ${rate}`,
+  raised: (from: string, to: string) => `The shipper raised its pay from ${from}/mi to ${to}/mi.`,
+  /** On the sheet that tenders a raised load to the owner's carrier (brokerdesk.ts shipperPays). */
+  ownNoRaise: (carrier: string, top: string) => `If ${carrier} hauls it, the shipper pays you what it first offered, without the raise. The most you can pay ${carrier} is ${top}/mi.`,
+  /** Under it: what a tender refused or lapsed costs on a raised load (engine contracts.ts rejectTender). `first` a mile. */
+  ownLapse: (carrier: string, first: string) => `If ${carrier} turns it down or doesn't answer in time, you lose the shipper's raise so far, and its pay goes back to ${first}/mi.`,
+  /** The same on the load's own sheet, for the owner's carrier (brokerdesk.ts ownRaiseLine). */
+  ownRaised: (brokerage: string, top: string) => `${brokerage} posted this load, and the shipper has raised its pay since then. That raise is for other companies' trucks. If you haul it yourself, you get ${top}/mi at most.`,
+  /** A bid over that most: the engine's own refusal (actions.ts place_bid) as a sentence. */
+  ownAtMost: (top: string) => `Your own brokerage's load pays you at most ${top}/mi.`,
+  /** There, where that most is under the lane's floor its brokerage has to pay its owner's carrier (board.ts ownCantTake). */
+  ownCant: (top: string, floor: string) => `Your own brokerage can pay you at most ${top}/mi on this load, because the shipper's raise is for other companies' trucks. That's under the lane's floor of ${floor}/mi, so you can't book it or bid on it.`,
+  /** The same in a sentence, where the board says why a load can't be taken. */
+  ownBlocked: "This load can't pay you the lane's floor, so you can't take it.",
   postAt: (pct: string) => `Post at ${pct}`,
   marginLabel: (pct: string) => `Margin ${pct}`,
   details: "Fees and terms",

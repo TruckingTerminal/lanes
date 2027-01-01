@@ -1,4 +1,4 @@
-import { cleanLoads, countWord, fallOffSaid, tenderReach } from "../../../brokerrules.js";
+import { cleanLoads, countWord, fallOffSaid, tenderReach, tenderWalk, type TenderWalk } from "../../../brokerrules.js";
 import { layerOpen, partnerOf } from "@lanes/engine";
 import { ask, fig, flow, go, lesson, right, say, show, wrong, type Ctx } from "../../kit.js";
 
@@ -12,6 +12,12 @@ const opens = (x: Ctx): string => {
 /** What a not-here line says: with no brokerage of the player's own, how to start one; with one, why it isn't there now. */
 const noneYet = (x: Ctx, what: string, notNow = "It isn't there right now. Come back to this step later."): string =>
   x.w && x.c && partnerOf(x.w, x.c) ? `${what} ${notNow}` : `${what} First you need a brokerage. You start one from the Brokerage screen under More.${opens(x)}`;
+
+/** What the post step says of the pay to trucks: the most it can be, or with brokerage.tenderWalk on, how it moves. */
+const postPay = (k: TenderWalk | null): string =>
+  !k
+    ? "at your margin, so a carrier can earn at most the shipper's rate less your margin. You can post a thinner margin than they picked, never fatter"
+    : `at your margin. ${k.raises ? `If it sits, its pay climbs, and so does the shipper's${k.minPassOn > 0 ? ", unless your margin's too wide" : k.overOwn === null ? "" : ", up to a point"}.` : "If it sits, its pay climbs to the shipper's rate less your margin."} You can go thinner than they picked, never fatter`;
 
 /**
  * 7.8: a brokerage beside your carrier: what starting one costs and holds, posting and tendering its loads, who may haul
@@ -46,7 +52,7 @@ export const YOUR_BROKERAGE = lesson({
     show(
       "broker.post",
       (x) =>
-        `A shipper's tender, its offer of a load, waits ${x.cfg.contracts.tenderHours} hours under To decide. Post puts it on the board at your margin, so a carrier can earn at most the shipper's rate less your margin. You can post a thinner margin than they picked, never fatter${x.cfg.brokerage.refusePostUnderFloor && x.cfg.brokerage.playerCarrierFloor ? ", never under the lane's floor" : ""}. Leave it, and your standing order decides.`,
+        `A shipper's tender, its offer of a load, waits ${x.cfg.contracts.tenderHours} hours under To decide. Post puts it on the board ${postPay(tenderWalk(x.cfg))}${x.cfg.brokerage.refusePostUnderFloor && x.cfg.brokerage.playerCarrierFloor ? ", never under the lane's floor" : ""}. Leave it, and your standing order decides.`,
       {
         open: go.to("broker.post"),
         notHere: (x) => noneYet(x, "Post is on your brokerage's Book, on a load a shipper has offered you."),

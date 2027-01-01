@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { PassToBrokerage } from "./Brokerage.js";
+import { loadFor } from "../../board.js";
 import { offerTierLine } from "../../standingui.js";
 import { OfferBadge } from "../Standing.js";
 import { activeContracts, companyAccount, crewed, handReachMi, hubOpen, localShare, MANUAL_BID_MAX_DEADHEAD_MI, offeredContracts, emptyMiles, type Company, type Contract, type Load } from "@lanes/engine";
@@ -34,7 +35,7 @@ export function TendersCard({ c }: { c: Company }): JSX.Element | null {
         const own = l.ownTenderRate !== undefined && l.brokerId !== null ? w.companies[l.brokerId - 1] : undefined;
         const rate = l.ownTenderRate ?? k?.ratePerMile ?? 0;
         const trucks = myTrucks().filter((t) => t.status === "idle" && crewed(t) && t.trailer === l.equipment && emptyMiles(w, w.companies[t.companyId - 1], t.place, l.originPlace) <= handReachMi(w, w.companies[t.companyId - 1]!, t));
-        const spot = l.bookNow;
+        const spot = loadFor(w, c, l).bookNow;
         const id = `tender-${l.id}`;
         return (
           <Card key={l.id} alert need={`tender:${l.id}`} title={own ? `From ${own.name} · ${w.net.places[l.originPlace]!.name} to ${w.net.places[l.destPlace]!.name} · ${rate.toFixed(2)}/mi · accept by ${hhmm(l.tenderUntil)}` : `Contract tender: ${w.net.places[l.originPlace]!.name} → ${w.net.places[l.destPlace]!.name}, ${l.miles} mi`}>

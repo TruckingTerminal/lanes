@@ -1,4 +1,4 @@
-import { fallOffSaid, fallOffVaries } from "../../../brokerrules.js";
+import { fallOffSaid, fallOffVaries, tenderWalk } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { article, clock, enginePay, example, fd, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, steps, table, term, timeline } from "../../kit.js";
 
@@ -129,7 +129,7 @@ export default (cfg: EconomyConfig) => {
       p(`A breakdown can put a booked load out of reach. If your dispatcher booked it, the dispatcher releases it right away at the smaller share and tells you. If you booked it by hand, it's your call. The truck card asks you to <b>Release</b> it or <b>Keep it</b>. Release it within a round of being asked, and you pay the smaller share. Keep it, and it comes down to whether you get there before the pickup closes. If you haven't answered by then, that counts as keeping it. Either way, a missed pickup is a no-show.`),
 
       h2("The last days and lost loads", "lost-loads"),
-      p(`A load's Book now price goes up as its pickup window closes. In its last ${num(lastDays)} days, the board marks it as closing, with its rate rising. A load that a player posted keeps its price.`),
+      p(`A load's Book now price goes up as its pickup window closes. In its last ${num(lastDays)} days, the board marks it as closing, with its rate rising. A load that a player posted keeps its price${tenderWalk(cfg) ? ", unless a shipper gave it to that player's brokerage. That one goes up too" : ""}.`),
       p(`A load nobody books before its pickup closes is a ${term("lost-load")}. It doesn't get posted again. A broker that loses a load pays a fall-off charge of ${fallOffSaid(cfg)} of what the shipper agreed to pay, and a shipper's goods go unsold.${fallOffVaries(cfg) ? ` ${link("your-brokerage", "Your brokerage")} explains how the charge is set.` : ""} You can hold out for a better price, but another carrier may book the load first, or it may expire before anyone does.`),
 
       h2("Where it is in the game"),

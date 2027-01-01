@@ -1,4 +1,4 @@
-import { cleanLoads, countWord } from "../../../brokerrules.js";
+import { cleanLoads, countWord, tenderWalk } from "../../../brokerrules.js";
 import { localFreightRuns } from "../../../localfreight.js";
 import { ask, fig, flow, go, lesson, right, say, show, timeline, wrong, type Ctx } from "../../kit.js";
 
@@ -32,7 +32,7 @@ export const BROKERS_AND_VETTING = lesson({
     say(
       (x) =>
         humansOnly(x)
-          ? "When a player's brokerage posts a load, its owner sets the pay. Either way, the one who posted the load is the one who owes you for it. If you ever get a trucking tattoo, make it that rule. Somewhere discreet."
+          ? `When a player's brokerage posts a load, its owner sets the pay${tenderWalk(x.cfg) ? ", and it can go up as pickup gets close" : ""}. Either way, the one who posted the load is the one who owes you for it. If you ever get a trucking tattoo, make it that rule. Somewhere discreet.`
           : `A broker's rates run behind the market. When rates jump, brokers have caught up about ${fig.pct(caughtUp(x, x.cfg.brokerRisk.contractLagDays))} of the way after ${fig.n(x.cfg.brokerRisk.contractLagDays)} days. So when rates climb, a broker's loads pay less than the shippers' own, and when rates fall, they hold up better. And if a shipper never pays the broker, the broker still pays you.`,
     ),
     show(["sheet.poster", "sheet.shipper"], "Inside the Shipper section, press the poster's name to open their card. It tells you who they are and how they treat the carriers they hire. Every load that a company posts has one.", {

@@ -720,7 +720,7 @@ export const PENDING = withGrammar({
   sellLoan: (owed: string, stake: boolean) => `The sale pays off the truck's loan first (${owed} FD owed)${stake ? ", and the loan's stake comes back to you" : ""}.`,
   // Client batch 8b item 32 (the middleman: "Shipper 1,964 · carrier 1,964 · fee 59 · yours -59"): under a moving load's
   // money line when the carrier's pay and the board's fee come to what the shipper pays, or more. A person's brokerage's
-  // pay stays as posted (windows.ts urgencyStep), so it's the margin the load was posted or tendered at that left nothing:
+  // pay stays as posted, or goes up by the same part as the shipper's (windows.ts urgencyStep, walkTender), so it's the margin the load was posted or tendered at that left nothing:
   // one no wider than the fee (board.posterFeePct). Your terms, on the Carriers screen, set the margin.
   marginGone: "The carrier's pay and the board's fee use up all the shipper pays, so you keep nothing. You can set a wider margin under Carriers.",
   // Client batch 8b item 25 (the borrower: a driver hired seconds ago read "14 d out · fatigue 57%"): on the hire list, a

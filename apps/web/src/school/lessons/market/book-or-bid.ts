@@ -1,3 +1,4 @@
+import { tenderWalk } from "../../../brokerrules.js";
 import { ask, fig, go, lesson, right, say, show, worked, wrong, type Ctx } from "../../kit.js";
 
 /** A loads-per-truck reading as the board writes it: one decimal where it has one. */
@@ -37,7 +38,7 @@ export const BOOK_OR_BID = lesson({
     }),
     say(
       (x) =>
-        `Posters like to fish. They open low when they can. If the pickup is close and nobody has the load, Book now climbs, and so does the ceiling.${x.cfg.population.humansOnly?.enabled ? "" : " A broker pays for that out of its own margin."} A load a player posted stays at its owner's price. If nobody takes a load by pickup, it's gone for good.`,
+        `Posters like to fish. They open low when they can. If the pickup is close and nobody has the load, Book now climbs, and so does the ceiling.${x.cfg.population.humansOnly?.enabled ? "" : " A broker pays for that out of its own margin."} ${tenderWalk(x.cfg) ? "A player's own freight keeps its price" : "A load a player posted stays at its owner's price"}. If nobody takes a load by pickup, it's gone for good.`,
       { mood: "laugh" },
     ),
     show("sheet.book", "Here's Book now, with the rate and your profit right on the button. The first press shows you what will happen, and the button there books the load. After that the load is yours at that price, and the truck can roll.", {

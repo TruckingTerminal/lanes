@@ -1,4 +1,4 @@
-import { orLoads, reachSaid } from "../../../brokerrules.js";
+import { orLoads, reachSaid, tenderWalk, walkSaid } from "../../../brokerrules.js";
 import type { EconomyConfig } from "@lanes/config";
 import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { article, days, enginePay, example, fd, flow, fromZero, h2, h3, inLanes, julia, link, list, num, p, pct, perMile, steps, table, term } from "../../kit.js";
@@ -12,6 +12,7 @@ export default (cfg: EconomyConfig) => {
   const share = cfg.freight.npcBrokerOnlyShare;
   const rounds = cfg.time.boardRoundHours.length;
   const vet = cfg.fraud.botBrokerVetting;
+  const walk = tenderWalk(cfg);
   // How far the contract index has caught up with a jump in the spot market after so many days (freight.ts: alpha a round).
   const alpha = 1 / (br.contractLagDays * rounds);
   const caughtUp = (d: number) => 1 - (1 - alpha) ** (d * rounds);
@@ -69,6 +70,7 @@ export default (cfg: EconomyConfig) => {
         `The load's ${term("ceiling")} is the most it will pay a carrier. It's that contract rate less the broker's margin. Book now opens at or below the ceiling, like it does on any load (${link("book-now", "Book now")}).`,
         `If no broker can take the load, the shipper posts it as its own.`,
       ]),
+      ...(walk && brokerages ? [p(`${walkSaid(cfg).trim()} ${link("your-brokerage", "Your brokerage", "as-pickup-gets-close")} has the details.`)] : []),
       h3("Why broker rates lag"),
       p(`A broker's contract rates follow the spot market slowly. Each round, they move a little of the way toward it. After ${days(br.contractLagDays)} they've caught up with about ${pct(caughtUp(br.contractLagDays))} of a jump, and after ${days(br.contractLagDays * 2)}, about ${pct(caughtUp(br.contractLagDays * 2))}. So a broker's ceiling doesn't climb or fall as fast as the ceiling on a shipper's own load on the same lane. Either one can be higher, so compare them.`),
       table(
@@ -120,7 +122,7 @@ export default (cfg: EconomyConfig) => {
       ]),
       h2("Common mistakes"),
       list([
-        `Bidding over a broker's ceiling. Your bid won't be taken. The ceiling is the contract rate less the margin, no matter what the lane pays today.`,
+        `Bidding over a broker's ceiling. Your bid won't be taken. The ceiling is the contract rate less the margin, no matter what the lane pays today.${walk?.raises && brokerages ? " On a load from a player's brokerage, it only goes up if the shipper raises its pay as pickup gets close." : ""}`,
         `Expecting the same pay from a broker and a shipper on the same lane. They start from different numbers.`,
         `Worrying that you'll take the loss when a shipper doesn't pay. You won't. The broker does.`,
       ]),

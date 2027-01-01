@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { apCapBlock, brokerageLog, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, fallOffShareOf, laneRate, handReachMi, ownBand, emptyMiles, type Company, type Load, type World } from "@lanes/engine";
+import { apCapBlock, brokerageLog, tenderedRate, uncoveredHubsFor, brokerApFd, brokerBooks, contractOn, postedBondFd, type Action, brokerLicensed, canFormBrokerage, companyAccount, creditBand, crewed, dayOf, fallOffShareOf, laneRate, handReachMi, ownBand, emptyMiles, type Company, type Load, type World } from "@lanes/engine";
 import { BROKERAGE, FINANCE } from "../../copy.js";
 import { DESK } from "../../copy-broker.js";
 import { hasTwo, kindInView, switchCompany } from "../../companies.js";
@@ -24,8 +24,8 @@ import { brokerageClosing, spanLabel } from "../../windowsui.js";
 import { help, type HelpKey } from "../../helplines.js";
 import { SHUT } from "../../help/office.js";
 import { BackButton } from "../Back.js";
-import { cleanLoads, fallOffSaid, fallOffVaries, tenderReach } from "../../brokerrules.js";
-import { START_MARGIN, deskHaulers, deskMoney, deskFloor, deskResults, deskToday, fallOffOf, orderDeclines, ticketOf, trucksNear, vetShutsAll } from "../../brokerdesk.js";
+import { LEAST_FOR_RAISE, cleanLoads, fallOffSaid, fallOffVaries, tenderReach, tenderWalk } from "../../brokerrules.js";
+import { START_MARGIN, deskHaulers, deskMargin, deskMoney, deskFloor, deskResults, deskToday, deskWalk, fallOffOf, orderDeclines, raiseLine, raisedOn, shipperPays, ticketOf, trucksNear, vetShutsAll, walkOf, type RaiseLine } from "../../brokerdesk.js";
 import { DEVICE } from "../../copy-server.js";
 import { olderThanNotes, partlyCounted, sinceDate } from "../../server/notes.js";
 import { CountedSince } from "../CountedSince.js";
@@ -351,14 +351,14 @@ function marginFacts(margin: number): { facts: string; under: string | null; per
   const hub = (g.carrier ?? g.player!).homeHub;
   const loads = [...w.loads.values()].filter((l) => l.origin === hub && l.brokerId !== null && l.shipperId === null);
   if (!loads.length) return null;
-  const gross = loads.map((l) => l.shipperRate * l.miles);
+  const gross = loads.map((l) => tenderedRate(l) * l.miles); // as tendered: what a new one comes in at
   const avg = gross.reduce((a, b) => a + b, 0) / gross.length;
-  const fall = loads.map((l) => fallOffShareOf(w, l, false) * l.shipperRate * l.miles); // each as lost with no carrier on it (engine tenderCover.ts)
+  const fall = loads.map((l) => fallOffShareOf(w, l, false) * tenderedRate(l) * l.miles); // each as lost with no carrier on it (engine tenderCover.ts)
   const ai = w.companies.filter((c) => c.role === "broker" && c.partnerId === undefined).map((c) => c.orders.find((o) => o.kind === "broker")).filter((o): o is Extract<Company["orders"][number], { kind: "broker" }> => !!o).map((o) => o.marginPct);
   const lo = ai.length ? Math.min(...ai) : margin;
   const hi = ai.length ? Math.max(...ai) : margin;
   const facts = PENDING.marginFacts(pct(margin), pct(1 - margin), fdFull(Math.round((avg * (1 - margin)) / 10) * 10), pct(lo), pct(hi), fdFull(Math.min(...fall)), fdFull(Math.max(...fall)), fallOffVaries(w.cfg));
-  const post = loads.reduce((s, l) => s + l.shipperRate * (1 - margin), 0) / loads.length;
+  const post = loads.reduce((s, l) => s + tenderedRate(l) * (1 - margin), 0) / loads.length;
   const clears = loads.reduce((s, l) => s + clearsNear(w, l), 0) / loads.length;
   return { facts, under: post < clears - 0.005 ? PENDING.marginUnder(post.toFixed(2), clears.toFixed(2)) : null, perLoad: Math.round((avg * (margin - w.cfg.board.posterFeePct)) / 10) * 10 };
 }
@@ -366,15 +366,18 @@ function marginFacts(margin: number): { facts: string; under: string | null; per
 /** The terms: the margin, the cap on open loads, and who may haul (the start's fold, and Carriers' standing order). */
 function Terms(p: { margin: number; setMargin: (x: number) => void; open: number; setOpen: (x: number) => void; vet?: 0 | 1 | 2; setVet?: (x: 0 | 1 | 2) => void; lines?: readonly string[] }): JSX.Element {
   const facts = marginFacts(p.margin);
+  const walk = tenderWalk(S.game!.w.cfg);
+  const raise = walk !== null && walk.raises && walk.minPassOn > 0;
   return (
     <div class="stack">
       <label class="field">
         <span class="label">{BROKERAGE.rowMargin(pct(p.margin))}</span>
-        <input type="number" min={0} max={90} step={1} value={Math.round(p.margin * 100)} {...help("broker.margin")} onInput={(e) => p.setMargin(Math.max(0, Math.min(90, Number((e.currentTarget as HTMLInputElement).value) || 0)) / 100)} />
+        <input type="number" min={0} max={90} step={1} value={Math.round(p.margin * 100)} {...help("broker.margin", { arg: raise ? "raise" : null })} onInput={(e) => p.setMargin(Math.max(0, Math.min(90, Number((e.currentTarget as HTMLInputElement).value) || 0)) / 100)} />
       </label>
       {/* Client batch 8b items 31 and 62: the margin in figures and against the market, before it's saved. */}
       {facts ? <p class="muted small">{facts.facts}</p> : null}
       {facts?.under ? <p class="bad small">{facts.under}</p> : null}
+      {raise ? <p class="muted small">{DESK.raiseTerms}</p> : null}
       <label class="field">
         <span class="label">{BROKERAGE.rowOpenLoads(p.open)}</span>
         <input type="number" min={1} max={200} step={1} value={p.open} {...help("broker.openLoads")} onInput={(e) => p.setOpen(Math.max(1, Math.min(200, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 1))))} />
@@ -642,15 +645,14 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
         </Btn>
       </Card>
     );
-  const o = c.orders.find((x) => x.kind === "broker");
   const atRisk = offers.find((l) => {
     const near = trucksNear(w, l);
     if (!l.hold!.declinable || near.free + near.due > 0) return false;
-    const t = ticketOf(w, l, Math.min(l.hold!.marginPct ?? 0.9, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct));
+    const t = ticketOf(w, l, deskMargin(w, c, l));
     return t.askPerMi > t.postPerMi + 0.005;
   });
   if (atRisk) {
-    const t = ticketOf(w, atRisk, Math.min(atRisk.hold!.marginPct ?? 0.9, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct));
+    const t = ticketOf(w, atRisk, deskMargin(w, c, atRisk));
     return (
       <Card alert class="bwarn">
         <p class="small">{DESK.warnOffer(lane(w, atRisk), rate(t.askPerMi), rate(t.postPerMi), tenderReach(w.cfg) !== null)}</p>
@@ -670,7 +672,7 @@ function DeskWarning({ c, offers }: { c: Company; offers: Load[] }): JSX.Element
  * posts at, brokerage.ts postHeld). `floorPerMi`, on a tender: the lane's floor (brokerdesk.ts deskFloor), its figure beside
  * your pay, a red tick on the rail where it falls inside it and the stretch under it shaded; `low`: your pay is under it.
  */
-function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, loss, floorPerMi, low }: { shipPerMi: number; askPerMi: number; postPerMi: number; maxPct?: number; marginPct?: number; onMargin?: (m: number) => void; loss?: boolean; floorPerMi?: number; low?: boolean }): JSX.Element {
+function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, loss, floorPerMi, low, walks }: { shipPerMi: number; askPerMi: number; postPerMi: number; maxPct?: number; marginPct?: number; onMargin?: (m: number) => void; loss?: boolean; floorPerMi?: number; low?: boolean; walks?: boolean }): JSX.Element {
   const thumbLo = onMargin && maxPct !== undefined ? shipPerMi * (1 - maxPct) : postPerMi;
   // A live thumb keeps at least two fifths of the rail: an ask far under it is drawn at the rail's left end.
   const least = Math.max(Math.min(thumbLo, askPerMi, postPerMi), onMargin ? thumbLo - 1.5 * (shipPerMi - thumbLo) : -Infinity);
@@ -709,7 +711,7 @@ function Rail({ shipPerMi, askPerMi, postPerMi, maxPct, marginPct, onMargin, los
         )}
       </div>
       <div class={cls("brailkey small", floorPerMi !== undefined && "four")}>
-        <span>{DESK.yours(rate(postPerMi))}</span>
+        <span>{(walks ? DESK.upTo : DESK.yours)(rate(postPerMi))}</span>
         {floorPerMi !== undefined ? <span class="floorat">{DESK.floor(rate(floorPerMi))}</span> : null}
         <span class="muted">{DESK.ask(rate(askPerMi))}</span>
         <span class="muted">{DESK.ship(rate(shipPerMi))}</span>
@@ -756,16 +758,23 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
   const t = ticketOf(w, load);
   const left = load.latestPickupT !== undefined ? load.latestPickupT - w.t : null;
   const under = t.postPerMi < t.askPerMi - 0.005;
+  // brokerage.tenderWalk: a load whose pay moves shows Book now beside the most it pays, and the shipper's raise so far.
+  const walks = walkOf(w, load) !== null;
+  const ahead = deskWalk(w, load);
+  const raised = raisedOn(load);
+  const cost = fd(fallOffOf(w, load));
   return (
     <div class={cls("bticket", load.id === S.openLoad && "sel")} data-load={load.id} data-need={`closing:${load.id}`} style={{ "--i": i } as JSX.CSSProperties}>
       <TicketHead w={w} l={load} clock={left !== null && left > 0 ? DESK.lostIn(until(w, load.latestPickupT!)) : null} urgent={left !== null && left <= w.cfg.time.gameMinutesPerDay} />
       <TicketFig w={w} l={load} spread={t.fd} shipFd={t.shipFd} />
-      <div class={cls("brailkey small", under && "under")}>
-        <span>{DESK.yours(rate(t.postPerMi))}</span>
+      <div class={cls("brailkey small", under && "under", walks && "pairs")}>
+        {walks ? <span>{DESK.bookNowAt(rate(load.bookNow))}</span> : null}
+        <span>{(walks ? DESK.atMost : DESK.yours)(rate(t.postPerMi))}</span>
         <span class="muted">{DESK.ask(rate(t.askPerMi))}</span>
         <span class="muted">{DESK.ship(rate(t.shipPerMi))}</span>
       </div>
-      {under ? <p class="small warn">{DESK.stays(fd(fallOffOf(w, load)), fallOffVaries(w.cfg))}</p> : null}
+      {raised ? <p class="small good">{DESK.raised(rate(tenderedRate(load)), rate(load.shipperRate))}</p> : null}
+      {under ? <p class="small warn">{ahead ? DESK.staysWalk(rate(ahead.bookNow), ahead.raises, raised, ahead.climbs, cost, fallOffVaries(w.cfg)) : DESK.stays(cost, fallOffVaries(w.cfg))}</p> : null}
       {vetShutsAll(w, load.vet) ? <p class="small warn vetshut">{DESK.vetShut(BROKERAGE.vetting[load.vet] ?? "")}</p> : null}
       {load.hot > 0 ? <p class="small muted hotteam">{DESK.hotTeam}</p> : null}
       {children}
@@ -778,13 +787,15 @@ function PostedTicket({ load, i, children }: { load: Load; i: number; children?:
  * Tender to the carrier or Decline. The thumb goes no further than the margin the tender was drawn at (postHeld). A load
  * the carrier passed shows its chip and Post only (it can't be declined, nor go back). With brokerage.playerCarrierFloor on
  * it shows the lane's floor beside the pay, and says where a post at this margin falls under it before Post is pressed.
+ * With brokerage.tenderWalk on and a test in it, it says whether the margin gets the shipper's raise, and the thumb starts
+ * on one that does (brokerdesk.ts deskMargin).
  */
 function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Company | null; passedFrom: Company | null; i: number }): JSX.Element {
   const w = S.game!.w;
   const c = me();
   const o = c.orders.find((x) => x.kind === "broker");
   const maxPct = Math.min(0.9, load.hold!.marginPct ?? 0.9);
-  const [margin, setMargin] = useState<number>(Math.min(maxPct, o && o.kind === "broker" ? o.marginPct : w.cfg.brokerage.defaultMarginPct));
+  const [margin, setMargin] = useState<number>(() => deskMargin(w, c, load));
   const [tendering, setTendering] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const t = ticketOf(w, load, margin);
@@ -792,6 +803,11 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
   const ownFirst = !!(o && o.kind === "broker" && o.ownFirst && passedFrom && !passed);
   const floor = deskFloor(w, c, load, margin);
   const declines = orderDeclines(w, c, load);
+  const ahead = deskWalk(w, load, margin);
+  // A margin whose post is refused gets no line on the shipper's raise: the floor comes first.
+  const raise = floor?.under && floor.refused ? null : raiseLine(w, load, margin);
+  const orderAt = o && o.kind === "broker" ? Math.min(maxPct, o.marginPct) : null;
+  const orderLine = orderAt !== null && !ownFirst && !declines ? raiseLine(w, load, orderAt) : null;
   const ifNot = o && o.kind === "broker" ? (ownFirst ? BROKERAGE.ifNotOwn(passedFrom!.name) : declines ? BROKERAGE.ifNotDeclineFloor : BROKERAGE.ifNotPost(pct(o.marginPct))) : load.hold!.declinable ? BROKERAGE.ifNotDecline : BROKERAGE.ifNotPost(pct(w.cfg.brokerage.defaultMarginPct));
   // S2: Tender is greyed with the reason when the carrier can't take it now; the offer-first order says when it would skip.
   const cant = partner && !passed ? carrierCantTake(w, partner, load) : null;
@@ -815,11 +831,12 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
         <TenderSheet load={load} carrier={partner} onDone={() => setTendering(false)} />
       ) : (
         <>
-          <Rail shipPerMi={t.shipPerMi} askPerMi={t.askPerMi} postPerMi={t.postPerMi} maxPct={maxPct} marginPct={margin} onMargin={slide} loss={t.fd < 0} floorPerMi={floor?.floor} low={floor?.under} />
+          <Rail shipPerMi={t.shipPerMi} askPerMi={t.askPerMi} postPerMi={t.postPerMi} maxPct={maxPct} marginPct={margin} onMargin={slide} loss={t.fd < 0} floorPerMi={floor?.floor} low={floor?.under} walks={ahead !== null} />
+          {raise ? <p class={cls("small raiseline", raise !== "never" && raise.passes ? "good" : "warn")}>{raiseWords(raise, margin, maxPct)}</p> : null}
           {floor?.under ? (
             <p class="small bad underfloor">{floor.whole ? DESK.underFloorWhole(rate(floor.floor), floor.refused, load.hold!.declinable) : DESK.underFloor(rate(floor.floor), floor.clears ? pct(floor.clears) : null, floor.refused)}</p>
           ) : t.postPerMi < t.askPerMi - 0.005 ? (
-            <p class="small warn">{DESK.under}</p>
+            <p class="small warn">{ahead ? DESK.underWalk(rate(ahead.bookNow), ahead.raises, ahead.climbs, raise !== null) : DESK.under}</p>
           ) : null}
           <div class="row btacts">
             <Btn act="post_tender" sm primary help="broker.post" helpArg={floor?.under && floor.refused ? rate(floor.floor) : null} onClick={() => void act({ type: "post_tender", loadId: load.id, marginPct: margin }, BROKERAGE.postIt)}>
@@ -844,12 +861,23 @@ function OfferedCard({ load, partner, passedFrom, i }: { load: Load; partner: Co
         <p class="small">
           {BROKERAGE.boardFee(fd(t.feeFd))} · {DESK.fallOff(fd(fallOffOf(w, load)), fallOffVaries(w.cfg))}
         </p>
-        <p class="muted small">{ifNot}</p>
+        <p class="muted small">
+          {ifNot}
+          {orderLine !== null && orderLine !== "never" && orderLine.widest !== null && !orderLine.passes ? ` ${DESK.raiseIfNot}` : null}
+        </p>
         {skips ? <p class="muted small">{(declines ? BROKERAGE.ownFirstSkipsFloor : BROKERAGE.ownFirstSkips)(passedFrom!.name, TRAILER_NAME[load.equipment].toLowerCase(), w.net.hubs[load.origin]!.name)}</p> : null}
       </details>
       {note ? <p class="bad small">{note}</p> : null}
     </div>
   );
+}
+
+/** What a tender's ticket says of the shipper's raise at this margin (brokerdesk.ts raiseLine); `maxPct`, the widest its slider goes. */
+export function raiseWords(line: RaiseLine | "never", margin: number, maxPct: number): string {
+  if (line === "never") return DESK.raiseNever;
+  if (line.passes) return DESK.raisePasses(pct(margin), rate(line.perMi), line.widest !== null && line.widest < maxPct - 1e-9 ? pct(line.widest) : null);
+  if (line.widest === null || line.widest < LEAST_FOR_RAISE) return DESK.raiseWont(rate(line.perMi), line.widest === null ? null : pct(line.widest));
+  return DESK.raiseFails(pct(margin), rate(line.perMi), pct(line.widest));
 }
 
 /** Tender to the owner's carrier (Rule B): the hauler's pay inside the lane's band, then the carrier accepts or lets it lapse. */
@@ -863,7 +891,7 @@ function TenderSheet({ load, carrier, onDone }: { load: Load; carrier: Company; 
   const cHi = Math.max(Math.floor(hi * 100 + 1e-6) / 100, cLo);
   const [rate, setRate] = useState(Math.min(cHi, Math.max(cLo, Math.round(laneRate(w, load) * 100) / 100)));
   const [note, setNote] = useState<string | null>(null);
-  const shipper = load.shipperRate * load.miles;
+  const shipper = tenderedRate(load) * load.miles; // on its own carrier's haul the brokerage is paid what the load was tendered at
   const [r1, r2] = BROKERAGE.tenderRows(fd(shipper), carrier.name);
   const margin = shipper - rate * load.miles - shipper * w.cfg.board.posterFeePct;
   const send = async () => {
@@ -889,6 +917,8 @@ function TenderSheet({ load, carrier, onDone }: { load: Load; carrier: Company; 
         <b>{BROKERAGE.tenderButton(carrier.name)}</b>
       </header>
       <p class="small">{r1}</p>
+      {raisedOn(load) ? <p class="muted small">{DESK.ownNoRaise(carrier.name, cHi.toFixed(2))}</p> : null}
+      {raisedOn(load) ? <p class="muted small ownlapse">{DESK.ownLapse(carrier.name, tenderedRate(load).toFixed(2))}</p> : null}
       <label class="field">
         <span class="small">
           {r2} · <b>{rate.toFixed(2)}</b>/mi
@@ -958,7 +988,7 @@ function CoveredRun({ c, moving, owed, partner }: { c: Company; moving: Load[]; 
           <div class="stack">
             {moving.map((l) => {
               const hauler = l.carrierId ? w.companies[l.carrierId - 1] : undefined;
-              const shipper = l.shipperRate * l.miles;
+              const shipper = shipperPays(w, l) * l.miles;
               const carrierPay = l.clearedRate * l.miles;
               const fee = shipper * feePct;
               const [a, b] = BROKERAGE.cardLine2(fd(shipper), fd(carrierPay), fd(fee), fd(shipper - carrierPay - fee));

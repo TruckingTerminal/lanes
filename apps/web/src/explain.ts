@@ -31,7 +31,7 @@ import {
   type World,
   windowsOn,
 } from "@lanes/engine";
-import { clearsNear, clearsNearSource, pickupFromPlace, profitOver } from "./board.js";
+import { clearsNear, clearsNearSource, loadFor, pickupFromPlace, profitOver } from "./board.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { PENDING } from "./copy-pending.js";
 import { windUpParts } from "./reserveui.js";
@@ -202,13 +202,13 @@ function cashNowParts(w: World, c: Company, ctx: FigureCtx, total: "fee" | "land
 const eventOf = (w: World, c: Company, ctx: FigureCtx): MoneyEvent | undefined => (ctx.news ? moneyEvents(w, c, ctx.news.t, 0).find((x) => x.ref === ctx.news!.ref && x.t === ctx.news!.t) : undefined);
 
 /** Client batch W: a claim's figures, at the rate Book now takes (the sheet's), or the rate it was booked at. */
-function claimParts(w: World, ctx: FigureCtx, kind: "noShow" | "late" | "lost"): Breakdown | null {
+function claimParts(w: World, c: Company, ctx: FigureCtx, kind: "noShow" | "late" | "lost"): Breakdown | null {
   const l = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
   if (!l || !w.cfg.windows || l.latestPickupT === undefined) return null;
   // Page batch P30, item 6: a booked load's claims at its own claim rate (windows.ts claimFd: Book now where a hand bid won
   // it under Book now), said so.
   const open = l.status === "open";
-  const rate = open ? l.bookNow : (l.claimRate ?? l.clearedRate);
+  const rate = open ? loadFor(w, c, l).bookNow : (l.claimRate ?? l.clearedRate);
   const k = w.cfg.windows;
   const cl = open ? claimsAt(w, l, rate) : claimsAt(w, l);
   const onBookNow = !open && l.claimRate !== undefined && Math.abs(l.claimRate - l.clearedRate) >= 0.005;
@@ -246,9 +246,9 @@ const BREAKDOWNS: Record<string, Fn> = {
     if (!l || l.latestPickupT === undefined || l.latestDeliveryT === undefined) return null;
     return { rows: [{ label: "Ready", value: readyAt(w, l.readyT ?? w.t, true) }, { label: "Pick up by", value: whenAt(w, l.latestPickupT, true) }], total: { label: "Deliver by", value: whenAt(w, l.latestDeliveryT, true) } };
   },
-  "claim.noShow": (w, _c, ctx) => claimParts(w, ctx, "noShow"),
-  "claim.late": (w, _c, ctx) => claimParts(w, ctx, "late"),
-  "claim.lost": (w, _c, ctx) => claimParts(w, ctx, "lost"),
+  "claim.noShow": (w, c, ctx) => claimParts(w, c, ctx, "noShow"),
+  "claim.late": (w, c, ctx) => claimParts(w, c, ctx, "late"),
+  "claim.lost": (w, c, ctx) => claimParts(w, c, ctx, "lost"),
   // R9's money events. A breakdown: the terms of its odds as they stood when it was paid (wear.ts breakdownsPer1000Mi,
   // the grades of trips.ts), and the one that weighed most; under 1.25× all round, it was the base rate: bad luck.
   "news.breakdown": (w, c, ctx) => {
@@ -340,7 +340,7 @@ const BREAKDOWNS: Record<string, Fn> = {
     const b = breakEvenParts(w, c, ctx);
     const l = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
     if (!b || !l) return null;
-    const rate = ctx.fd ?? l.bookNow;
+    const rate = ctx.fd ?? loadFor(w, c, l).bookNow;
     // Client batch 8b item 52: on a leased truck the lessor's share of what's over break-even, as the chip takes it.
     const t = ctx.truckId !== undefined ? w.trucks[ctx.truckId - 1] : undefined;
     const margin = (rate - b.total) * l.miles;
@@ -396,9 +396,10 @@ const BREAKDOWNS: Record<string, Fn> = {
   },
   // freight.ts clearsNear: the lane's trailing clears for this trailer, else the origin market's, else the load's own
   // reference rate; held at the load's ceiling.
-  "board.clearsNear": (w, _c, ctx) => {
-    const l = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
-    if (!l) return null;
+  "board.clearsNear": (w, c, ctx) => {
+    const x = ctx.loadId !== undefined ? w.loads.get(ctx.loadId) : undefined;
+    if (!x) return null;
+    const l = loadFor(w, c, x);
     const src = clearsNearSource(w, l);
     const trailer = TRAILER_NAME[l.equipment].toLowerCase();
     const label =

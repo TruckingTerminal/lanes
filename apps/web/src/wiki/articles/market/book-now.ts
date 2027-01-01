@@ -1,4 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
+import { tenderWalk } from "../../../brokerrules.js";
 import { lostFreightLifts } from "../../../rateset.js";
 import { article, clock, enginePay, fromGuide, fromZero, h2, h3, hours, inLanes, julia, link, list, mi, num, p, pct, perMile, table, term } from "../../kit.js";
 
@@ -12,6 +13,7 @@ export default (cfg: EconomyConfig) => {
   const pts = bn.openAtRatio;
   const w = cfg.windows;
   const d = bn.desperation;
+  const walk = tenderWalk(cfg);
   return article({
     id: "book-now",
     section: "market",
@@ -45,9 +47,12 @@ export default (cfg: EconomyConfig) => {
             // windows.ts urgencyStep: a player poster's pay (a person's company or a player's brokerage, byPlayer) never
             // walks. With population.humansOnly no brokerage is run by the game (game.ts openingPopulation), so the only
             // posters whose price walks are the game's own shippers.
-            cfg.population.humansOnly.enabled
-              ? p(`There's one limit on the climb. A load posted by a player or a player's brokerage keeps the price its owner set. Every broker here is a player's, so only the game's own shippers raise their prices.`)
-              : p(`There are two limits on the climb. A broker pays for the raise out of its own margin, so it only raises its ceiling as long as hauling the load still beats losing it. And a load posted by a player keeps the price its owner set. Only computer-run posters raise theirs.`),
+            // brokerage.tenderWalk (walkTender): a shipper's load that a person's brokerage posted walks too.
+            walk
+              ? p(`${cfg.population.humansOnly.enabled ? "Not every load climbs the same way." : "A broker the game runs pays for the raise out of its own margin, so it only raises its ceiling as long as hauling the load still beats losing it."} When a shipper gave the load to a player's brokerage, Book now climbs toward the brokerage's ceiling. ${walk.raises ? `That ceiling only goes up if the shipper raises what it pays the brokerage (${link("your-brokerage", "Your brokerage", "as-pickup-gets-close")} explains when it does).` : "That ceiling stays where the brokerage set it."} Any other load a player posted keeps the price its owner set.`)
+              : cfg.population.humansOnly.enabled
+                ? p(`There's one limit on the climb. A load posted by a player or a player's brokerage keeps the price its owner set. Every broker here is a player's, so only the game's own shippers raise their prices.`)
+                : p(`There are two limits on the climb. A broker pays for the raise out of its own margin, so it only raises its ceiling as long as hauling the load still beats losing it. And a load posted by a player keeps the price its owner set. Only computer-run posters raise theirs.`),
             p(`If nobody has taken a load by the time its pickup closes, it's gone for good. It never gets reposted. ${lostFreightLifts(cfg) ? `When a shipper's freight goes unhauled in a market, the next rates posted there go up.` : `It also stops counting toward the rates. The next rates posted there depend on the loads waiting and the trucks free near the city, not the load that's gone.`}`),
           ]
         : []),

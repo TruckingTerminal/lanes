@@ -20,7 +20,7 @@ import { TAB_NAME, tabOpen, type Tab } from "../tabs.js";
 import { moving } from "../motion.js";
 import { skippedSteps, stepDo, stepText, walkSteps } from "../walkthrough.js";
 import { Btn } from "./bits.js";
-import { chipPair } from "../board.js";
+import { chipPair, loadFor } from "../board.js";
 import { Julia } from "./Walkthrough.js";
 import { kindInView } from "../companies.js";
 import { leaseMinFor } from "../ledger.js";
@@ -328,7 +328,7 @@ function words(a: NextAction): Words {
       return {
         // The sheet's own call (board.ts suggestBid): "Bid on" only where it suggests a bid, else "Book" (client batch 4).
         action: (a.suggest !== null ? NOW.idleAction : PENDING.idleBookAction)(l ? place(l.originPlace) : "", l ? place(l.destPlace) : ""),
-        reason: idleReason(w, a.truckId, a.profitFd, l ? l.bookNow * l.miles : 0, l ? ownerDrawFd(w, t, l.miles + emptyMiles(w, c, t.place, l.originPlace)) : 0),
+        reason: idleReason(w, a.truckId, a.profitFd, l ? loadFor(w, c, l).bookNow * l.miles : 0, l ? ownerDrawFd(w, t, l.miles + emptyMiles(w, c, t.place, l.originPlace)) : 0),
         button: NOW.idleButton,
         go: () => openLoadOf(a.truckId, a.loadId),
       };

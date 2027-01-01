@@ -1,5 +1,5 @@
 import type { EconomyConfig } from "@lanes/config";
-import { cleanLoads, countWord, fallOffHow, fallOffSaid, fallOffVaries, tenderReach } from "../../../brokerrules.js";
+import { LEAST_FOR_RAISE, cleanLoads, countWord, fallOffHow, fallOffSaid, fallOffVaries, tenderReach, tenderWalk, walkFrom } from "../../../brokerrules.js";
 import { brokeredSaid, localFreightRuns, tenderMost } from "../../../localfreight.js";
 import { standInsSaid } from "../../../copy.js";
 import { DESK } from "../../../copy-broker.js";
@@ -53,6 +53,12 @@ export default (cfg: EconomyConfig) => {
   const kept = billed - paid - feeFd;
   const under = 0.05; // a carrier taking it 5% under the ceiling
   const keptUnder = billed - ceiling * (1 - under) * miles - feeFd;
+  // The example load going unbooked with brokerage.tenderWalk on, round by round (brokerrules.ts walkFrom, the engine's own
+  // steps), against the shipper's own load on the same haul.
+  const walk = tenderWalk(cfg);
+  const ownLoad = enginePay(cfg).board({ miles });
+  const opens = Math.min(ownLoad.bookNow, ceiling);
+  const walked = walk ? [{ ship: shipper, ceiling, bookNow: opens }, ...walkFrom(walk, { ship: shipper, ceiling, bookNow: opens }, ownLoad.ceiling)] : [];
   const margins = [0.02, k.defaultMarginPct, 0.08, 0.12].filter((m, i, xs) => xs.indexOf(m) === i).sort((x, y) => x - y);
 
   const rivals = humansOnly
@@ -156,7 +162,7 @@ export default (cfg: EconomyConfig) => {
         `When a shipper picks your brokerage, the tender doesn't go straight to the board. It waits for you for ${hours(tenderH)}, on the Book under "Offered to you", and shows what the shipper pays and what you'd post it at. You have three choices:`,
       ),
       list([
-        `<b>Post it</b> to the board at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier can be paid, is the shipper's rate minus your margin. You can post at a thinner margin than the one you were picked at, but never a fatter one.${refuseUnder ? ` The game refuses a post that would pay less than the lane's floor, which is ${pct(bandLo)} of the lane's recent market rate, because no other player's carrier can take a load below it. The card shows the floor next to your pay and marks any margin that falls below it. If your post is refused, the game tells you why and what you can do. You can use a lower margin if one clears the floor. If none does, you can decline the tender, as long as it's one you're allowed to decline.` : ""}`,
+        `<b>Post it</b> to the board at your margin. The load's ${term("ceiling", "ceiling")}, the most any carrier can be paid, is the shipper's rate minus your margin.${walk?.raises ? ` It can go up later, if the shipper raises its pay (see As pickup gets close, below).` : ""} You can post at a thinner margin than the one you were picked at, but never a fatter one.${refuseUnder ? ` The game refuses a post that would pay less than the lane's floor, which is ${pct(bandLo)} of the lane's recent market rate, because no other player's carrier can take a load below it. The card shows the floor next to your pay and marks any margin that falls below it. If your post is refused, the game tells you why and what you can do. You can use a lower margin if one clears the floor. If none does, you can decline the tender, as long as it's one you're allowed to decline.` : ""}`,
         `<b>Offer it to your own carrier</b> at a rate inside the lane's band (see below).`,
         `<b>Decline it.</b> It goes to the open board as the shipper's own freight.`,
       ]),
@@ -218,9 +224,40 @@ export default (cfg: EconomyConfig) => {
             }),
           ]
         : []),
+      ...(walk
+        ? [
+            h3("As pickup gets close", "as-pickup-gets-close"),
+            p(
+              `If nobody has taken a load you posted, its Book now goes up in the last ${days(walk.days)} before its pickup closes. It climbs a step at each round, up to ${countWord(walk.rounds)} times, and it stops at the ceiling, the most you'll pay. A load with a short pickup window gets fewer rounds, so it may not get that far.`,
+            ),
+            ...(walk.raises
+              ? [
+                  p(
+                    `The shipper wants its freight moved as much as you do. In those same rounds, it can raise what it pays you by ${pct(walk.step)} a round${walk.overOwn === null ? "" : `, but never past ${walk.overOwn === 1 ? "" : `${pct(walk.overOwn)} of `}what it would be paying by then for a load it posted itself`}. Your ceiling goes up by the same share, so your margin stays the same and trucks get offered more.`,
+                  ),
+                  ...(walk.minPassOn > 0
+                    ? [
+                        p(
+                          `There's one condition. The shipper only raises its pay if you're passing enough of it on to the truck. The most you'll pay has to be at least ${pct(walk.minPassOn)} of what the shipper would pay a truck on a load it posted itself. You don't have to work that out. When a shipper offers you a load, the card says whether your margin gets the raise, and what the widest margin is that does. If a margin of ${pct(LEAST_FOR_RAISE)} or more gets it, the card starts you on one that does.`,
+                        ),
+                      ]
+                    : []),
+                  p(
+                    `The raise is there to bring in another company's truck. If your own carrier hauls the load, the shipper pays you what it first offered, and the most you can pay your carrier is your ceiling before the raise. If nobody hauls it, the fall-off charge is a share of that first offer, too.`,
+                  ),
+                ]
+              : [p(`What the shipper pays you doesn't change, and neither does your ceiling.`)]),
+            p(`A load your carrier passed to you is different. It keeps the price you posted it at until its pickup closes.`),
+            table(
+              ["Rounds without a truck", "The shipper pays you", "The most you'll pay a truck", "Book now"],
+              walked.map((x, i) => [i === 0 ? "As posted" : num(i), perMile(x.ship), perMile(x.ceiling), perMile(x.bookNow)]),
+              `The example load above, posted at a ${pct(k.defaultMarginPct)} margin, in its last ${countWord(walk.rounds)} rounds.${walk.raises && walked.at(-1)!.ship < shipper * (1 + 1e-9) ? " Here the shipper already pays as much as it would on a load of its own, so there's no raise." : ""}`,
+            ),
+          ]
+        : []),
       h3("Choosing a margin"),
       p(
-        `Your margin does two jobs at once. It sets the most a carrier can be paid on your loads, so it sets what you keep. It also decides how often shippers pick you. Your odds depend on the square of your margin, so a thinner one helps a lot. If you cut your margin in half, you're about four times as likely to be chosen, all else being equal.`,
+        `Your margin does two jobs at once. It sets the most a carrier can be paid on your loads, so it sets what you keep. It also decides how often shippers pick you. Your odds depend on the square of your margin, so a thinner one helps a lot. If you cut your margin in half, you're about four times as likely to be chosen, all else being equal.${walk?.raises && walk.minPassOn > 0 ? ` A thin margin also gets you the shipper's raise when a load sits. A margin that's too wide doesn't.` : ""}`,
       ),
       table(
         ["Margin", "Ceiling on the example load", "Kept if taken at the ceiling", `Picked, against ${pct(k.defaultMarginPct)}`],
@@ -233,7 +270,7 @@ export default (cfg: EconomyConfig) => {
       julia(`A broker's margin looks generous until the first shipper stops answering the phone. Price for that week, not the good ones.`, "concerned"),
       h2("The bond and its limit"),
       p(
-        `You can never owe carriers more than your bond. That counts what you owe on loads that are booked, moving or delivered, and what you've posted, added together. The Money page shows how much of your bond is in use. When you reach the limit, new tenders pass you by until some of what you owe gets paid and you have room again. You can also make room by adding to your bond from the same page.`,
+        `You can never owe carriers more than your bond. That counts what you owe on loads that are booked, moving or delivered, and what you've posted, added together. The Money page shows how much of your bond is in use. When you reach the limit, new tenders pass you by until some of what you owe gets paid and you have room again.${walk?.raises ? ` When a shipper raises its pay on a load you posted, your ceiling goes up, so that load takes more of the room.` : ""} You can also make room by adding to your bond from the same page.`,
       ),
       p(`If the bond itself gets used to pay carriers and drops below ${fd(bond)}, the brokerage can't take new loads until the bond is back up to that amount.`),
       h2("Your two companies"),
@@ -241,7 +278,7 @@ export default (cfg: EconomyConfig) => {
       list([
         `<b>Moving money.</b> You can move capital in either direction for a ${pct(fee)} fee. It's equity, not revenue, so it doesn't count as profit, earn Miles or show up on Intel. You can't take money out of a company that's below its stake, has overdue bills, or would end up below zero. A brokerage's bond has to stay put while it has open loads.`,
         `<b>Passing a tender.</b> Your carrier can pass a direct contract tender to your brokerage before the tender's window closes, as long as it isn't for a dedicated lane and the brokerage has room under its bond. The brokerage posts the load, and it never comes back to that carrier.`,
-        `<b>Tendering to your own carrier.</b> Your brokerage can tender one of its shipper loads straight to your carrier at a rate inside the lane's band. That's ${pct(bandLo)} to ${pct(bandHi)} of the lane's recent market rate, and never above the ceiling. Your carrier takes the load or lets it go to the board.`,
+        `<b>Tendering to your own carrier.</b> Your brokerage can tender one of its shipper loads straight to your carrier at a rate inside the lane's band. That's ${pct(bandLo)} to ${pct(bandHi)} of the lane's recent market rate, and never above the ceiling. Your carrier takes the load or lets it go to the board.${walk?.raises ? ` Even if the shipper has raised its pay by then, it pays you what it first offered when your own carrier does the hauling.` : ""}`,
         ...(k.ownCarrierFloor ? [`<b>Your carrier on your own loads.</b> When your carrier books one off the board, it gets paid at least the bottom of the band.`] : []),
         `<b>Bills between them</b> are paid on their due date and can't be factored (sold early for cash). A load your own carrier hauls only counts once for you, as the carrier's.`,
       ]),
