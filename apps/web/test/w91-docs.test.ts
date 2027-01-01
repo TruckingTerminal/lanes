@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import type { EconomyConfig } from "@lanes/config";
+import { applyLevers, type EconomyConfig } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds } from "@lanes/data";
 import { createWorld, EQUIPMENT, hubDemandPerRound } from "@lanes/engine";
 import { FIRST_ENTRY, mapTrucksPerHub, mapTrucksSaid, POLICY, policyOthers } from "../src/copy.js";
@@ -106,9 +106,12 @@ describe.each(BOTH)("who pays, and whose price walks, %s", (_, LIVE) => {
     expect(run).not.toContain("Every broker here is a brokerage run by a player");
   });
 
-  it("Book now says only the game's own shippers walk with the live config", () => {
+  it("Book now says how a load from a player's brokerage climbs with the live config, and that only the game's own shippers' loads do with brokerage.tenderWalk off", () => {
     const live = articleText(LIVE, "book-now");
-    expect(live).toContain("There's one limit on the climb. A load posted by a player or a player's brokerage keeps the price its owner set. Every broker here is a player's, so only the game's own shippers raise their prices.");
+    expect(live).toContain("Not every load climbs the same way. When a shipper gave the load to a player's brokerage, Book now climbs toward the brokerage's ceiling. That ceiling only goes up if the shipper raises what it pays the brokerage");
+    expect(live).toContain("Any other load a player posted keeps the price its owner set.");
+    expect(live).not.toContain("only the game's own shippers raise their prices");
+    expect(articleText(applyLevers(LIVE, { "brokerage.tenderWalk.enabled": false }), "book-now")).toContain("There's one limit on the climb. A load posted by a player or a player's brokerage keeps the price its owner set. Every broker here is a player's, so only the game's own shippers raise their prices.");
     expect(live).not.toContain("computer-run posters");
     expect(articleText(GAME_RUN, "book-now")).toContain("Only computer-run posters raise theirs.");
   });

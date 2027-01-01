@@ -596,6 +596,14 @@ export const LIVE_LEVERS: Record<string, unknown> = {
   "brokerage.fallOffByCity.leanLoads": 4,
   "brokerage.fallOffByCity.floorShare": 0.01,
   "fraud.vetting.standard.orCleanLoads": 3,
+  // A brokered load's pay as its pickup closes (2026-12-30). In the last rounds before its pickup closes (windows.urgencyRounds),
+  // a load a shipper tendered to a person's brokerage walks: Book now goes up to the ceiling, and where that ceiling is at
+  // least 85% of what the shipper's own load would pay by that round (minPassOn), the shipper pays the brokerage
+  // board.rolloverCeilingStep more each round and the ceiling goes up by the same part, with no other limit (overOwn null).
+  // A carrier of the same person is paid no more than the ceiling the load was posted at (brokerage.tenderWalk).
+  "brokerage.tenderWalk.enabled": true,
+  "brokerage.tenderWalk.overOwn": null,
+  "brokerage.tenderWalk.minPassOn": 0.85,
   // The dispatcher's clocks and the backhaul run (2026-12-25). The leg reader gives the day's and the week's hours back
   // after a rest (dispatcher.limits.legCash.offDutyClock), the idle clock stops when a truck takes a load
   // (dispatcher.limits.noLoadClockStopsAtTake), and a backhaul run takes a pickup only at its last market and ends when the
@@ -657,8 +665,9 @@ export const LEVERS_BEFORE_2026_12_26: Record<string, unknown> = {
 };
 
 /**
- * 3 levers the live set first took on 2026-12-30, each at its value before that day, the base config's: which loads are
- * tendered to a person's brokerage, what a lost load costs a broker, and the clean loads that pass a new carrier. That
+ * 6 levers the live set first took on 2026-12-30, each at its value before that day, the base config's: which loads are
+ * tendered to a person's brokerage, what a lost load costs a broker, the clean loads that pass a new carrier, and the walk
+ * of a brokered load's pay as its pickup closes, with its two numbers (brokerage.tenderWalk). That
  * day's freight rule (freight.localFreight, with freight.openMap off) is not among them: GAME_RUN_LEVERS and the engine's
  * freight-ways.ts set it.
  */
@@ -666,6 +675,9 @@ export const LEVERS_BEFORE_2026_12_30: Record<string, unknown> = {
   "brokerage.tenderReach.enabled": false,
   "brokerage.fallOffByCity.enabled": false,
   "fraud.vetting.standard.orCleanLoads": 0,
+  "brokerage.tenderWalk.enabled": false,
+  "brokerage.tenderWalk.overOwn": 1,
+  "brokerage.tenderWalk.minPassOn": 0,
 };
 
 /**

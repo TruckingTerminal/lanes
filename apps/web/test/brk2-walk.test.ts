@@ -27,7 +27,8 @@ import { all, draw, press, settle, withMiniDom, type MiniEl } from "./minidom.js
  * off, and the desk's line, margin and figures against the engine's own.
  */
 type Form = { overOwn?: number | null; minPassOn?: number };
-const walking = (k: Form, more: Record<string, unknown> = {}): EconomyConfig => applyLevers(GAME_CONFIG, { "brokerage.tenderWalk.enabled": true, ...Object.fromEntries(Object.entries(k).map(([key, v]) => [`brokerage.tenderWalk.${key}`, v])), ...more });
+/** The rule on, with a number the form leaves out at the base config's (overOwn 1, minPassOn 0), whatever the live levers have. */
+const walking = (k: Form, more: Record<string, unknown> = {}): EconomyConfig => applyLevers(GAME_CONFIG, { "brokerage.tenderWalk.enabled": true, "brokerage.tenderWalk.overOwn": 1, "brokerage.tenderWalk.minPassOn": 0, ...Object.fromEntries(Object.entries(k).map(([key, v]) => [`brokerage.tenderWalk.${key}`, v])), ...more });
 const OFF = applyLevers(GAME_CONFIG, { "brokerage.tenderWalk.enabled": false });
 const NEVER = walking({ overOwn: 0 });
 const TO_OWN = walking({ overOwn: 1 });

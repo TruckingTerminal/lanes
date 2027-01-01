@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyLevers, LEVERS_BEFORE_2026_12_30, type EconomyConfig } from "@lanes/config";
 import { companyAccount, dayOf, fallOffFdNow, fallOffShareOf, mayTender, trucksInReach, vettingBlock, type Company, type Load, type Truck, type World } from "@lanes/engine";
 import { blockReason, clearsNearSource, vetWall } from "../src/board.js";
-import { deskResults, fallOffOf, vetShutsAll } from "../src/brokerdesk.js";
+import { deskResults, deskWalk, fallOffOf, vetShutsAll } from "../src/brokerdesk.js";
 import { cleanLoads, countWord, fallOffHow, fallOffSaid, fallOffVaries, newCarrier, orLoads, ownReason, passedOnLoads, reachSaid, tenderReach } from "../src/brokerrules.js";
 import { ANSWER, BROKERAGE, WALL } from "../src/copy.js";
 import { DESK } from "../src/copy-broker.js";
@@ -196,7 +196,7 @@ describe("a world on the live levers", () => {
     expect(FEES.stepBack(15, 3, 365, closeVetDays(w))).toContain("for its first 30 game days back, or until it has delivered three loads and hasn't released or missed one.");
   });
 
-  it("an open load in the Book: the pay stays, and the charge is said as today's; the wiki says where each load's figure is", async () => {
+  it("an open load in the Book, posted too low for the shipper to raise its pay: the pay stays, and the charge is said as today's; the wiki says where each load's figure is", async () => {
     const l = [...w.loads.values()].find((x) => x.status === "open" && x.brokerId === null && x.shipperId === null && !x.contractId && x.latestPickupT !== undefined && x.latestPickupT > w.t)!;
     const was = { ...l };
     Object.assign(l, { brokerId: b.id, hot: 0, hold: undefined, bookNow: l.shipperRate * 0.3, ceiling: l.shipperRate * 0.3 });
@@ -205,7 +205,10 @@ describe("a world on the live levers", () => {
       await withMiniDom((root) => {
         draw(root, h(Book, null));
         const at = all(root).find((e) => e.getAttribute("data-load") === String(l.id))!;
-        expect(at.textContent).toContain(DESK.stays(fd(fallOffFdNow(w, l)), true));
+        const ahead = deskWalk(w, l)!; // brokerage.tenderWalk: Book now is at the ceiling, and the ceiling is under the line for a raise
+        expect([ahead.raises, ahead.climbs]).toEqual([false, false]);
+        expect(at.textContent).toContain(DESK.staysWalk(l.ceiling.toFixed(2), false, false, false, fd(fallOffFdNow(w, l)), true));
+        expect(at.textContent).toContain("Book now is as high as it goes, and the shipper won't raise its pay on this load.");
       });
       // Posted at more than trucks ask, it shows no figure; offered, it has it under Fees and terms.
       l.ceiling = clearsNearSource(w, l).rate + 1;

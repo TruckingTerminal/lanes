@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLevers, economyConfig, LIVE_LEVERS, withLiveLevers } from "@lanes/config";
+import { applyLevers, economyConfig, gameRunConfig, LIVE_LEVERS, withLiveLevers } from "@lanes/config";
 import { botState, populate, restoreBotState, ruleBotHook, type BotState } from "@lanes/agents";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
@@ -21,6 +21,8 @@ const QUIET = { "breakdowns.per1000MiNew": 0, "token.payment.factoring.contract.
 /** On, with no limit on the shipper's pay; on, as it comes (overOwn 1); on, with the pay never raised. */
 const WALK = { "brokerage.tenderWalk.enabled": true, "brokerage.tenderWalk.overOwn": null };
 const TO_OWN = { "brokerage.tenderWalk.enabled": true };
+/** Off, its numbers at the base config's, for a world on the live levers, which have it on. */
+const OFF = { "brokerage.tenderWalk.enabled": false, "brokerage.tenderWalk.overOwn": 1, "brokerage.tenderWalk.minPassOn": 0 };
 const NO_RAISE = { ...TO_OWN, "brokerage.tenderWalk.overOwn": 0 };
 /** On, with no limit, and the pay raised only where the ceiling is at least 0.9 of what the shipper's own load has. */
 const PASS_ON = { ...WALK, "brokerage.tenderWalk.minPassOn": 0.9 };
@@ -64,9 +66,9 @@ const ROUNDS = LIVE.windows.urgencyRounds;
 
 // --- Worlds played hour by hour -----------------------------------------------------------------
 
-/** A world of `n` stand-ins on the live levers, `warm` days in, with a person's company and its brokerage formed then. */
+/** A world of `n` stand-ins on the live levers with the walk off unless `levers` turn it on, `warm` days in, with a person's company and its brokerage formed then. */
 function played(levers: Record<string, unknown>, k: { n?: number; warm?: number; vet?: 0 | 1; seed?: number } = {}): { w: World; b: Company; c: Company } {
-  const cfg = applyLevers(withLiveLevers(), { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, ...EVERY_CITY_OPEN, ...levers });
+  const cfg = applyLevers(withLiveLevers(), { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, ...EVERY_CITY_OPEN, ...OFF, ...levers });
   const w = createWorld({ cfg, net: buildNetwork(hubs, cfg), feeds: neutralFeeds, seed: k.seed ?? 4 });
   populate(w, { freeOwnerOperators: k.n ?? 60, fleets: 0, brokers: 0, standIns: true } as never);
   hours(w, (k.warm ?? 0) * 24);
@@ -86,9 +88,10 @@ function hours(w: World, n: number, each?: () => void): void {
 const text = (w: World): string => encodeWorld(w, botState(w));
 
 describe("the switch", () => {
-  it("is off in the base config and absent from the live levers", () => {
-    for (const cfg of [economyConfig, withLiveLevers(), LIVE]) expect(cfg.brokerage.tenderWalk).toEqual({ enabled: false, overOwn: 1, minPassOn: 0 });
-    expect(Object.keys(LIVE_LEVERS).filter((p) => p.startsWith("brokerage.tenderWalk"))).toEqual([]);
+  it("is off in the base config and in a world of the game's companies, and on in the live levers with no limit and a line at 85%, each value by its own path", () => {
+    for (const cfg of [economyConfig, gameRunConfig(), LIVE]) expect(cfg.brokerage.tenderWalk).toEqual({ enabled: false, overOwn: 1, minPassOn: 0 });
+    expect(withLiveLevers().brokerage.tenderWalk).toEqual({ enabled: true, overOwn: null, minPassOn: 0.85 });
+    expect(Object.keys(LIVE_LEVERS).filter((p) => p.startsWith("brokerage.tenderWalk"))).toEqual(["brokerage.tenderWalk.enabled", "brokerage.tenderWalk.overOwn", "brokerage.tenderWalk.minPassOn"]);
   });
 });
 

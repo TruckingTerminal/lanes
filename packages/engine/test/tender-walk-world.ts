@@ -2,8 +2,8 @@ import { applyLevers, withLiveLevers } from "@lanes/config";
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import { applyAction, companyAccount, createWorld, formCompany, partnerOf, raiseCeiling, urgencyStep, type Company, type Load, type Truck, type World } from "../src/index.js";
 
-/** On the live levers, a quiet world with a person's carrier, its brokerage and another person's carrier in it, for the tests of brokerage.tenderWalk. */
-export const LIVE = applyLevers(withLiveLevers(), { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, "breakdowns.per1000MiNew": 0, "brokerRisk.defaultRate": 0 });
+/** On the live levers with the walk off (each test turns on the form it is about), a quiet world with a person's carrier, its brokerage and another person's carrier in it, for the tests of brokerage.tenderWalk. */
+export const LIVE = applyLevers(withLiveLevers(), { "unlockLadder.enabled": false, "unlockLadder.beta.enabled": false, "breakdowns.per1000MiNew": 0, "brokerRisk.defaultRate": 0, "brokerage.tenderWalk": { enabled: false, overOwn: 1, minPassOn: 0 } });
 const net = buildNetwork(hubs, LIVE);
 const hubIdx = (id: string) => net.hubs.findIndex((h) => h.id === id);
 const [DAL, HOU] = [hubIdx("DAL"), hubIdx("HOU")];

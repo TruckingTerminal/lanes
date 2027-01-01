@@ -4,7 +4,7 @@ import { botState, populate, restoreBotState, ruleBotHook, type BotState } from 
 import { buildNetwork, hubs, neutralFeeds, PLACE_OF_HUB } from "@lanes/data";
 import {
   applyAction, cityHauled, comesFreeAt, companyAccount, createWorld, crewed, dayOf, decodeWorld, encodeWorld, fallOffFdNow, fallOffShareOf, formCompany, freeOf, giveUp, mayTender, noShow, npcKey, partnerOf, placeMiles,
-  raiseCeiling, reserveFactor, stepHour, tally, trucksInReach, vettingBlock, type Company, type Load, type Truck, type World,
+  raiseCeiling, reserveFactor, stepHour, tally, tenderedRate, trucksInReach, vettingBlock, type Company, type Load, type Truck, type World,
 } from "../src/index.js";
 import { EVERY_CITY_OPEN, MAP_OPENS } from "./freight-ways.js";
 import { gameRunWorld } from "./game-run-world.js";
@@ -106,7 +106,7 @@ describe("the switches", () => {
     expect("brokerage.tenderAtSpotLevel" in LIVE_LEVERS).toBe(false);
   });
 
-  it("the live levers as they stand, played for two weeks: tenders reach a standard brokerage only where a truck may take them, new carriers haul its loads, and a lost one costs 1% to 7% of its pay", () => {
+  it("the live levers as they stand, played for two weeks: tenders reach a standard brokerage only where a truck may take them, new carriers haul its loads, and a lost one costs 1% to 7% of the pay it was tendered at", () => {
     const { w, b } = played(Object.fromEntries(Object.keys(OFF).map((p) => [p, LIVE_LEVERS[p]])), { n: 100, warm: 12, vet: 1 });
     const seen = { tenders: 0, none: 0, young: 0, unclean: 0, lost: [] as number[] };
     const pay = new Map<number, number>();
@@ -131,7 +131,7 @@ describe("the switches", () => {
       if (c.delivered < 3 || (c.failed ?? 0) > 0) seen.unclean++;
     };
     hours(w, 14 * 24, () => {
-      for (const l of w.loads.values()) if (l.brokerId === b.id) pay.set(l.id, l.shipperRate * l.miles);
+      for (const l of w.loads.values()) if (l.brokerId === b.id) pay.set(l.id, tenderedRate(l) * l.miles); // before any raise of brokerage.tenderWalk
     });
     expect(seen.tenders).toBeGreaterThan(5);
     expect(seen.young).toBeGreaterThan(2);
