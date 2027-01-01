@@ -7,16 +7,24 @@ import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as engine from "@lanes/engine";
 import { checkpointHash, companyAccount, encodeWorld, type Company, type World } from "@lanes/engine";
+import { closedMonths } from "../src/books.js";
 import { cutExtras } from "../src/cuts.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { hearRecords } from "../src/hear.js";
+import { didLog } from "../src/limitsui.js";
 import { proNow } from "../src/pro/gate.js";
+import { recorderOf } from "../src/pro/recorder.js";
 import { S } from "../src/state.js";
 import { ConfirmSheet } from "../src/ui/Confirm.js";
+import { DispatcherDid } from "../src/ui/LimitsUI.js";
+import { MonthReports } from "../src/ui/MonthReport.js";
+import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
 import { ProPage } from "../src/ui/pro/ProPage.js";
+import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { openPro, proPageOpen } from "../src/ui/pro/route.js";
+import { PENDING } from "../src/copy-pending.js";
 import { PRO } from "../src/copy-pro.js";
-import { browserBits, drawScreen, PRO_ON, proWorld, putAway, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
+import { browserBits, drawScreen, pastWorld, PRO_ON, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
 import { all, draw, MiniEl, paperCanvas, press, settle, withMiniDom } from "./minidom.js";
 
 /**
@@ -44,8 +52,12 @@ function imports(f: string): string[] {
   });
 }
 
-/** The screens that carry something of Pro today: the panel that draws the Pro page, and its two doors. A round that puts a part of Pro on a screen adds it. */
-const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx"];
+/**
+ * The screens that carry something of Pro today: the panel that draws the Pro page, its two doors, and the three screens
+ * that are shorter without Pro (the closed months, on Money and on the brokerage's; the dispatcher's log; the cash line on
+ * Money). A round that puts a part of Pro on a screen adds it.
+ */
+const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx"];
 
 /**
  * Never behind Pro: what it is, the files that show it (a name ending in / is a whole folder), those of them a later part of
@@ -131,6 +143,7 @@ describe("what stays free reads the same with Pro, without it and with it off", 
     x = proWorld(6_363);
     x.c.firstHandBidDay = 0;
     x.c.delivered = 1;
+    sameCashDays(x);
   }, 240_000);
   afterAll(() => {
     putAway();
@@ -155,19 +168,21 @@ describe("what stays free reads the same with Pro, without it and with it off", 
   }
 });
 
-describe("drawing the Pro page changes no world", () => {
+describe("drawing the Pro page and the screens shorter without it changes no world", () => {
   const savedGame = S.game;
   afterAll(() => {
     putAway();
     S.game = savedGame;
   });
-  /** The world as determinism.ts digests it, with the day's metrics and the draws to come, and its whole copy's own hash. */
+  /** The world as determinism.ts digests it, with the day's metrics and the draws to come and the record Pro reads, and its whole copy's own hash. */
   const digest = async (w: World): Promise<string> => {
     const books = w.companies.map((c: Company) => [c.id, w.ledger.balance(companyAccount(c.id)), c.delivered, c.onTime, c.operating, c.pro]);
-    const body = JSON.stringify({ t: w.t, next: w.nextLoadId, supply: w.ledger.supply(), books, days: w.metrics.days, loads: [...w.loads.values()], trucks: w.trucks, rng: w.rng });
+    const body = JSON.stringify({ t: w.t, next: w.nextLoadId, supply: w.ledger.supply(), books, days: w.metrics.days, loads: [...w.loads.values()], trucks: w.trucks, rng: w.rng, record: [...recorderOf(w)!.own] });
     return `${createHash("sha256").update(body).digest("hex").slice(0, 16)} ${await checkpointHash(encodeWorld(w, cutExtras(w)))}`;
   };
-  const play = async (draws: boolean): Promise<{ days: string[]; drawn: number; asked: number }> => {
+  /** Hours with Pro (the included week), then hours after it was switched off by hand, in both copies alike. */
+  const ON = 24 * 3;
+  const play = async (draws: boolean): Promise<{ days: string[]; drawn: number; asked: number; ended: number }> => {
     const g = await TestGame.create(undefined, undefined, 20_021, PRO_ON);
     const w = g.w;
     const c = g.join("Twice Drawn Freight", "fleet", "DAL")!;
@@ -178,15 +193,19 @@ describe("drawing the Pro page changes no world", () => {
     S.game = g as never;
     let drawn = 0;
     let asked = 0;
-    // The page itself and its question: the panel's frame around it holds Julia's caption, which asks the engine for the
-    // company's credit score on every screen, and the engine keeps that score with the round.
+    let ended = 0;
+    // The page itself and its question, and then the parts of the other screens that Pro narrows, without the screens around
+    // them: Julia's caption and Money's next-truck card ask the engine for the company's credit score, with Pro or not, and
+    // the engine keeps that score with the round.
     const look = (): Promise<void> =>
       withMiniDom(async (root) => {
         paperCanvas();
         (document as unknown as { body: MiniEl }).body = root;
         S.tab = "more";
         openPro();
-        expect(proPageOpen() && proNow(w, c)).toBe(true);
+        expect(proPageOpen()).toBe(true);
+        const active = proNow(w, c);
+        if (!active) ended++;
         draw(root, h("div", null, h(ProPage, null), h(ConfirmSheet, null)));
         await settle();
         expect(root.textContent).toContain(PRO.lead);
@@ -196,24 +215,100 @@ describe("drawing the Pro page changes no world", () => {
         press(pay);
         if (S.confirm) asked++;
         S.confirm = null;
+        putAway();
+        S.tab = "money";
+        const bal = w.ledger.balance(companyAccount(c.id));
+        for (let twice = 0; twice < 2; twice++) {
+          draw(root, h("div", null, h(TrialLast, null), h(MonthReports, { part: "top" }), h(CashKept, { v: cashKept(w, c)!, bal }), h(MonthReports, { part: "past" }), h(DispatcherDid, { c })));
+          await settle();
+        }
+        const keys = all(root).map((e) => e.getAttribute("data-help"));
+        expect(all(root).some((e) => e.localName === "polyline")).toBe(true);
+        expect(root.textContent).toContain(PENDING.didTitle);
+        if (active) expect(keys).not.toContain("pro.see");
       });
     const days: string[] = [];
     for (let hour = 1; hour <= 24 * 5; hour++) {
+      if (hour === ON + 1) expect(g.act({ type: "set_pro", on: false })).toEqual({ ok: true });
       g.stepHour();
       if (draws) await look();
       if (hour % 24 === 0) days.push(await digest(w));
     }
-    return { days, drawn, asked };
+    return { days, drawn, asked, ended };
   };
 
-  it("two copies of one world played five days, one drawing the Pro page every game hour with Pro active, have the same digest at every day's end", async () => {
+  it("two copies of one world played five days, one drawing the Pro page, the months, the dispatcher's log and the cash line every game hour, with Pro active for three days and ended for two, have the same digest at every day's end", async () => {
     browserBits();
     const alone = await play(false);
     const drawn = await play(true);
     console.log("digests", JSON.stringify({ alone: alone.days, drawn: drawn.days, times: drawn.drawn }));
     expect(new Set(alone.days).size).toBe(5);
     expect(drawn.days).toEqual(alone.days);
-    expect([drawn.drawn, drawn.asked]).toEqual([24 * 5, 0]);
+    // Asked only once Pro had ended: a press on a shut button asks nothing.
+    expect([drawn.drawn, drawn.ended, drawn.asked]).toEqual([24 * 5, 24 * 2, 24 * 2]);
+  }, 600_000);
+
+  it("two copies of a world with a hundred days behind it, over an included week's last day and the day after, one drawing the card, the months with their row, the cash line with its row, the log's open fold and its pick of a truck every hour, have the same digest at every day's end", async () => {
+    browserBits();
+    const run = async (draws: boolean) => {
+      const x = pastWorld(7_441);
+      const { g, w, c } = x;
+      S.game = g as never;
+      c.pro = { paidThrough: (Math.floor(w.t / 1440) + 1) * 1440, kind: "trial", asleep: [] };
+      const days: string[] = [await digest(w)];
+      const seen = { active: 0, ended: 0 };
+      const hours = async (root: MiniEl | null) => {
+        for (let hour = 0; hour < 42; hour++) {
+          if (root) {
+            const part = () => h("div", null, h(TrialLast, null), h(MonthReports, { part: "top" }), h(CashKept, { v: cashKept(w, c)!, bal: w.ledger.balance(companyAccount(c.id)) }), h(MonthReports, { part: "past" }), h(DispatcherDid, { c }));
+            const again = async () => (draw(root, part()), await settle());
+            await again();
+            await again();
+            const key = (k: string) => all(root).filter((e) => e.getAttribute("data-help") === k);
+            const cls = (k: string) => all(root).filter((e) => (e.getAttribute("class") ?? "").split(" ").includes(k));
+            const id = (k: string) => all(root).filter((e) => e.getAttribute("id") === k).length;
+            expect(closedMonths(w, c).length).toBeGreaterThanOrEqual(3);
+            if (proNow(w, c)) {
+              // Every month, the whole cash line, the card, and the log: one truck's lines, then all of them, its fold open.
+              expect([cls("monthcard").length, id("pro-row-months"), id("pro-row-cash"), id("pro-row-did"), id("pro-row-last")]).toEqual([closedMonths(w, c).length, 0, 0, 0, 1]);
+              const pick = key("pro.didTruck")[0]!;
+              for (const o of all(pick).filter((e) => e.localName === "option").reverse()) {
+                (pick as unknown as { value: string }).value = o.getAttribute("value") ?? "";
+                press(pick, "change");
+                await settle();
+                for (const d of cls("didearlier")) {
+                  d.open = true;
+                  press(d, "toggle");
+                }
+                await settle();
+              }
+              expect(cls("dispatcherdid").flatMap((d) => all(d)).filter((e) => e.localName === "p").length).toBe(didLog(w, c).length);
+              seen.active++;
+            } else {
+              expect([cls("monthcard").length, id("pro-row-months"), id("pro-row-cash"), id("pro-row-did"), id("pro-row-last")]).toEqual([1, 1, 1, 1, 0]);
+              seen.ended++;
+            }
+          }
+          g.stepHour();
+          if (w.t % 1440 === 0) days.push(await digest(w));
+        }
+      };
+      if (draws)
+        await withMiniDom(async (root) => {
+          paperCanvas();
+          (document as unknown as { body: MiniEl }).body = root;
+          S.tab = "money";
+          await hours(root);
+        });
+      else await hours(null);
+      return { days, seen };
+    };
+    localStorage.removeItem("lanes.prolast.v1");
+    const alone = await run(false);
+    const drawn = await run(true);
+    expect(new Set(alone.days).size).toBe(3);
+    expect(drawn.days).toEqual(alone.days);
+    expect(drawn.seen).toEqual({ active: 18, ended: 24 });
   }, 600_000);
 
   it("the page with Pro lapsed, its question opened, drawn and put away, leaves the world's copy as it was", async () => {

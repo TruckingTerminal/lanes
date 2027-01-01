@@ -419,6 +419,42 @@ export function cashLine(own: Pick<Own, "cash">): { days: CashDay[]; fromDay: nu
   return { days, fromDay: days[0]?.day ?? null };
 }
 
+/** The cash line over a span: what a screen draws, with the days nobody recorded named and never drawn as zero. */
+export interface CashSpan {
+  /** The span's first day, and how many days it covers with today. */
+  from: number;
+  days: number;
+  /** The days on record in it, oldest first, in runs of days next to each other: between two runs lie missing days. */
+  runs: CashDay[][];
+  /** The days of it before today with no row. */
+  missing: number[];
+  /** Whether the record holds days before the span. */
+  older: boolean;
+}
+
+/**
+ * The last `span` game days of the cash line with today (null: from the company's first day), `since` being that first
+ * day. A company younger than the span has its own days alone.
+ */
+export function cashSpan(own: Pick<Own, "cash"> | null, today: number, since: number, span: number | null): CashSpan {
+  const all = own ? cashLine(own).days.filter((d) => d.day < today) : [];
+  const first = Math.min(since, all[0]?.day ?? today, today);
+  const from = span === null ? first : Math.max(first, today - span + 1);
+  const runs: CashDay[][] = [];
+  const missing: number[] = [];
+  let next = from;
+  for (const d of all) {
+    if (d.day < from) continue;
+    for (; next < d.day; next++) missing.push(next);
+    const run = runs.at(-1);
+    if (run && run.at(-1)!.day === d.day - 1) run.push(d);
+    else runs.push([d]);
+    next = d.day + 1;
+  }
+  for (; next < today; next++) missing.push(next);
+  return { from, days: today - from + 1, runs, missing, older: all.length > 0 && all[0]!.day < from };
+}
+
 // --- The lot (R8) ------------------------------------------------------------------------------------------------------
 
 export interface LotGone {

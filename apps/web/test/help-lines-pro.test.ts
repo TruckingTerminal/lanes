@@ -9,7 +9,10 @@ import { HELP_PRO } from "../src/help/pro.js";
 import { S } from "../src/state.js";
 import { ConfirmSheet } from "../src/ui/Confirm.js";
 import { LockedRow } from "../src/ui/pro/LockedRow.js";
+import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
+import { DidLog } from "../src/ui/pro/DidLog.js";
 import { ProFold } from "../src/ui/pro/ProFold.js";
+import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { RackBody } from "../src/ui/Rack.js";
 import { menuRows, TopBar } from "../src/ui/TopBar.js";
 import { openPro } from "../src/ui/pro/route.js";
@@ -32,6 +35,12 @@ afterAll(() => {
   putAway();
   Object.assign(S, was);
 });
+
+/** A short log by hand, about two trucks. */
+function twoTrucksLog({ w, c }: FeesWorld): void {
+  const note = (truckId: number, ago: number) => ({ kind: "reposition", via: "order", t: w.t - ago * 60, truckId, hub: c.homeHub, emptyMi: 120, costFd: 90 });
+  w.dispatchLog = { byCompany: { [c.id]: [note(1, 20), note(2, 8)] as never } };
+}
 
 const page = (s: ProStand, then?: (root: MiniEl) => void, due = false) => async (root: MiniEl) => {
   putAway();
@@ -87,6 +96,13 @@ const SCREENS: Screen[] = [
       draw(root, h("div", null, h(ProFold, { k: "bids", title: "Your bids, round by round", locked: "", body: () => null }), h(LockedRow, { k: "months", line: "Older months are in Pro." })));
       await settle();
       expect([byKey(root, "pro.fold"), byKey(root, "pro.see")].every(Boolean)).toBe(true);
+      // The dispatcher's log with its pick of a truck, Julia's word on the last day of an included week, and the kept cash line.
+      twoTrucksLog(x);
+      x.c.pro = { paidThrough: (Math.floor(x.w.t / 1440) + 1) * 1440, kind: "trial", asleep: [] };
+      draw(root, h("div", null, h(DidLog, { c: x.c }), h(TrialLast, null), h(CashKept, { v: cashKept(x.w, x.c)!, bal: 5_000 })));
+      await settle();
+      expect([byKey(root, "pro.didTruck"), byKey(root, "pro.see"), byKey(root, "pro.cash")].every(Boolean)).toBe(true);
+      delete x.w.dispatchLog;
     },
     back: null,
   },
@@ -96,7 +112,7 @@ describe("help lines: LANES Pro", () => guardScreens(SCREENS, []));
 
 describe("help lines: every control written in Pro's files names its line", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx"]) {
+  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx"]) {
     it(f, () => {
       const src = readFileSync(join(here, "..", "src", "ui", "pro", f), "utf8");
       const tags = [...src.matchAll(/<(?:Btn|Switch|button|summary|input|select|textarea)\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)].map((m) => m[0]);

@@ -30,13 +30,13 @@ export interface FeesWorld {
   w: World;
 }
 
-/** A world and its company, the game in S (`hours`: game hours run after the join, so the fees open the account). */
-export function feesWorld(cfg: EconomyConfig, seed = 5_353, hours = 24): FeesWorld {
+/** A world and its company, the game in S (`hours`: game hours run after the join, so the fees open the account; `start`: how it begins). */
+export function feesWorld(cfg: EconomyConfig, seed = 5_353, hours = 24, start: "oo" | "fleet" = "oo"): FeesWorld {
   const w = newWorld(seed, cfg, "test");
   const make = TestGame as unknown as new (log: unknown, w: World) => TestGame;
-  const g = Reflect.construct(make, [{ v: 1, ruleset: RULESET, seed, name: "", start: "oo", hub: "", t: w.t, acts: [] }, w]) as TestGame;
+  const g = Reflect.construct(make, [{ v: 1, ruleset: RULESET, seed, name: "", start, hub: "", t: w.t, acts: [] }, w]) as TestGame;
   for (let h = 0; h < 6; h++) g.stepHour();
-  const c = g.join("Mesa Lantern Freight", "oo", "LAX")!;
+  const c = g.join("Mesa Lantern Freight", start, "LAX")!;
   for (let h = 0; h < hours; h++) g.stepHour();
   storage();
   S.game = g as never;

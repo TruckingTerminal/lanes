@@ -2,13 +2,17 @@ import "./seed.js";
 import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GAME_CONFIG } from "../src/game.js";
-import { S } from "../src/state.js";
+import { closedMonths, monthReport, shownReport } from "../src/books.js";
+import { MONEY } from "../src/copy.js";
+import { didEarlierLines, didLines } from "../src/limitsui.js";
+import { monthBridge } from "../src/ui/MonthReport.js";
+import { feed, S } from "../src/state.js";
 import { ProDoor } from "../src/ui/pro/ProPage.js";
 import { ProPage } from "../src/ui/pro/ProPage.js";
 import { openPro, proPageOpen } from "../src/ui/pro/route.js";
 import { LockedRow } from "../src/ui/pro/LockedRow.js";
 import { Menu } from "../src/ui/TopBar.js";
-import { browserBits, drawScreen, isPro, proWorld, putAway, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
+import { browserBits, drawScreen, isPro, type PastWorld, pastWorld, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
 import { all, draw, withMiniDom } from "./minidom.js";
 
 /**
@@ -20,12 +24,14 @@ import { all, draw, withMiniDom } from "./minidom.js";
  * make, by hand, when a round of Pro is reviewed.
  */
 let x: FeesWorld;
+let past: PastWorld | null = null;
 const was = { game: S.game, tab: S.tab };
 beforeAll(() => {
   browserBits();
   x = proWorld(6_262);
   x.c.firstHandBidDay = 0;
   x.c.delivered = 1;
+  sameCashDays(x);
 }, 240_000);
 afterAll(() => {
   putAway();
@@ -65,6 +71,45 @@ describe("Pro off: nothing of it on any main screen", () => {
     setSwitch(x.w, false);
     expect(await doors()).toEqual([0, 0]);
   });
+
+  for (const width of [1280, 375])
+    it(`with months, a log and a cash record behind the company, its Money, its brokerage's and its dispatcher's log show all they did, ${width} px`, async () => {
+      const p = (past ??= pastWorld(7_442));
+      const game = S.game;
+      try {
+        S.game = p.g as never;
+        setSwitch(p.w, false);
+        const session = [{ day: 1, cash: 50_000 }, { day: 2, cash: 48_000 }];
+        feed(p.g as never).history = session;
+        for (const s of ["paid", "lapsed"] as const) {
+          stand(p, s);
+          const n = (html: string, what: string) => html.split(what).length - 1;
+          for (const view of ["carrier", "brokerage"] as const) {
+            p.g.inView = view as never;
+            await drawScreen("money", { width });
+            const money = await drawScreen("money", { width });
+            expect(money.html).not.toMatch(PRO_TAG);
+            expect(money.text).not.toMatch(/\bPro\b/);
+            const months = closedMonths(p.w, view === "carrier" ? p.c : p.bro);
+            expect(months.length).toBeGreaterThanOrEqual(3);
+            for (const m of months) expect(money.text).toContain(monthBridge(shownReport(monthReport(m))).heading);
+            if (view === "carrier") {
+              expect(money.text).toContain(MONEY.cashDays(session.length + 1));
+              expect(n(money.html, "<polyline")).toBeGreaterThan(0);
+              expect(money.text).not.toContain("recorded, so the line");
+            }
+          }
+          p.g.inView = "carrier" as never;
+          const desk = await drawScreen("fleet", { width });
+          expect(desk.html).not.toMatch(PRO_TAG);
+          const log = [...didLines(p.w, p.c), ...didEarlierLines(p.w, p.c)];
+          expect(log.length).toBe(15);
+          for (const l of log) expect(desk.text).toContain(l.replace(/\s+/g, " ").trim());
+        }
+      } finally {
+        S.game = game;
+      }
+    }, 600_000);
 
   it("the Pro page can't be opened, and its own pieces draw nothing", async () => {
     setSwitch(x.w, false);

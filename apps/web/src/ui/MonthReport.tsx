@@ -21,6 +21,9 @@ import { PostcardButton } from "./Postcard.js";
 import { monthSpec } from "../postcard.js";
 import { ReplayButton } from "./Replay.js";
 import { filmOf, monthFilmSpec, notedFrom } from "../replay.js";
+import { PRO } from "../copy-pro.js";
+import { proNow, proShown } from "../pro/gate.js";
+import { LockedRow } from "./pro/LockedRow.js";
 
 /** The report's month (client batch 8b item 14): the calendar month of its middle day, where most of its 30 days fall. */
 const midDay = (r: { fromDay: number; closedDay: number }): number => Math.floor((r.fromDay + r.closedDay - 1) / 2);
@@ -565,7 +568,11 @@ export function MonthSoFar(): JSX.Element | null {
   );
 }
 
-/** Money's month cards: the last month on top for a week after its close (`top`), then every closed month in Past months. */
+/**
+ * Money's month cards: the last month on top for a week after its close (`top`), then every closed month in Past months.
+ * Where LANES Pro shows, a company without it has its newest closed month, still against the month before, and one row
+ * (ui/pro/LockedRow.tsx) in place of the older ones.
+ */
 export function MonthReports({ part }: { part: "top" | "past" }): JSX.Element | null {
   const w = S.game!.w;
   const c = me();
@@ -576,18 +583,24 @@ export function MonthReports({ part }: { part: "top" | "past" }): JSX.Element | 
   // closedDay is the month's last day (intel.ts monthlyIntel, the day's last job); the card shows from the next morning
   // for MONTH_TOP_DAYS days (QA item 8: it folded after six).
   const top = today - newest.closedDay <= MONTH_TOP_DAYS;
-  const past = top ? months.slice(1) : months;
+  const open = proShown(w) && !proNow(w, c) ? months.slice(0, 1) : months;
+  const past = top ? open.slice(1) : open;
   const first = (r: MonthReport) => r.fromDay === c.createdDay;
   // Money's fold around it already says "Last month": the card is headed by the month's own name.
   if (part === "top") return top ? <MonthCard r={newest} first={first(newest)} prev={months[1]} /> : null;
-  return past.length ? (
-    <details class="fold monthsfold">
-      <summary {...help("month.past")}>{MONTH.pastMonths}</summary>
-      {past.map((r) => (
-        <MonthCard key={r.closedDay} r={r} first={first(r)} prev={months[months.indexOf(r) + 1]} />
-      ))}
-    </details>
-  ) : null;
+  return (
+    <>
+      {past.length ? (
+        <details class="fold monthsfold">
+          <summary {...help("month.past")}>{MONTH.pastMonths}</summary>
+          {past.map((r) => (
+            <MonthCard key={r.closedDay} r={r} first={first(r)} prev={months[months.indexOf(r) + 1]} />
+          ))}
+        </details>
+      ) : null}
+      {open.length < months.length ? <LockedRow k="months" line={PRO.lockedMonths} /> : null}
+    </>
+  );
 }
 
 /** Whether the company has a closed month to read (the month close's "Read the month" leads only to a report). */

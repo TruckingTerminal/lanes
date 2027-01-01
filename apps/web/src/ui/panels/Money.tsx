@@ -43,6 +43,8 @@ import { CountedSince } from "../CountedSince.js";
 import { openTruckRow } from "../FirstTruckCard.js";
 import { NearGoals } from "../NearGoals.js";
 import { exchangeWords, FdSale, FeeFileLine, PotLine } from "../FdSale.js";
+import { CashKept, cashKept } from "../pro/CashKept.js";
+import { TrialLast } from "../pro/TrialLast.js";
 
 /** On a lease with no truck of its own, the lessor pays on delivery: nothing is ever owed (R25). */
 const myTruckLeased = (w: World, c: Company): boolean => {
@@ -371,6 +373,8 @@ export function Money(): JSX.Element {
   const bills = weekBills(w, c);
   const day = Math.floor(w.t / 1440);
   const cashHist = feed().history.map((h) => h.cash);
+  // Where LANES Pro shows, the cash line is the recorder's days, which a reload keeps (ui/pro/CashKept.tsx); null elsewhere.
+  const kept = cashKept(w, c);
   // The hold toward the player's own truck (row 2): its total under Cash, with a note on the first visit that shows it.
   const held = depositCredit(w, c);
   // Page batch P92, item 2: what is held toward the leased truck so far, under the cash while any is held (finance.ts
@@ -538,6 +542,7 @@ export function Money(): JSX.Element {
         ))}
       </Card>
       <FeeCard />
+      <TrialLast />
       <NearGoals />
       <NextTruck />
       {/* R10: the last month's report, for a week after its close: a fold whose line is the month's own heading. */}
@@ -556,13 +561,19 @@ export function Money(): JSX.Element {
       <details class="fold mfold">
         <summary {...help("money.cashFold")}>
           <b>{MONEY_NOW.cashFold}</b>
-          <span class="muted">{cush !== null ? MONEY_NOW.cushionShort(cush) : MONEY_NOW.cashDaysShort(cashHist.length + 1)}</span>
+          <span class="muted">{cush !== null ? MONEY_NOW.cushionShort(cush) : MONEY_NOW.cashDaysShort(kept ? kept.days : cashHist.length + 1)}</span>
         </summary>
         {/* From day one (S22): the days so far and now; one day alone is a flat line, not nothing. */}
-        {cashHist.length ? <span class="label">{MONEY.cashDays(cashHist.length + 1)}</span> : null}
-        <Fig k="money.trend" label={MONEY.cash}>
-          <Sparkline values={cashHist.length ? [...cashHist, bal] : [bal, bal]} color="var(--accent)" />
-        </Fig>
+        {kept ? (
+          <CashKept v={kept} bal={bal} />
+        ) : (
+          <>
+            {cashHist.length ? <span class="label">{MONEY.cashDays(cashHist.length + 1)}</span> : null}
+            <Fig k="money.trend" label={MONEY.cash}>
+              <Sparkline values={cashHist.length ? [...cashHist, bal] : [bal, bal]} color="var(--accent)" />
+            </Fig>
+          </>
+        )}
         {held >= 0.5 ? (
           <p class="small">
             <Fig k="truck.leaseDeposit" label={MONEY.held}>{MONEY.heldValue(fdFull(held))}</Fig>

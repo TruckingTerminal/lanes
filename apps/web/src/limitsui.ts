@@ -1616,7 +1616,22 @@ type Shown = {
   firstReach?: number | null;
 };
 
-function didLinesUpTo(w: World, c: Company, n: number): string[] {
+/**
+ * A line of the log as the page shows it: its words, the game minute of its newest entry, the truck it is about, and, for a
+ * bid line of a round that has cleared, that round: the truck's lines with the same one belong together, and a won line may
+ * point at the others (didRoundAccount).
+ */
+export interface DidLine {
+  s: string;
+  t: number;
+  truckId: number;
+  round: number | null;
+}
+
+const didLinesUpTo = (w: World, c: Company, n: number): string[] => didLog(w, c).slice(0, n).map((x) => x.s);
+
+/** Every line of the log the engine keeps (14 game days: dispatcherLimits.ts logCapOf), newest first; didLines and didEarlierLines are its first. */
+export function didLog(w: World, c: Company): DidLine[] {
   // Page batch P6, B2: with the rounds' no-bid entries in their places (dispatcherLimits.ts dispatchLogWithNoBids), each
   // one line by its own time; they count toward the five like any other line. Page batch P19, item 3: with
   // dispatcher.limits.record every round keeps its own entry, and a run of them with the same cause folds into one line.
@@ -1692,7 +1707,7 @@ function didLinesUpTo(w: World, c: Company, n: number): string[] {
     const gone = goneLine(w, c, x.e.truckId, x.e.round, log);
     if (gone) x.s += gone;
   }
-  return out.slice(0, n).map((x) => x.s);
+  return out.map((x) => ({ s: x.s, t: x.e.t, truckId: x.e.truckId, round: x.e.kind === "bid" && x.e.result !== "pending" ? x.e.round : null }));
 }
 
 /**

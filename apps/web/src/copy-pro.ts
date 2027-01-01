@@ -12,6 +12,8 @@ export interface ProPart {
   name: string;
   what: string;
   ready: boolean;
+  /** Once Pro has ended: what of this part went quiet and what of it stays free, in whole sentences. Without them, its name is listed. */
+  ended?: readonly string[];
 }
 
 /**
@@ -19,6 +21,16 @@ export interface ProPart {
  * on its screen marks it here.
  */
 export const PRO_PARTS: readonly ProPart[] = [
+  {
+    id: "history",
+    name: "Your full history",
+    what: "Your closed months (the last 24), up to 14 days of your dispatcher's notes, truck by truck, and your cash as far back as the record goes.",
+    ready: true,
+    ended: [
+      "Your older months, your dispatcher's older notes and cash from more than 30 days back are all in Pro.",
+      "Your last closed month, your dispatcher's latest notes and your last 30 days of cash are always on their screens, for free.",
+    ],
+  },
   { id: "report", name: "My regular report", what: "A letter from me on your last few days: money in and out, your best and worst loads, and what's due next.", ready: false },
   { id: "markets", name: "Lanes and markets over time", what: "Rates and loads per truck over the past weeks and months, next to today's.", ready: false },
   { id: "bids", name: "Your bids, round by round", what: "Every bid you made, the rate that won, and why.", ready: false },
@@ -49,7 +61,6 @@ export const PRO = {
 
   // --- What is in it ---------------------------------------------------------------------------------------------------
   partsHead: "What's in Pro",
-  partsNone: "Pro's first tools are on their way to this test world, and I'll list each one here when it's ready.",
 
   // --- Where the company stands ----------------------------------------------------------------------------------------
   standHead: "Your Pro",
@@ -61,7 +72,6 @@ export const PRO = {
   lapsed: (end: string, again = true) => `Your Pro ended at ${end}.${again ? " You can start it again any week you like." : ""}`,
   offByHand: "You don't have Pro right now, because it was switched off by hand in this test world.",
   never: "This company hasn't had Pro yet.",
-  quietNone: "Nothing went quiet when it ended, because Pro's first tools aren't here yet.",
   quiet: (names: string[]) => (names.length > 3 ? `${names.length} things went quiet: everything listed under What's in Pro.` : `What went quiet: ${listed(names)}.`),
   free: "Seeing your bills, every price, the public numbers and your three rivals is always free, and so is my help.",
 
@@ -110,4 +120,25 @@ export const PRO = {
 
   // --- The row a screen shows a company without Pro (ui/pro/LockedRow.tsx) -------------------------------------------
   see: "See Pro",
+  /** In place of the months before the last closed one (ui/MonthReport.tsx), on the carrier's Money and the brokerage's. */
+  lockedMonths: "Older months live in Pro. Your last closed month always stays on this screen, for free.",
+  /** Under the dispatcher's log (ui/pro/DidLog.tsx). */
+  lockedDid: "Your dispatcher's older notes live in Pro. The latest ones always stay right here, for free.",
+  /** Under the cash line (ui/pro/CashKept.tsx), where the record goes back further than it does. */
+  lockedCash: (days: number) => `The last ${days} days are always free. Your whole cash history lives in Pro.`,
+
+  // --- The dispatcher's log with Pro (ui/pro/DidLog.tsx) ---------------------------------------------------------------
+  didShow: "Show",
+  didAll: "All trucks",
+  didTruck: (no: string | number) => `Truck ${no}`,
+
+  // --- The cash line from the record (ui/pro/CashKept.tsx) -------------------------------------------------------------
+  cashMissing: (n: number, day: string) => (n === 1 ? `${day} wasn't recorded, so the line has a gap there.` : `${n} days weren't recorded, so the line has a gap wherever one is missing.`),
+
+  // --- The last day of an included first week, said once on Money (ui/pro/TrialLast.tsx) -------------------------------
+  last: [
+    "Your included week of Pro ends tonight at midnight. From tomorrow, your dispatcher's notes show the last day, not the last fourteen.",
+    "As your company grows, your last closed month and your last 30 days of cash always stay free. Anything older lives in Pro.",
+    "Pro doesn't renew by itself, so you don't have to do anything.",
+  ] as const,
 };

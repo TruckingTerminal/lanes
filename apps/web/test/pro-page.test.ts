@@ -10,6 +10,7 @@ import { GAME_CONFIG, newWorld } from "../src/game.js";
 import { HELP_PRO } from "../src/help/pro.js";
 import { helpLine } from "../src/helplines.js";
 import { PRO_ORDER, proNow, proShown, proShut, proView, startOf } from "../src/pro/gate.js";
+import { openSchool, schoolOpen } from "../src/school/run.js";
 import { S } from "../src/state.js";
 import { LockedRow } from "../src/ui/pro/LockedRow.js";
 import { ProFold } from "../src/ui/pro/ProFold.js";
@@ -50,6 +51,7 @@ const DAY = 1440;
 /** The time left to the start of the day `days` from today, as the page says it. */
 const daysLeft = (days: number): string => leftWords((today() + days) * DAY - x.w.t, null, DAY);
 const today = () => Math.floor(x.w.t / DAY);
+const HISTORY = PRO_PARTS.find((p) => p.id === "history")!;
 
 describe("when Pro shows", () => {
   it("in a test world this page runs, with the switch on; not with it off, and not in any other world", () => {
@@ -85,19 +87,20 @@ describe("the Pro page", () => {
     ["never", null, () => PRO.never],
   ] as const;
   for (const [s, plate, line] of states) {
-    it(`${s}: what Pro is, that its first tools are on their way, where the company stands, and the price`, async () => {
+    it(`${s}: what Pro is, what is in it today, where the company stands, and the price`, async () => {
       stand(x, s);
       await withMiniDom(async (root) => {
         page(root);
         await settle();
         const t = text(root);
-        for (const l of [PRO.name, PRO.lead, PRO.fair, PRO.partsNone, PRO.late, PRO.hand, line()]) expect(t, l).toContain(l);
+        for (const l of [PRO.name, PRO.lead, PRO.fair, PRO.late, PRO.hand, line()]) expect(t, l).toContain(l);
         const plates = all(root).filter((e) => (e.getAttribute("class") ?? "").includes("pro-plate"));
         expect(plates.map((e) => e.textContent)).toEqual(plate === null ? [] : [plate]);
-        for (const p of PRO_PARTS) expect(t).not.toContain(p.name);
+        for (const p of PRO_PARTS) expect(t.includes(p.what), p.id).toBe(p.ready);
         // What is always free is said once Pro is off, and what went quiet only where it once was on.
         expect(t.includes(PRO.free)).toBe(plate === null);
-        expect(t.includes(PRO.quietNone)).toBe(plate === null && s !== "never");
+        for (const l of HISTORY.ended!) expect(t.includes(l), l).toBe(plate === null && s !== "never");
+        expect(t).not.toContain("What went quiet:");
         expect(t.includes(PRO.aside)).toBe(plate !== null);
         expect(t).toContain(usdc(proPriceUsd(x.w)));
         expect(t).toContain(PRO.fd(fdPay(feeFdFor(x.w, proPriceUsd(x.w)))));
@@ -113,7 +116,6 @@ describe("the Pro page", () => {
       await settle();
       const t = text(root);
       for (const p of some) expect(t.includes(p.what), p.id).toBe(p.ready);
-      expect(t).not.toContain(PRO.partsNone);
       expect(t).toContain("What went quiet: Your bids, round by round and The used lot's history.");
     });
   });
@@ -401,6 +403,16 @@ describe("the way in and back", () => {
     expect([S.tab, feesPageOpen(), proPageOpen()]).toEqual(["fleet", false, false]);
   });
 
+  it("the school's list, which stands over the panel, closes as the page opens", () => {
+    stand(x, "lapsed");
+    S.tab = "more";
+    openSchool();
+    expect(schoolOpen()).toBe(true);
+    openPro();
+    expect([schoolOpen(), proPageOpen()]).toEqual([false, true]);
+    putAway();
+  });
+
   it("before the first load Money is shut: the press says so and opens nothing", async () => {
     const had = x.c.firstHandBidDay;
     x.c.firstHandBidDay = null as never;
@@ -473,9 +485,9 @@ describe("the pieces later screens use", () => {
 describe("the words", () => {
   const A = ["the start of Mon Mar 30", "27 days 23 h", "1,250.55", "1,250.55"];
   const lines: [string, string][] = Object.entries(PRO).flatMap(([k, v]) =>
-    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, k === "quiet" ? PRO.quiet(["Your bids", "Trucks and people", "Lanes"]) : k === "week" ? PRO.week(28) : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string>).map(([j, s]) => [`${k}.${j}`, s] as [string, string]),
+    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, k === "quiet" ? PRO.quiet(["Your bids", "Trucks and people", "Lanes"]) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string>).map(([j, s]) => [`${k}.${j}`, s] as [string, string]),
   );
-  const parts = PRO_PARTS.flatMap((p) => [p.name, p.what]);
+  const parts = PRO_PARTS.flatMap((p) => [p.name, p.what, ...(p.ended ?? [])]);
 
   it("each explains one thing in 140 characters at most", () => {
     for (const [k, s] of lines) expect(s.length, `${k}: ${s}`).toBeLessThanOrEqual(140);
@@ -490,10 +502,11 @@ describe("the words", () => {
     }
   });
 
-  it("the list names every planned part once, none of them ready yet, and no paint, dispatcher tool or date", () => {
-    expect(PRO_PARTS.map((p) => p.id)).toEqual(["report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot", "export", "plate"]);
-    expect(PRO_PARTS.filter((p) => p.ready)).toEqual([]);
-    for (const s of parts) expect(s).not.toMatch(/paint|dispatcher|playbook|alert|soon|later|week of|20\d\d|January|February|March|April|June|July|August|September|October|November|December/i);
+  it("the list names every planned part once, the history alone ready so far, and no paint, dispatcher tool or date", () => {
+    expect(PRO_PARTS.map((p) => p.id)).toEqual(["history", "report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot", "export", "plate"]);
+    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history"]);
+    // The history holds the dispatcher's notes, which are words to read; no part offers a tool over the dispatcher.
+    for (const s of parts) expect(s.replace(/your dispatcher's (older |latest )?notes/g, "")).not.toMatch(/paint|dispatcher|playbook|alert|soon|later|week of|20\d\d|January|February|March|April|June|July|August|September|October|November|December/i);
   });
 
   it("a fee week is 28 game days, which the page calls one real week in the live world", () => {

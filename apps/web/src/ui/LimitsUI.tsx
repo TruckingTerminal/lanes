@@ -23,6 +23,8 @@ import { HAUL } from "../copy-haul.js";
 import { backhaulShown, takeLine } from "../haulwords.js";
 import { recordSent } from "./panels/Dispatcher.js";
 import { WaysOutRows } from "./WaysOut.js";
+import { proShown } from "../pro/gate.js";
+import { DidLog } from "./pro/DidLog.js";
 
 /**
  * The dispatcher inside the owner's limits (dispatcher.limits.enabled; the director's Q1, the page batch C1): the
@@ -258,10 +260,11 @@ export function regionField(): number | null | undefined {
   return el.value === "any" ? null : Number(el.value);
 }
 
-/** "What the dispatcher did": the last five lines of its log, newest first (rule 6). */
+/** "What the dispatcher did": the last five lines of its log, newest first (rule 6). Where LANES Pro shows, ui/pro/DidLog.tsx draws it. */
 export function DispatcherDid({ c }: { c: Company }): JSX.Element | null {
   const w = S.game!.w;
   if (!limitsShown(w)) return null;
+  if (proShown(w)) return <DidLog c={c} />;
   // Page batch P6, B2: a round with no bid is the engine's own entry among the lines (limitsui.ts didLines, noBidLine), in
   // place of the page's guess at draw time (P5, S4).
   const lines = didLines(w, c);

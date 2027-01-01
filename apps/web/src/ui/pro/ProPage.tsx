@@ -13,7 +13,12 @@ import { Btn, Card, Kv, Panel } from "../bits.js";
 import { confirmAct } from "../Confirm.js";
 import { Switch } from "../fields.js";
 import { ProPlate } from "./ProPlate.js";
-import { closePro, openPro, proCompany, proHere, proOpenedFrom, proPageLeft } from "./route.js";
+import { closePro, openPro, proCompany, proHere, proOpenedFrom, proPageLeft, setSchoolShut } from "./route.js";
+import { closeSchool, schoolOpen } from "../../school/run.js";
+
+setSchoolShut(() => {
+  if (schoolOpen()) closeSchool();
+});
 
 /**
  * The Pro page, an inner page of Money (Rack.tsx PANELS.money): what LANES Pro is, the parts of it that are on a screen
@@ -49,22 +54,18 @@ export function ProPage({ parts = PRO_PARTS }: { parts?: readonly ProPart[] }): 
   );
 }
 
-/** What is in Pro: the parts that are on a screen, or that the first are on their way. */
+/** What is in Pro: the parts that are on a screen. */
 function Parts({ ready }: { ready: readonly ProPart[] }): JSX.Element {
   return (
     <Card title={PRO.partsHead}>
-      {ready.length ? (
-        <ul class="pro-parts">
-          {ready.map((p) => (
-            <li key={p.id}>
-              <b>{p.name}</b>
-              <span class="small">{p.what}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p class="small">{PRO.partsNone}</p>
-      )}
+      <ul class="pro-parts">
+        {ready.map((p) => (
+          <li key={p.id}>
+            <b>{p.name}</b>
+            <span class="small">{p.what}</span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -74,7 +75,8 @@ function standLines(v: ProView, ready: readonly ProPart[]): string[] {
   const left = leftWords(v.leftMin, null, S.game!.w.cfg.time.gameMinutesPerDay);
   if (v.active) return [v.how === "test" ? PRO.byHand : v.how === "trial" ? PRO.trial(startOf(v.endsDay!), left) : PRO.paid(startOf(v.endsDay!), left)];
   if (v.how === null) return [PRO.never, PRO.free];
-  return [v.how === "test" ? PRO.offByHand : PRO.lapsed(startOf(v.endsDay!), v.shut?.say !== PRO.whyBarred), ready.length ? PRO.quiet(ready.map((p) => p.name)) : PRO.quietNone, PRO.free];
+  const named = ready.filter((p) => !p.ended).map((p) => p.name);
+  return [v.how === "test" ? PRO.offByHand : PRO.lapsed(startOf(v.endsDay!), v.shut?.say !== PRO.whyBarred), ...ready.flatMap((p) => p.ended ?? []), ...(named.length ? [PRO.quiet(named)] : []), PRO.free];
 }
 function Stands({ v, ready }: { v: ProView; ready: readonly ProPart[] }): JSX.Element {
   return (

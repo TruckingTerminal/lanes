@@ -17,6 +17,12 @@ export const proShown = (w: World): boolean => isTestWorld(w) && proOn(w);
 /** Whether the company has Pro now (a person's brokerage goes by its carrier); false where Pro doesn't show. */
 export const proNow = (w: World, c: Company | null | undefined): boolean => !!c && proShown(w) && proStatus(w, c)?.active === true;
 
+/** Whether this is the last game day of a company's included first week: Pro ends as the next day begins. */
+export function trialLastDay(w: World, c: Company | null | undefined): boolean {
+  const st = c && proShown(w) ? proStatus(w, c) : null;
+  return st?.active === true && st.kind === "trial" && st.endsDay === dayOf(w.t, w.cfg) + 1;
+}
+
 /** How a company came by its Pro: its included first week, a week paid for, or a test world's switch. */
 export type ProHow = "trial" | "paid" | "test";
 

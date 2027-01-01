@@ -1,6 +1,5 @@
 import type { Company } from "@lanes/engine";
 import { proShown } from "../../pro/gate.js";
-import { closeSchool, schoolOpen } from "../../school/run.js";
 import { bumpData, isPhone, onWorldReset, S, setTab } from "../../state.js";
 import type { Tab } from "../../tabs.js";
 import { feesOpenedFrom, feesPageLeft, feesPageOpen, feesShown, openFees } from "../FeeNotice.js";
@@ -18,8 +17,11 @@ interface From {
   row: string | null;
 }
 let from: From | null = null;
+/** The row last pressed into the page, kept until the player goes to another tab: Money is drawn afresh on the way back. */
+let trip: string | null = null;
 onWorldReset(() => {
   from = null;
+  trip = null;
 });
 
 /** The person's carrier, whose Pro is on screen (a brokerage in view goes by its carrier). */
@@ -40,6 +42,13 @@ export const proOpenedFrom = (): From => from ?? { tab: "money", fees: null, row
 /** A row's element id, by its own name. */
 export const proRowId = (row: string): string => `pro-row-${row}`;
 
+/**
+ * Closes the school's list, which stands over the panel. ProPage.tsx gives it: screens the lessons themselves stand on import
+ * this file, which therefore can't import the school.
+ */
+let shutSchool = (): void => undefined;
+export const setSchoolShut = (f: () => void): void => void (shutSchool = f);
+
 /** Opens the Pro page from the screen in view; `row`: the locked row pressed, which its Back returns to. */
 export function openPro(row: string | null = null): void {
   if (!proHere()) return;
@@ -48,9 +57,10 @@ export function openPro(row: string | null = null): void {
   setTab("money");
   // Before the first load Money is shut, and the press has said so (state.ts setTab).
   if (S.tab !== "money") return;
-  if (schoolOpen()) closeSchool();
+  shutSchool();
   feesPageLeft();
   from = at;
+  trip = row;
   if (phoneNow() && S.sheet === "strip") S.sheet = "half";
   bumpData();
   toTop();
@@ -66,25 +76,52 @@ export function closePro(): void {
   if (at.row) toRow(at.row);
 }
 
-/** The page was left by any other way (a tab). */
+/** The page is gone from the screen; a tab pressed meanwhile ends the trip with it. */
 export function proPageLeft(): void {
   from = null;
+  if (S.tab !== "money") trip = null;
 }
 
-const phoneNow = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && isPhone();
+/** Whether the player is back on Money from a trip to the Pro page through this row; `proTripOver` once that has been used. */
+export const proTripFrom = (row: string): boolean => trip === row;
+export const proTripOver = (): void => void (trip = null);
+
+export const phoneNow = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && isPhone();
 
 /** Once the next screen is drawn. */
 function drawn(f: () => void): void {
   if (typeof requestAnimationFrame !== "function" || typeof document === "undefined") return;
   requestAnimationFrame(() => requestAnimationFrame(f));
 }
-const toTop = (): void => drawn(() => document.querySelector(".panelbox")?.scrollTo?.(0, 0));
-/** The row in view again, any fold round it open. */
+/** The page from its top: the laptop scrolls its panel, the phone its sheet. */
+const toTop = (): void => drawn(() => document.querySelectorAll(".panelbox, .sheetbody").forEach((b) => b.scrollTo?.(0, 0)));
+/** How long a screen takes to come to rest: a phone's Truck tab brings a fresh pay card to its top as it opens (Rolling.tsx LandInView). */
+const REST_MS = 500;
+/** What a player moves the screen with. */
+const INPUTS = ["wheel", "touchstart", "touchmove", "pointerdown", "keydown"] as const;
+/**
+ * The row in view again, any fold round it open; and once more at rest if the screen has moved away from it by itself: not
+ * after anything the player did since, nor on another tab or for another company, and then it opens no fold.
+ */
 function toRow(row: string): void {
+  const find = (): HTMLElement | null => document.getElementById(proRowId(row));
   drawn(() => {
-    const el = document.getElementById(proRowId(row));
+    const el = find();
     if (!el) return;
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) (d as HTMLDetailsElement).open = true;
     el.scrollIntoView?.({ block: "center" });
+    const at = { tab: S.tab, game: S.game, view: S.game?.inView };
+    let touched = false;
+    const note = (): void => void (touched = true);
+    for (const k of INPUTS) document.addEventListener(k, note, { capture: true, passive: true });
+    setTimeout(() => {
+      for (const k of INPUTS) document.removeEventListener(k, note, { capture: true });
+      if (touched || S.tab !== at.tab || S.game !== at.game || S.game?.inView !== at.view) return;
+      const now = find();
+      const r = now?.getBoundingClientRect();
+      // No height: inside a fold that is shut.
+      if (!now || !r || r.height === 0 || (r.bottom > 0 && r.top < window.innerHeight)) return;
+      now.scrollIntoView?.({ block: "center" });
+    }, REST_MS);
   });
 }
