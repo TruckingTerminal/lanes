@@ -5,6 +5,10 @@
  * line explains one thing in 140 characters at most. Every figure and date comes in as an argument, from the engine or the
  * config.
  */
+import { poss } from "./copy.js";
+
+/** The days the guess covers: four weeks, or fewer where the picture is shorter. */
+const nextDays = (n: number): string => (n === 28 ? "the next four weeks" : n === 1 ? "the next day" : `the next ${n} days`);
 
 /** One part of Pro: its name and one line on what it shows. `ready`: it is on a screen, so the Pro page lists it. */
 export interface ProPart {
@@ -56,8 +60,18 @@ export const PRO_PARTS: readonly ProPart[] = [
     what: "The loads another carrier won over your bids in the last 90 game days, lane by lane. It's on that carrier's page in Intel.",
     ready: true,
   },
-  { id: "ahead", name: "Your money, further ahead", what: "The bills you can already see coming, on one longer picture, with the low point marked.", ready: false },
-  { id: "lot", name: "The used lot's history", what: "Which trucks left the lot and their last asking price, plus one search I'll watch for you.", ready: false },
+  {
+    id: "ahead",
+    name: "Your money, further ahead",
+    what: "Your books for the next 90 days, a guess at the next four weeks, and your next truck's payback and weekly cost. It's on Finance.",
+    ready: true,
+  },
+  {
+    id: "lot",
+    name: "The used lot's history",
+    what: "Trucks that left the used lot and their last price, plus a saved search that counts the trucks that match. It's on the Dealer.",
+    ready: true,
+  },
   { id: "export", name: "Your records as files", what: "Your loads, truck days, bids and cash, saved as files you can open in a spreadsheet.", ready: false },
   { id: "plate", name: "A Pro plate on Ranks", what: "A small plate next to your company's name. It doesn't change your place.", ready: false },
 ];
@@ -273,12 +287,12 @@ export const PRO = {
   /** Under the two rows, and with a dispatcher on the payroll the line after it. */
   bookedWhat: "Yours are the loads you bid on or booked by hand. The rest were booked by your standing orders.",
   bookedTeam: "A load your standing orders book is credited to your whole dispatch desk, so there's no figure for each dispatcher.",
-  /** Under the drivers, where a load of these days had two people in the truck. */
+  /** Always under the drivers: a load's row on record names its main driver alone. */
   twoSeated: "A load with two people in the truck is counted for the main driver.",
 
   // --- Who pays you, and how (ui/pro/PayersPro.tsx) --------------------------------------------------------------------
-  /** First in each of Intel's folds with the brokerage in view: Pro's figures are its carrier's. */
-  figuresOf: (name: string) => `These are ${name}'s figures.`,
+  /** First in each of Intel's folds with the brokerage in view, whose figures are its carrier's; and in Finance's, whose are its own. */
+  figuresOf: (name: string) => `These are ${poss(name)} figures.`,
   payersTitle: "Who pays you, and how",
   payersNone: "You don't have a delivered load on record yet. Once you do, you'll see here who pays you and how long they take.",
   payersEmpty: (n: number) => `No load was delivered and no invoice was paid in the last ${n} full ${n === 1 ? "day" : "days"}.`,
@@ -313,6 +327,134 @@ export const PRO = {
   colTheirs: "Their rate",
   colYours: "Your bid",
   lostLoads: (n: number) => (n === 1 ? "1 load" : `${n} loads`),
+
+  // --- Your money, further ahead (ui/pro/AheadPro.tsx), on Finance -----------------------------------------------------
+  aheadTitle: "Your money, further ahead",
+  /** `n`: the nights the picture holds: 90, or fewer before the token's launch. */
+  aheadWhat: (n: number) => `The solid line is what's already on your books for the next ${n === 1 ? "day" : `${n} days`}, each thing on the day it's due.`,
+  aheadNot: "It leaves out loads you haven't delivered yet, and what your trucks will spend on the road: fuel, driver pay, tolls and repairs.",
+  /** For a brokerage. */
+  aheadNotBroker: "It leaves out loads that haven't been delivered yet, and your surety premium, which goes out a little every day.",
+  /** The second line, once four full weeks are on record, over `n` nights: 28, or the picture's where it is shorter. Before that the day it starts, and for a brokerage where it is instead. */
+  aheadGuess: (n: number) => `The dashed line is my guess at your cash over ${nextDays(n)}, if each week goes like a typical one from your last four.`,
+  aheadGuessFrom: (day: string) => `I need four full weeks on record to guess past your books. On ${day}, a dashed line joins this one.`,
+  /** A day inside the four weeks has no record. */
+  aheadGuessGap: (day: string) => `I'm missing a day from your last four weeks, so I won't guess past your books right now. The dashed line comes back on ${day}.`,
+  aheadGuessCarrier: (name: string) => `I only make a guess for the carrier. You'll find it here with ${name} in view.`,
+  /** The guess goes down. */
+  aheadFalls: "In a typical week from your last four, more went out than you earned, so the dashed line goes down.",
+  aheadKeyBooks: "On your books",
+  aheadKeyGuess: (n: number) => `A guess at ${nextDays(n)}`,
+  aheadGuessEnd: (n: number) => `In ${n === 28 ? "four weeks" : n === 1 ? "1 day" : `${n} days`}, as a guess`,
+  aheadAbout: (fd: string) => `about ${fd} FD`,
+  /** The rows of the guess's sheet: each of the four weeks with what becomes of it, the typical one, and what it adds up to. */
+  aheadGuessRows: {
+    week: (from: string, to: string, use: "counts" | "best" | "worst") => `${from} to ${to} (${{ counts: "counts", best: "best, left out", worst: "worst, left out" }[use]})`,
+    typical: "A typical week",
+    over: (n: number) => `${n === 28 ? "Four weeks" : n === 1 ? "1 day" : `${n} days`} like that`,
+    holding: "Holding cost",
+    apart: "On days of their own, like the weekly fee",
+  },
+
+  // The next truck, in the same fold.
+  nextHead: "Your next truck",
+  nextWhich: (name: string) => `This is the truck Money counts toward: ${name}.`,
+  /** Right after it. */
+  nextWhy: "It's the cheapest one in good shape for the freight you haul, unless you picked another there.",
+  nextFrom: (day: string) => `I need four full weeks on record to work out your next truck too. Check back on ${day}.`,
+  nextNoProfit: "Your trucks didn't make a profit over the last four weeks, so I can't say how long the next one would take to pay for itself.",
+  nextNone: {
+    ordered: "Your truck is already on order, so there's nothing to work out here right now.",
+    room: "You've filled the room you have for trucks. Once you have more room, I'll work out the next one here.",
+    none: "There's no truck for sale right now, so there's nothing to work out here.",
+  },
+  payback: "Pays for itself in",
+  paybackWeeks: (n: number) => (n === 1 ? "about 1 week" : `about ${n.toLocaleString("en-US")} weeks`),
+  paybackIf: "The payback is a guess. It's how long it takes if the truck earns what your trucks earned in the last four weeks.",
+  paybackRows: { price: "Its price, with tax", profit: "Profit per truck in a week", lessor: "The lessor's share, added back" },
+  /** At the end of its sheet's how, while the owner drives and the truck would be one more. */
+  paybackHire: "If you drive now, a hired driver's pay makes the wait longer.",
+  weekBuy: "A week if you buy it",
+  weekLease: "A week if you lease one",
+  buyWhat: "Buying counts the loan payment, liability and damage insurance, upkeep and repairs.",
+  buyCashWhat: "Buying counts insurance, upkeep and repairs. There's no loan for it, so you'd pay the whole price up front.",
+  leaseWhat: "Leasing counts the lessor's share of the loads, liability insurance and upkeep.",
+  /** In place of a week's figure: the Dealer's own words (ui/panels/Dealer.tsx SHOW.needsOwned). */
+  leaseOwn: "You must own a truck first.",
+  leaseTier: "The lessor only has Workhorses, so the leased one here is a Workhorse.",
+  bothWays: "Fuel, driver pay, tolls and the yard cost about the same either way, so they aren't in either figure.",
+  /** `n`: the loan's weeks. */
+  weekRows: { loan: (n: number) => `Loan payment, the first of ${n}`, liability: "Liability insurance", cover: "Damage insurance", upkeep: (mi: string) => `Upkeep and repairs for ${mi} miles`, upkeepOnly: (mi: string) => `Upkeep for ${mi} miles`, share: "The lessor's share of the loads", least: "The lessor's weekly minimum", all: "A week" },
+  /** Under the carrier's free picture of 30 days, which takes a daily cost off. */
+  aheadVersus: "The 30-day picture above also takes off what you usually spend in a day, so the two can show different figures.",
+  aheadLaunch: (day: string) => `The picture stops there because the token launches on ${day}, and the launch resets the cash above your working capital.`,
+  /** The day before it: the picture has no day to show. */
+  aheadTomorrow: "The token launches tomorrow, so there are no days to show before it.",
+  aheadNone: "There's nothing with a date on your books in that time.",
+  aheadStopped: "The company isn't running right now, so there are no bills or invoices ahead to show.",
+  aheadNow: "Cash now",
+  aheadLow: "Lowest",
+  aheadEnd: (n: number) => `After ${n === 1 ? "1 day" : `${n} days`}`,
+  fdOn: (fd: string, when: string) => `${fd} FD, ${when}`,
+  aheadNight: (day: string) => `the night of ${day}`,
+  aheadLowNow: "right now",
+  /** The low point is under zero. */
+  aheadUnder: (day: string) => `On these dates alone, your cash would be under zero by the night of ${day}. Pay from your next loads isn't counted here.`,
+  aheadChart: (n: number, low: string, when: string) => `Your cash at the end of each of the next ${n} days, from your books. The lowest is ${low} FD, ${when}.`,
+  /** After that, where the second line is drawn. */
+  aheadChartGuess: (n: number, fd: string) => `The dashed line is a guess at ${nextDays(n)}. It ends at about ${fd} FD.`,
+  aheadToday: "Today",
+  aheadSumsHead: "What's coming in and going out",
+  aheadListHead: "Day by day",
+  aheadKind: { invoice: "Invoices", reserve: "From the Reserve", rent: "Rent on trucks you lease out", bills: "Weekly bills", holding: "Holding cost", loan: "Loan payments", fee: "Weekly fee", tax: "Fuel tax", permit: "Yearly permit", carriers: "Carrier pay you owe" },
+  /** One of them, in the list by day. */
+  aheadOne: { invoice: "Invoice", reserve: "From the Reserve", rent: "Lease rent", bills: "Weekly bills", holding: "Holding cost", loan: "Loan payment", fee: "Weekly fee", tax: "Fuel tax", permit: "Yearly permit", carriers: "Carrier pay" },
+  /** `about`: the holding cost, worked out on this picture's own cash, so the real bill can differ. */
+  aheadFd: (fd: string, comesIn: boolean, about = false) => `${about ? "about " : ""}${comesIn ? "+" : ""}${fd} FD`,
+  aheadStarts: "At midnight, the money due to you on the new day comes in first, and then the bills for the day that just ended go out.",
+  aheadPaid: "I count every invoice as paid in full on its day. If the company that owes you goes under first, you can get less.",
+  /** With the brokerage in view: its carrier pays the fee. */
+  aheadFeeBy: (name: string) => `${name} pays the weekly fee, so it isn't in here.`,
+  aheadFeeNoPrice: "Your weekly fee isn't in here, because FD has no dollar price right now.",
+  /** While some of the stake is on its way back: the day it comes can slip. */
+  aheadStake: "FD on its way out of your stake isn't in here.",
+  aheadDefaulted: "You have a loan in default. What it takes to catch up isn't in here. You'll find it under Loans on this page.",
+  /** On Finance, under its free picture. */
+  lockedAhead: "A 90-day look ahead and your next truck's payback live in Pro. Your open invoices, and when they're due, are always free on Money.",
+
+  // --- The used lot's history (ui/pro/LotPro.tsx), at the foot of the Dealer -------------------------------------------
+  lotTitle: "The used lot's history",
+  lockedLot: "The used lot's past and a saved search live in Pro. Every truck for sale now, and its price, is always free, right here.",
+  lotFind: "Your search",
+  lotFindWhat: "I keep one search for you. While the Dealer is open, the top of this section says how many trucks on the Listed floor match it.",
+  lotFindKept: "Only this browser remembers your search.",
+  /** On the fold's own row, with a search set: the trucks on the Listed floor it takes now. */
+  lotBadge: (n: number) => (n === 0 ? "No matches" : n === 1 ? "1 match" : `${n.toLocaleString("en-US")} matches`),
+  lotTier: "Truck",
+  lotTrailer: "Trailer",
+  lotPrice: "Price up to, FD",
+  lotMiles: "Miles up to",
+  lotAny: "Any",
+  lotClear: "Clear the search",
+  lotSet: "Pick what you're looking for, and the trucks that match show up here.",
+  lotMatch: (n: number) => (n === 1 ? "1 truck matches right now." : `${n} trucks match right now.`),
+  lotNoMatch: "No truck on the Listed floor matches right now.",
+  lotSee: "See it",
+  lotGoneHead: "Trucks that left the lot",
+  lotWhat: "These are trucks a lender took back, or that a company sold off while it was closing down. Other carriers' own listings aren't on record.",
+  lotAsked: "Each price is the last one it was listed at. The record doesn't say whether somebody bought the truck or it was taken down.",
+  lotNone: (n: number) => `No truck like that left the lot in the last ${n === 1 ? "1 full day" : `${n} full days`}.`,
+  colGone: "Left the lot",
+  colTypical: "Typical last price",
+  colAsk: "Last price",
+  colFirst: "First price",
+  colNow: "Price now",
+  colListed: "Listed for",
+  trucks: (n: number) => (n === 1 ? "1 truck" : `${n} trucks`),
+  days: (x: string) => `${x} ${x === "1" ? "day" : "days"}`,
+  miles: (mi: string) => `${mi} mi`,
+  leftOn: (day: string) => `left ${day}`,
+  lotUnknown: "A truck that isn't on record",
 
   // --- The dispatcher's log with Pro (ui/pro/DidLog.tsx) ---------------------------------------------------------------
   didShow: "Show",

@@ -83,6 +83,8 @@ export interface FigureCtx {
   toHub?: number;
   /** Standing (standing.ts): the market whose scorecard the figure reads (a hub's index). */
   hub?: number;
+  /** The figure's own rows, where the component worked them out with it (LANES Pro's next truck and its guess, ui/pro/AheadPro.tsx). */
+  parts?: Breakdown;
 }
 
 export interface Row {
@@ -674,6 +676,121 @@ export const PRO_EXPLAIN: Record<string, { what: string; how: string; moves: str
     how: "If several of your trucks bid on a load, I take the lowest bid that could have won. The lowest bid doesn't always win: a round also looks at the carrier's record, the empty miles to the pickup, and whether it's their home market.",
     moves: "The prices you bid by hand, and your standing orders.",
   },
+  "pro.aheadNow": {
+    what: "The company's cash right now. Everything else in this picture starts from it.",
+    how: "It's the same cash you see at the top of the screen. Your Reserve, your stake and the money you're still owed aren't in it.",
+    moves: "Every load that pays you, and every bill.",
+  },
+  "pro.aheadLow": {
+    what: "The least cash you'd have at the end of any day on the solid line, and which day that is. It shows you when things are tightest.",
+    how: "I start from your cash now and add or take off each thing on its day. Loads you haven't delivered and your trucks' costs on the road aren't in it, so the real low point can be higher or lower, or on another day.",
+    moves: "Every load that pays you before that day.",
+  },
+  "pro.aheadEnd": {
+    what: "The cash you'd have at the end of the picture if nothing happened but what's already on your books. It's the end of the solid line.",
+    how: "It's your cash now, plus everything here that comes in, minus everything that goes out. A company that keeps hauling gets paid for more loads and spends more on the road, and a truck that sits unused costs a little too, so you'll almost never land right on this.",
+    moves: "New loads, new trucks, new loans and new hires all put more dates on your books.",
+  },
+  "pro.aheadGuess": {
+    what: "My guess at the cash you'd have at the end of the dashed line, if each week goes like a typical one from your last four.",
+    how: "For each of your last four full weeks, I take the cash you kept and add the change in what you're owed. I leave out the best week and the worst one, and the average of the other two is a typical week. That way one big repair or one lucky load barely moves the line. Your open invoices, bills and loan payments are already part of weeks like that, so I don't add them again. The holding cost isn't in those weeks. It comes off at each weekly check, on the cash this line has by then. The weekly fee, a yearly permit, Reserve money on its way and lease rent go in on their own days. Today counts only for the hours it has left.",
+    moves: "Better or worse weeks, and anything new you take on, like a truck, a hire or a loan.",
+  },
+  "pro.aheadPayback": {
+    what: "How many weeks it would take this truck to earn back its price, if it earns what your trucks earned in the last four weeks. It's a guess.",
+    how: "I divide the price, with tax, by the profit one of your trucks made in a week: what the loads paid, less what it cost to run them. It's counted the same way as the profit on Staff, over the last 28 days. If the lessor took a share of those loads, I add it back, because a truck you own keeps it. Your weekly bills, loan interest and the weekly fee aren't in it, so the real wait can be longer. What the truck is still worth when you sell it isn't in it either.",
+    moves: "The price of the truck, and how well your trucks are doing now.",
+  },
+  "pro.aheadBuy": {
+    what: "About what this truck would cost you in a week if you bought it, for the costs that change with owning.",
+    how: "It's the first loan payment, if the lender would finance this truck today, plus one more truck on your liability insurance, plus damage insurance on its price, plus upkeep and the repairs to expect at the miles your trucks ran in a week. The loan payment gets a little smaller every week and then ends. The down payment and the taxes are paid once, so they aren't in it.",
+    moves: "The truck's price, age and miles, your credit, and how far your trucks run.",
+  },
+  "pro.aheadLease": {
+    what: "About what a truck from the lessor would cost you in a week, for the costs that change with leasing.",
+    how: "The lessor takes a share of what the truck's loads pay, and at least a weekly minimum, so I use whichever is more at what one of your trucks brought in. Then I add one more truck on your liability insurance, and upkeep at the miles your trucks ran. The lessor pays for the repairs. The deposit isn't in it, because you get it back when you return the truck.",
+    moves: "What your loads pay, and how far your trucks run.",
+  },
+  "pro.ahead.invoice": {
+    what: "The money you're owed for loads that are already delivered.",
+    how: "Each invoice counts in full on its due day, and lands as that day starts. Invoices you cashed early or sold to a factor aren't here, because you've already been paid for them.",
+    moves: "Each load you deliver on terms adds one. Cashing one takes it out.",
+  },
+  "pro.ahead.reserve": {
+    what: "Money you've already asked to take out of the Reserve, on its way to your cash.",
+    how: "Only a withdrawal you've made counts, on the day it lands. What's still in the Reserve isn't here.",
+    moves: "Withdrawing more from the Reserve.",
+  },
+  "pro.ahead.rent": {
+    what: "The weekly rent other carriers pay you for trucks you've leased out to them.",
+    how: "It counts each weekly payment until the lease's minimum term is over, less the settlement fee. After that the truck can come back any day, so I stop counting.",
+    moves: "Leasing out another truck, or getting one back.",
+  },
+  "pro.ahead.bills": {
+    what: "What the company pays at every weekly check: things like insurance, the yard, truck and trailer rent, and your dispatchers.",
+    how: "The first one is the coming check as it stands now. The later ones repeat the bills you have today, with a leased truck's full weekly minimum, because no new load is there to pay part of it. Money lists them one by one.",
+    moves: "Every truck, trailer, hire or building you add or let go.",
+  },
+  "pro.ahead.holding": {
+    what: "A weekly charge on cash above what you need to run the company.",
+    how: "It's worked out on the cash this picture has on the night of each weekly check. Real cash will be different once you haul and spend, so this one moves the most.",
+    moves: "Putting cash to work, or into the Reserve, makes it smaller.",
+  },
+  "pro.ahead.loan": {
+    what: "The weekly payments on your truck loans, until each one is paid off.",
+    how: "Each payment is a piece of the loan plus a week of interest, so it gets a little smaller every week. If the cash isn't there on the night of a weekly check, the payment is missed and the interest is added to what you owe. This picture doesn't show that, or a loan's stake coming back when it's paid off.",
+    moves: "Borrowing more, or paying a loan off early.",
+  },
+  "pro.ahead.fee": {
+    what: "The fee for playing, on each day it falls due.",
+    how: "The next one goes by the most trucks you've run this fee week, and the later ones by the trucks you have today. Weeks you've paid ahead come off first. The FD is at today's price, and it's here even if you chose to pay it yourself. If the cash can't cover it that night, nothing is taken and it stays due. This picture doesn't show that.",
+    moves: "How many trucks you run, and the dollar price of FD.",
+  },
+  "pro.ahead.tax": {
+    what: "The fuel tax on the fuel you've burned this month so far, due when the month closes.",
+    how: "Only fuel you've already burned counts. The more you drive before the month closes, the bigger the real bill is. Later months have no fuel on record yet, so they aren't here.",
+    moves: "Every mile your trucks run, and the hours they idle.",
+  },
+  "pro.ahead.permit": {
+    what: "The yearly permit that lets the company stay in business.",
+    how: "It's due on the last night of the game year, and it's only here when that night is inside the picture.",
+    moves: "Nothing you do. It's the same for every company of your kind.",
+  },
+  "pro.ahead.carriers": {
+    what: "What your brokerage owes carriers for loads they've already delivered for you.",
+    how: "Each one counts in full on its due day, and goes out as that day starts.",
+    moves: "Each load a carrier delivers for you adds one.",
+  },
+  "pro.lotGone": {
+    what: "How many trucks left the used lot in these days.",
+    how: "It counts trucks a lender took back, and trucks a company sold off while it was closing down. A truck counts once it's gone, whether somebody bought it or it was taken down. The trucks on the dealer's Used floor aren't in it.",
+    moves: "How many companies fall behind on their loans or close.",
+  },
+  "pro.lotTypical": {
+    what: "The price in the middle: half of these trucks were last listed for more than this, and half for less.",
+    how: "It uses each truck's last price before it left. With only a few trucks on record, one odd price can move it a lot.",
+    moves: "The age and miles of the trucks that come up, and how long they wait.",
+  },
+  "pro.lotDays": {
+    what: "How long a truck was listed before it left the lot.",
+    how: "It's the days from the day it was listed to the day it was gone. For a group of trucks, it's the average.",
+    moves: "The price it starts at, and who's shopping.",
+  },
+  "pro.lotAsk": {
+    what: "The price this truck was listed at when it left the lot.",
+    how: "If somebody bought it, this is about what they paid before tax. The record doesn't say whether anybody did, so treat it as an asking price.",
+    moves: "A price on the lot only goes down until the truck is gone.",
+  },
+  "pro.lotFirst": {
+    what: "The price this truck had when it first went on record. Next to the last price, it shows you how far it came down.",
+    how: "For a truck that was already listed when the record began, it's the price on that day, so it may have started higher.",
+    moves: "What the truck is worth, and who's selling it.",
+  },
+  "pro.lotNow": {
+    what: "What this truck is listed at right now. It's the same price you see on the Listed floor.",
+    how: "Tax and a loan's down payment aren't in it. Press See it for everything it costs to buy.",
+    moves: "A price on the lot drops as the weeks go by, and the truck is gone once somebody buys it.",
+  },
 };
 Object.assign(PENDING_EXPLAIN, PRO_EXPLAIN);
 
@@ -695,6 +812,7 @@ export function priceOff(w: World, c: Company): string[] {
 /** The breakdown for a figure, or null: another company's never has one; a key without a function has its sentences alone. */
 export function breakdown(w: World, c: Company, key: string, ctx: FigureCtx): Breakdown | null {
   if (key.endsWith(".other")) return null;
+  if (ctx.parts) return ctx.parts;
   const f = BREAKDOWNS[key];
   return f ? f(w, c, ctx) : null;
 }

@@ -3,10 +3,29 @@ import type { HelpEntry } from "../helplines.js";
 /**
  * Julia's help lines for LANES Pro: its doors in the menu and on More, the Pro page (ui/pro/ProPage.tsx), and what Pro has on
  * other screens: the fold and the row (ui/pro/ProFold.tsx, LockedRow.tsx), the log's pick of a truck, the cash line, and the
- * folds' pickers and figures (MarketsPro.tsx, BidsPro.tsx, HaulsPro.tsx, PayersPro.tsx, RivalPro.tsx). How a line is written: helplines.ts. A press
- * that pays is said plainly, with no aside; a figure comes in as the line's word.
+ * folds' pickers and figures (MarketsPro.tsx, BidsPro.tsx, HaulsPro.tsx, PayersPro.tsx, RivalPro.tsx, AheadPro.tsx,
+ * LotPro.tsx). How a line is written: helplines.ts. A press that pays is said plainly, with no aside; a figure comes in as
+ * the line's word.
  */
 export const HELP_PRO = {
+  "pro.aheadNow": "The cash the company has right now. Tap to see what isn't in it.",
+  "pro.aheadLow": "The least cash you'd have on these dates alone. Tap to see how it's worked out.",
+  "pro.aheadEnd": "What these dates alone would leave you with. Tap to see what's left out.",
+  "pro.aheadGuess": "A guess: where you'd be if each week goes like a typical one from your last four. Tap to see what goes into it.",
+  "pro.aheadPayback": "A guess at how long this truck would take to earn back its price. Tap to see the math.",
+  "pro.aheadBuy": "About what owning this truck would cost you in a week. Tap to see each part.",
+  "pro.aheadLease": "About what one from the lessor would cost you in a week. Tap to see each part.",
+  "pro.aheadIn": "Money that already has a day to come in. Tap to see what counts.",
+  "pro.aheadOut": "Money that already has a day to go out. Tap to see how it's worked out.",
+  "pro.lotPick": (what) => `Narrows your search by ${what}. This browser keeps it for next time.`,
+  "pro.lotClear": "Forgets your search, so you can start a new one.",
+  "pro.lotSee": "Puts this truck on the floor at the top of the Dealer. Nothing is bought.",
+  "pro.lotNow": "What it's listed at right now. Tap to see how a price moves.",
+  "pro.lotGone": "How many trucks left the lot in these days. Tap to see which ones are on record.",
+  "pro.lotTypical": "The last price in the middle of them all. Tap to see how it's counted.",
+  "pro.lotDays": "How long they were listed before they left. Tap to see how it's counted.",
+  "pro.lotAsk": "The last price this truck was listed at. Tap to see what it does and doesn't tell you.",
+  "pro.lotFirst": "The price it had when it first went on record. Tap to see why that helps.",
   "pro.door": "Opens the Pro page: what's in LANES Pro, what it costs, and when yours ends. You can look around for free.",
   "pro.pay": (cost: string) => `Asks you first, with the cost and the day Pro ends. If you say yes, it pays ${cost} from the company's cash for this week.`,
   "pro.hand": "Switches Pro on or off in this test world, for free. Flip it to see the game both ways.",

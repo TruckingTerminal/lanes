@@ -145,7 +145,7 @@ describe("Pro off: nothing of it on any main screen", () => {
     }, 600_000);
 
   for (const width of [1280, 375])
-    it(`with a record behind the company, Staff, Intel's front and another carrier's page, ${width} px`, async () => {
+    it(`with a record behind the company, Staff, Intel's front and another carrier's page, Finance for the carrier and the brokerage, and the Dealer, ${width} px`, async () => {
       const p = (past ??= pastWorld(7_442));
       const game = S.game;
       const intel = S.intel;
@@ -154,15 +154,16 @@ describe("Pro off: nothing of it on any main screen", () => {
         const other = p.w.companies.find((c) => c.role === "carrier" && c.id !== p.c.id)!;
         for (const s of ["paid", "lapsed"] as const) {
           stand(p, s);
-          for (const [what, screen, card] of [["staff", "staff", null], ["intel", "intel", null], ["a carrier's page", "intel", other.id]] as const) {
+          for (const [what, screen, card] of [["staff", "staff", null], ["intel", "intel", null], ["a carrier's page", "intel", other.id], ["finance", "finance", null], ["the brokerage's finance", "finance", null], ["the dealer", "market", null]] as const) {
+            (p.g as unknown as { inView: string }).inView = what === "the brokerage's finance" ? "brokerage" : "carrier";
             const view = (strip = false) => ((S.intel = { ...intel, card, back: null }), drawScreen(screen, { width, strip }));
             setSwitch(p.w, false);
             await view();
             const off = await view();
             if (card !== null) expect(off.text).toContain(other.name);
             expect(off.html, what).not.toMatch(PRO_TAG);
-            // The economy report on Intel names a tractor, the Highway Pro.
-            expect(off.text.replace(/Highway Pro/g, ""), what).not.toMatch(/\bPro\b|Trucks and people|Who pays you|Loads you lost/);
+            // The economy report on Intel names a tractor, the Highway Pro, and the Dealer sells one.
+            expect(off.text.replace(/Highway Pro/g, ""), what).not.toMatch(/\bPro\b|Trucks and people|Who pays you|Loads you lost|further ahead|lot's history/);
             setSwitch(p.w, true);
             expect((await view(true)).html, what).toBe(off.html);
             expect((await view()).html, what).toMatch(PRO_TAG);
@@ -170,6 +171,7 @@ describe("Pro off: nothing of it on any main screen", () => {
         }
       } finally {
         setSwitch(p.w, false);
+        (p.g as unknown as { inView: string }).inView = "carrier";
         S.game = game;
         S.intel = intel;
       }

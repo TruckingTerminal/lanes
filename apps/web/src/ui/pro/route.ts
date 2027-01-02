@@ -94,7 +94,7 @@ function drawn(f: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(f));
 }
 /** The page from its top: the laptop scrolls its panel, the phone its sheet. */
-const toTop = (): void => drawn(() => document.querySelectorAll(".panelbox, .sheetbody").forEach((b) => b.scrollTo?.(0, 0)));
+export const toTop = (): void => drawn(() => document.querySelectorAll(".panelbox, .sheetbody").forEach((b) => b.scrollTo?.(0, 0)));
 /** How long a screen takes to come to rest: a phone's Truck tab brings a fresh pay card to its top as it opens (Rolling.tsx LandInView). */
 const REST_MS = 500;
 /** What a player moves the screen with. */

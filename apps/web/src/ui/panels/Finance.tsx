@@ -30,6 +30,7 @@ import type { ScreenKey } from "../../help/screens.js";
 import type { TapAsk } from "../../sitsui.js";
 import { loanRowId, payOffOf, payOffRefusal, payOffWords, type PayOff } from "../../loanholdui.js";
 import { partlyCounted } from "../../server/notes.js";
+import { AheadPro } from "../pro/AheadPro.js";
 
 /** A rate per load, one decimal: "5.9%". */
 const rate1 = (x: number): string => `${(x * 100).toFixed(1)}%`;
@@ -108,6 +109,7 @@ export function Finance(): JSX.Element {
       {stateA ? <BeforeFirstTruck /> : null}
       {/* On the lessor's truck the lessor pays on delivery: nothing waits, and the first card does the month's sum. */}
       {stateA ? null : <CashAhead />}
+      <AheadPro above={!stateA} />
       <CashMoves stateA={stateA} open={setSheet} />
       <GettingPaid stateA={stateA} open={setSheet} orders={orders} />
       <Credit />

@@ -425,7 +425,7 @@ describe("trucks and people", () => {
     }
   }, 240_000);
 
-  it("in a world that plays it: a load with two people in the truck counts for the main driver, which is said while the span holds one", async () => {
+  it("in a world that plays it: a load with two people in the truck counts for the main driver, which is always said under the drivers and nowhere else", async () => {
     const { w, c, g, mate } = await playTeam(7_463);
     try {
       const look = (n: number): Promise<string> =>
@@ -443,40 +443,18 @@ describe("trucks and people", () => {
       expect(own().loads.length).toBe(rode);
       expect(own().loads.some((r) => r[R4.driver] === mate.id)).toBe(false);
       expect((await look(7)).split(PRO.twoSeated).length).toBe(2);
-      // Apart, and a week of loads later.
-      const until = (f: () => boolean, days: number): void => {
-        for (let hour = 0; !f() && hour < days * 24; hour++) g.stepHour();
-      };
-      expect(g.act({ type: "set_standing_orders", orders: [] }).ok).toBe(true);
-      until(() => g.act({ type: "assign_driver", staffId: mate.id, truckId: 0 }).ok, 10);
-      expect(mate.truckId).toBe(0);
-      expect(g.act({ type: "set_standing_orders", orders: PLAYER_DISPATCHER_ORDERS }).ok).toBe(true);
-      const apart = Math.floor(w.t / DAY);
-      until(() => Math.floor(w.t / DAY) >= apart + 9 && own().loads.some((r) => r[R4.day]! > apart + 1), 30);
-      expect(await look(7)).not.toContain(PRO.twoSeated);
-      expect(await look(30)).toContain(PRO.twoSeated);
-      // The co-driver let go, the main driver's own page still tells it, at half the profit.
-      expect(g.act({ type: "set_standing_orders", orders: [] }).ok).toBe(true);
-      let why = "";
-      until(() => ((why = ((r) => (r.ok ? "" : r.reason))(g.act({ type: "release_staff", staffId: mate.id }))), why === ""), 10);
-      expect([why, mate.companyId === c.id]).toEqual(["", false]);
-      expect(await look(30)).toContain(PRO.twoSeated);
-      // Hired again, a person's own page starts over, where the record goes on.
-      const second = w.trucksByCompany.get(c.id)!.find((t) => !t.driverId)!;
-      let back = false;
-      until(() => (back ||= g.act({ type: "offer_staff", staffId: mate.id, pay: Math.max(askOf(w, c, mate), payFloor(w, mate)) * 1.1, truckId: second.id }).ok), 3);
-      until(() => mate.truckId === second.id && mate.companyId === c.id, 5);
-      expect([mate.companyId, personLog(w, mate)?.loads ?? 0]).toEqual([c.id, 0]);
     } finally {
       S.game = x.g as never;
     }
-    // Two months of loads with nobody beside the driver: no word of it.
+    // Two months of loads with nobody beside the driver: said there too, and not by truck or by who booked.
     stand(x, "paid");
     await on("people", async (root) => {
       const f = await open(root, "people");
       await pick(f, "pro.days", 90);
-      await pick(f, "pro.by", "drivers");
-      expect(words(byId(root, "pro-fold-people")!)).not.toContain(PRO.twoSeated);
+      for (const view of ["trucks", "drivers", "dispatch"]) {
+        await pick(f, "pro.by", view);
+        expect(words(byId(root, "pro-fold-people")!).split(PRO.twoSeated).length, view).toBe(view === "drivers" ? 2 : 1);
+      }
     });
   }, 240_000);
 
@@ -939,10 +917,13 @@ describe("where they stand", () => {
 
   it("with the brokerage in view, each of Intel's folds says first whose figures they are, with something on record and with nothing; with the carrier in view neither does", async () => {
     stand(x, "paid");
-    const line = `These are ${x.c.name}'s figures.`;
     const g = x.g as unknown as { inView: string };
+    const called = x.c.name;
     try {
-      for (const full of [true, false]) {
+      // A name that ends in s too, as most carriers' do.
+      for (const [name, full] of [[called, true], [called, false], ["Mesa Logistics", true]] as const) {
+        x.c.name = name;
+        const line = `These are ${name === called ? "Mesa Lantern Freight's" : "Mesa Logistics'"} figures.`;
         own().loads = full ? [load({ payer: 0 })] : [];
         own().bids = full ? [{ day: today() - 1, v: bid({}) }] : [];
         for (const k of ["payers", "rivals"] as const) {
@@ -958,6 +939,7 @@ describe("where they stand", () => {
         }
       }
     } finally {
+      x.c.name = called;
       g.inView = "carrier";
     }
   });

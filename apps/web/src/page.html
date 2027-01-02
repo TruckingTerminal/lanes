@@ -3292,6 +3292,23 @@ table.pro-lanes td.pro-costs { flex: 1 0 100%; overflow-wrap: anywhere; }
 .pro-roundhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pro-roundbids { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .pro-roundbids p { margin: 0; overflow-wrap: anywhere; }
+/* Finance's and the Dealer's own folds (AheadPro.tsx, LotPro.tsx). */
+.pro-fold .aheadchart { cursor: default; touch-action: auto; }
+/* Its words stand as far in as the names in its rows do. */
+.pro-ahead { padding: 0 8px; }
+.pro-ahead > table.pro-figs:not(.pro-lanes) { margin: 0 -8px; }
+/* A name keeps to one line; a long figure wraps. */
+.pro-ahead > table.pro-figs:not(.pro-lanes) td:first-child { white-space: nowrap; }
+/* The guess beside the books' line: long dashes, where the books' is whole and zero's are short. */
+.pro-guess { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-dasharray: 9 6; }
+.pro-known { fill: none; stroke: var(--accent); stroke-width: 2; }
+.pro-key { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 8px; }
+.pro-key > span { display: flex; align-items: center; gap: 6px; }
+.pro-key svg { flex: none; }
+.pro-badge { margin-left: 6px; white-space: nowrap; }
+.pro-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.pro-search label { display: grid; gap: 2px; min-width: 0; }
+.pro-search select, .pro-search input { min-height: 40px; width: 100%; min-width: 0; }
 </style>
 <div id="app"></div>
 <!--APP-->

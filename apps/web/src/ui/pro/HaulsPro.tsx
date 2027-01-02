@@ -4,9 +4,8 @@ import { dispatchersOf, type Company, type World } from "@lanes/engine";
 import { PRO } from "../../copy-pro.js";
 import { cls, fdFull, pct } from "../../format.js";
 import { help } from "../../helplines.js";
-import { personLog } from "../../people.js";
 import { haulFigures, recordReach, SPANS, type HaulFigures, type Ours } from "../../pro/readers.js";
-import { R4, recorderOf, type Own } from "../../pro/recorder.js";
+import { recorderOf } from "../../pro/recorder.js";
 import { S } from "../../state.js";
 import { Fig } from "../Explain.js";
 import { ProFold } from "./ProFold.js";
@@ -52,34 +51,6 @@ function driverRow(w: World, c: Company, id: number, f: HaulFigures): Row {
 /** The most profit first; then the most loads, and the record's own order. */
 const byProfit = (a: Row, b: Row): number => b.f.profit - a.f.profit || b.f.loads - a.f.loads;
 
-/**
- * Whether a load of the full days since `from` had two people in the truck. A load's row names the main driver alone, so it
- * is told from the free pages of the people on the team now (people.ts): a person's page counts every load they rode on, and
- * half the profit of one they shared, so a day it has differently from the rows held such a load. It keeps 70 days, and a
- * load whose two people have both left can't be told.
- */
-function twoSeated(w: World, c: Company, own: Own, from: number, today: number): boolean {
-  const onDay = new Map<number, number>();
-  const main = new Map<string, { loads: number; profit: number }>();
-  for (const r of own.loads) {
-    const day = r[R4.day]!;
-    if (day < from || day >= today) continue;
-    onDay.set(day, (onDay.get(day) ?? 0) + 1);
-    const k = `${r[R4.driver]}:${day}`;
-    const x = main.get(k) ?? { loads: 0, profit: 0 };
-    main.set(k, { loads: x.loads + 1, profit: x.profit + r[R4.profit]! });
-  }
-  return (w.staffByCompany.get(c.id) ?? []).some((s) => {
-    return [...(personLog(w, s)?.days ?? [])].some(([day, p]) => {
-      // Fewer loads in the rows above than on the page: a day outside the span, or one the record missed some of.
-      if (p.loads > (onDay.get(day) ?? 0)) return false;
-      const x = main.get(`${s.id}:${day}`) ?? { loads: 0, profit: 0 };
-      // The rows hold whole FD, so they may miss the page by half of one a load.
-      return p.loads > x.loads || (p.loads === x.loads && Math.abs(p.profitFd - x.profit) > p.loads);
-    });
-  });
-}
-
 function Hauls(): JSX.Element {
   const [span, setSpan] = useState<number>(SPANS[0]);
   const [view, setView] = useState<View>("truck");
@@ -122,7 +93,7 @@ function Hauls(): JSX.Element {
           </table>
           <Pages page={at} n={rows.length} go={setPage} />
           {view === "by" ? <Booked w={w} c={c} /> : null}
-          {view === "driver" && twoSeated(w, c, own, today - span, today) ? <p class="small muted">{PRO.twoSeated}</p> : null}
+          {view === "driver" ? <p class="small muted">{PRO.twoSeated}</p> : null}
         </>
       ) : (
         <p class="small muted">{(view === "by" ? PRO.bookedNone : PRO.haulNone)(Math.min(span, reach.days))}</p>

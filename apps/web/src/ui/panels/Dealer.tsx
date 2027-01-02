@@ -21,6 +21,7 @@ import { SHUT } from "../../help/office.js";
 import { assetUsdShut } from "../../usdroom.js";
 import { youngRatesLine } from "../../hubcard.js";
 import { goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nextGoal, storeChoice, storedChoice, truckChoices, truckGoal } from "../../nexttruck.js";
+import { LotPro } from "../pro/LotPro.js";
 
 /** The showroom's own short words. */
 const SHOW = {
@@ -392,6 +393,7 @@ export function Dealer(): JSX.Element {
           );
         })}
       </details>
+      <LotPro />
     </Panel>
   );
 }

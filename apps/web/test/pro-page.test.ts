@@ -511,7 +511,7 @@ describe("the pieces later screens use", () => {
 
 describe("the words", () => {
   const A = ["the start of Mon Mar 30", "27 days 23 h", "1,250.55", "1,250.55"];
-  /** What the folds' lines take (MarketsPro.tsx, BidsPro.tsx, HaulsPro.tsx, PayersPro.tsx, RivalPro.tsx), at their longest. */
+  /** What the folds' lines take (MarketsPro.tsx, BidsPro.tsx, HaulsPro.tsx, PayersPro.tsx, RivalPro.tsx, AheadPro.tsx, LotPro.tsx), at their longest. */
   const FOLDS: Record<string, unknown[]> = {
     reach: ["Wed Mar 30", 89], daysMissing: [1, "Wed Mar 30"], cityHead: ["Dry van", "Dallas–Fort Worth"], lastDays: [90], allDays: [89], todayLoads: [99], wayUp: ["5.25", "4.25", 21], wayDown: ["4.25", "5.25", 21], wayFlat: ["4.25", "4.25", 21],
     lanesNote: [5], roundWon: [12, 30], lane: ["Dallas–Fort Worth", "Salt Lake City"], bidTruck: [112], bidAt: ["dispatcher", "12.34", "12.34"], lostRate: ["Mesa Lantern Freight", "12.34"], lostSame: ["Mesa Lantern Freight"],
@@ -519,9 +519,13 @@ describe("the words", () => {
     spanDays: [90], winShare: [12, 130, "9%"], winNone: [90], byLaneMost: [10], band: [90, 95],
     haulNone: [90], haulFrom: ["1,250,550", 1_250], idleOf: ["89.9", 90], idleOfTrucks: ["4,099.9", 4_500], costAll: ["12.34"], bookedNone: [90], figuresOf: ["Pacheco & Sons Trucking LLC"], payersEmpty: [90], paysRate: ["12.34", 1_250], takesDays: ["30.5", 1_250], lateOf: [130, 1_250, "10%"], lostFd: ["1,250,550"],
     openLeft: [1_250], spotLeft: [1_250], soldLeft: [1_250], lostNone: ["Pacheco & Sons Trucking LLC"], lostAll: ["Pacheco & Sons Trucking LLC", 1_250], lostBusyLoads: [1_250], lostMost: [20], lostLoads: [1_250],
+    aheadWhat: [90], aheadLaunch: ["Wed Mar 30"], aheadEnd: [90], fdOn: ["−1,250,550", "the night of Wed Mar 30"], aheadNight: ["Wed Mar 30"], aheadUnder: ["Wed Mar 30"], aheadChart: [90, "−1,250,550", "the night of Wed Mar 30"], aheadFd: ["1,250,550", true], aheadFeeBy: ["Pacheco & Sons Trucking LLC"],
+    aheadGuess: [28], aheadGuessFrom: ["Wed Mar 30"], aheadGuessGap: ["Wed Mar 30"], aheadGuessCarrier: ["Pacheco & Sons Trucking LLC"], aheadGuessEnd: [28], aheadAbout: ["−1,250,500"], aheadChartGuess: [28, "−1,250,500"], aheadKeyGuess: [28], "aheadGuessRows.over": [28], "aheadGuessRows.week": ["Mar 24", "Mar 30", "worst"],
+    nextWhich: ["Used Highway Pro · reefer"], nextFrom: ["Wed Mar 30"], paybackWeeks: [1_250], "weekRows.loan": [104], "weekRows.upkeep": ["12,500"], "weekRows.upkeepOnly": ["12,500"],
+    lotBadge: [1_250], lotMatch: [1_250], lotNone: [90], trucks: [1_250], days: ["89.5"], miles: ["1,250,550"], leftOn: ["Wed Mar 30"],
   };
   const lines: [string, string][] = Object.entries(PRO).flatMap(([k, v]) =>
-    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, FOLDS[k] ? (v as (...a: unknown[]) => string)(...FOLDS[k]!) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string>).map(([j, s]) => [`${k}.${j}`, s] as [string, string]),
+    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, FOLDS[k] ? (v as (...a: unknown[]) => string)(...FOLDS[k]!) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string | ((...a: unknown[]) => string)>).map(([j, s]) => [`${k}.${j}`, typeof s === "function" ? s(...FOLDS[`${k}.${j}`]!) : s] as [string, string]),
   );
   const parts = PRO_PARTS.flatMap((p) => [p.name, p.what]);
 
@@ -538,9 +542,9 @@ describe("the words", () => {
     }
   });
 
-  it("the list names every planned part once, six of them ready so far, and no paint, dispatcher tool or date", () => {
+  it("the list names every planned part once, eight of them ready so far, and no paint, dispatcher tool or date", () => {
     expect(PRO_PARTS.map((p) => p.id)).toEqual(["history", "report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot", "export", "plate"]);
-    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history", "markets", "bids", "people", "payers", "rivals"]);
+    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history", "markets", "bids", "people", "payers", "rivals", "ahead", "lot"]);
     // The history holds the dispatcher's notes, which are words to read; no part offers a tool over the dispatcher.
     for (const s of parts) expect(s.replace(/your dispatcher's (older |latest )?notes/g, "")).not.toMatch(/paint|dispatcher|playbook|alert|soon|later|week of|20\d\d|January|February|March|April|June|July|August|September|October|November|December/i);
   });

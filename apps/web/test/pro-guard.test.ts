@@ -21,7 +21,9 @@ import { DispatcherDid } from "../src/ui/LimitsUI.js";
 import { MonthReports } from "../src/ui/MonthReport.js";
 import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
 import { BidsPro } from "../src/ui/pro/BidsPro.js";
+import { AheadPro } from "../src/ui/pro/AheadPro.js";
 import { HaulsPro } from "../src/ui/pro/HaulsPro.js";
+import { LotPro } from "../src/ui/pro/LotPro.js";
 import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
 import { PayersPro } from "../src/ui/pro/PayersPro.js";
 import { RivalPro } from "../src/ui/pro/RivalPro.js";
@@ -62,10 +64,11 @@ function imports(f: string): string[] {
  * The screens that carry something of Pro today: the panel that draws the Pro page, its two doors, and the three screens
  * that are shorter without Pro (the closed months, on Money and on the brokerage's; the dispatcher's log; the cash line on
  * Money), and the four with a fold of Pro's at their foot: Rates; Loads, whose board and table each host "Your bids"; Staff;
- * and Intel, its front and another carrier's page each.
+ * and Intel, its front and another carrier's page each; then Finance, with a fold under its free 30 days of cash, and the
+ * Dealer, with one at its foot.
  * Board.tsx, Loads.tsx and Intel.tsx are hosts with lines that must stay free; the drawn layer below holds those. A round that puts a part of Pro on a screen adds it.
  */
-const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx", "ui/panels/Rates.tsx", "ui/panels/Loads.tsx", "ui/panels/Board.tsx", "ui/panels/Staff.tsx", "ui/panels/Intel.tsx"];
+const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx", "ui/panels/Rates.tsx", "ui/panels/Loads.tsx", "ui/panels/Board.tsx", "ui/panels/Staff.tsx", "ui/panels/Intel.tsx", "ui/panels/Finance.tsx", "ui/panels/Dealer.tsx"];
 
 /**
  * Never behind Pro: what it is, the files that show it (a name ending in / is a whole folder), those of them a later part of
@@ -82,7 +85,7 @@ const NEVER: { what: string; files: string[]; hosts: string[]; drawn: string[] }
   {
     what: "what a press or a cash-out costs and pays",
     files: ["ui/Confirm.tsx", "confirmspecs.ts", "cashout.ts", "saleview.ts", "ui/FdSale.tsx", "ui/panels/CashNow.tsx", "ui/ReserveCard.tsx", "ui/panels/Showroom.tsx", "ui/panels/Rolling.tsx"],
-    hosts: ["ui/panels/Money.tsx", "ui/panels/Finance.tsx"],
+    hosts: ["ui/panels/Money.tsx", "ui/panels/Finance.tsx", "ui/panels/Dealer.tsx"],
     drawn: ["confirm", "money", "finance", "market"],
   },
   { what: "the economy's public figures", files: ["ui/panels/Economy.tsx", "ui/EconomyReport.tsx", "econreport.ts", "news.ts"], hosts: ["ui/panels/Intel.tsx"], drawn: ["economy", "intel"] },
@@ -502,6 +505,59 @@ describe("drawing the Pro page and the screens shorter without it changes no wor
         });
       else await hours(null);
       expect(c.delivered).toBeGreaterThan(10);
+      return { days, opened };
+    };
+    const alone = await run(false);
+    const drawn = await run(true);
+    expect(new Set(alone.days).size).toBeGreaterThanOrEqual(3);
+    expect(drawn.days).toEqual(alone.days);
+    expect(drawn.opened).toBe(60);
+  }, 600_000);
+
+  it("two copies of a world with forty days behind it, one drawing Finance's fold and the Dealer's open every hour, each company in view in turn, a search set and a span changed each time, have the same digest at every day's end", async () => {
+    browserBits();
+    const run = async (draws: boolean) => {
+      const x = pastWorld(7_441, 40);
+      const { g, w } = x;
+      S.game = g as never;
+      stand(x, "paid");
+      const view = g as unknown as { inView: string };
+      const days: string[] = [await digest(w)];
+      let opened = 0;
+      const hours = async (root: MiniEl | null) => {
+        for (let hour = 0; hour < 60; hour++) {
+          if (root) {
+            view.inView = hour % 2 ? "brokerage" : "carrier";
+            draw(root, null);
+            draw(root, h("div", null, h(AheadPro, { above: true }), h(LotPro, null)));
+            await settle();
+            for (const d of all(root).filter((e) => e.localName === "details")) {
+              d.open = true;
+              press(d, "toggle");
+            }
+            await settle();
+            const key = (k: string) => all(root).filter((e) => e.getAttribute("data-help") === k);
+            const price = key("pro.lotPick")[2]! as MiniEl & { value: string };
+            price.value = String(20_000 + 1_000 * hour);
+            press(price, "input");
+            press(key("pro.days")[hour % 3]!);
+            await settle();
+            for (const t of [PRO.aheadListHead, PRO.lotGoneHead, PRO.lotClear]) expect(root.textContent).toContain(t);
+            opened++;
+          }
+          view.inView = "carrier";
+          g.stepHour();
+          if (w.t % 1440 === 0) days.push(await digest(w));
+        }
+      };
+      if (draws)
+        await withMiniDom(async (root) => {
+          paperCanvas();
+          (document as unknown as { body: MiniEl }).body = root;
+          S.tab = "finance";
+          await hours(root);
+        });
+      else await hours(null);
       return { days, opened };
     };
     const alone = await run(false);
