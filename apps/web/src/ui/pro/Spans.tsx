@@ -22,8 +22,8 @@ export function Spans({ span, pick, name }: { span: number; pick: (n: number) =>
 }
 
 /** The way through a list longer than a page; nothing under a short one. */
-export function Pages({ page, n, go }: { page: number; n: number; go: (page: number) => void }): JSX.Element | null {
-  const more = n > (page + 1) * LIST_PAGE;
+export function Pages({ page, n, go, size = LIST_PAGE }: { page: number; n: number; go: (page: number) => void; size?: number }): JSX.Element | null {
+  const more = n > (page + 1) * size;
   if (page === 0 && !more) return null;
   return (
     <div class="row">

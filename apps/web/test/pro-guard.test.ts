@@ -29,7 +29,9 @@ import { PayersPro } from "../src/ui/pro/PayersPro.js";
 import { RivalPro } from "../src/ui/pro/RivalPro.js";
 import { ProPage } from "../src/ui/pro/ProPage.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
-import { openPro, proPageOpen } from "../src/ui/pro/route.js";
+import { ReportDoor } from "../src/ui/pro/ReportDoor.js";
+import { ReportPage } from "../src/ui/pro/ReportPro.js";
+import { openPro, openReport, proPageOpen, reportOpen } from "../src/ui/pro/route.js";
 import { PENDING } from "../src/copy-pending.js";
 import { PRO } from "../src/copy-pro.js";
 import { browserBits, drawScreen, noTrucks, pastWorld, PRO_ON, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
@@ -255,6 +257,33 @@ describe("Intel's own lines with a record behind them", () => {
         }
       }
   }, 600_000);
+});
+
+describe("More's own lines under its two doors of Pro's", () => {
+  const was = { game: S.game, tab: S.tab };
+  afterAll(() => {
+    putAway();
+    Object.assign(S, was);
+  });
+  it("read the same with Pro on, ended, switched off by hand, never had, and where Pro isn't shown", async () => {
+    browserBits();
+    const x = pastWorld(7_449, 20);
+    S.game = x.g as never;
+    for (const width of [1280, 375]) {
+      setSwitch(x.w, false);
+      stand(x, "never");
+      await drawScreen("more", { width, strip: true });
+      const plain = await drawScreen("more", { width, strip: true });
+      for (const [s, on] of [["paid", true], ["trial", true], ["handOn", true], ["lapsed", true], ["handOff", true], ["never", true], ["lapsed", false]] as const) {
+        setSwitch(x.w, on);
+        stand(x, s);
+        expect((await drawScreen("more", { width, strip: true })).html, `${width} px, ${s}, ${on}`).toBe(plain.html);
+        const all2 = (await drawScreen("more", { width })).html;
+        const has = proNow(x.w, x.c);
+        expect([all2.includes("pro.reportDoor"), all2.includes(PRO.lockedReport)], s).toEqual([on && has, on && !has]);
+      }
+    }
+  }, 240_000);
 });
 
 describe("drawing the Pro page and the screens shorter without it changes no world", () => {
@@ -555,6 +584,56 @@ describe("drawing the Pro page and the screens shorter without it changes no wor
           paperCanvas();
           (document as unknown as { body: MiniEl }).body = root;
           S.tab = "finance";
+          await hours(root);
+        });
+      else await hours(null);
+      return { days, opened };
+    };
+    const alone = await run(false);
+    const drawn = await run(true);
+    expect(new Set(alone.days).size).toBeGreaterThanOrEqual(3);
+    expect(drawn.days).toEqual(alone.days);
+    expect(drawn.opened).toBe(60);
+  }, 600_000);
+
+  it("two copies of a world with forty days behind it, one opening Julia's letter from More every hour, newest and older, each company in view in turn, have the same digest at every day's end", async () => {
+    browserBits();
+    const run = async (draws: boolean) => {
+      const x = pastWorld(7_441, 40);
+      const { g, w } = x;
+      S.game = g as never;
+      stand(x, "paid");
+      const view = g as unknown as { inView: string };
+      const days: string[] = [await digest(w)];
+      let opened = 0;
+      const hours = async (root: MiniEl | null) => {
+        for (let hour = 0; hour < 60; hour++) {
+          if (root) {
+            view.inView = hour % 3 === 2 ? "brokerage" : "carrier";
+            S.tab = "more";
+            openReport();
+            expect(reportOpen()).toBe(true);
+            draw(root, null);
+            draw(root, h("div", null, h(ReportDoor, null), h(ReportPage, null)));
+            await settle();
+            const older = all(root).filter((e) => e.localName === "details");
+            expect(older.length).toBeGreaterThan(5);
+            const d = older[hour % older.length]!;
+            d.open = true;
+            press(d, "toggle");
+            await settle();
+            for (const t of [PRO.reportMoney, PRO.reportDue(7), PRO.reportOldNote, PRO.reportNext]) expect(root.textContent).toContain(t);
+            opened++;
+          }
+          view.inView = "carrier";
+          g.stepHour();
+          if (w.t % 1440 === 0) days.push(await digest(w));
+        }
+      };
+      if (draws)
+        await withMiniDom(async (root) => {
+          paperCanvas();
+          (document as unknown as { body: MiniEl }).body = root;
           await hours(root);
         });
       else await hours(null);

@@ -130,6 +130,7 @@ export const COVERAGE: Cover[] = [
   screen("The Pro page", "lanes-pro"),
   screen("LANES Pro's doors", "lanes-pro"),
   screen("A Pro fold and a locked row", "lanes-pro"),
+  screen("My regular report", "lanes-pro"),
   // --- Screens the guard tests don't walk yet, from the outline's coverage table -------------------------------------
   screen("The first-truck card", "your-first-truck"),
   screen("Cash now", "getting-paid"),

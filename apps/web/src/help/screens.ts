@@ -158,6 +158,12 @@ export const SCREEN_NOTES = {
     does: "See what's in it, when yours ends, and what a week costs in dollars and in FD. The button asks before it pays.",
     first: "Check when yours ends. Your first week is usually included, so there's no rush to pay.",
   },
+  report: {
+    name: "My regular report",
+    what: "This is my letter to you. I write one every four game days, about the last four days.",
+    does: "See how your money, loads and trucks did, and what's due next. Each button opens a screen and does nothing else.",
+    first: "Read the newest letter, then tap any figure you want to know more about.",
+  },
   "fees.sheet": {
     name: "A fee unpaid",
     what: "You'll hear from me here when a weekly fee isn't paid: what's on hold, what still runs, and what it costs to start again.",

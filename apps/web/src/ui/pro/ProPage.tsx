@@ -13,7 +13,7 @@ import { Btn, Card, Kv, Panel } from "../bits.js";
 import { confirmAct } from "../Confirm.js";
 import { Switch } from "../fields.js";
 import { ProPlate } from "./ProPlate.js";
-import { closePro, openPro, proCompany, proHere, proOpenedFrom, proPageLeft, setSchoolShut } from "./route.js";
+import { closePro, openPro, openReport, proCompany, proHere, proOpenedFrom, proPageLeft, reportHere, setSchoolShut } from "./route.js";
 import { closeSchool, schoolOpen } from "../../school/run.js";
 
 setSchoolShut(() => {
@@ -63,6 +63,11 @@ function Parts({ ready }: { ready: readonly ProPart[] }): JSX.Element {
           <li key={p.id}>
             <b>{p.name}</b>
             <span class="small">{p.what}</span>
+            {p.id === "report" && reportHere() ? (
+              <Btn sm class="tap40" help="pro.reportDoor" onClick={openReport}>
+                {PRO.reportOpen}
+              </Btn>
+            ) : null}
           </li>
         ))}
       </ul>

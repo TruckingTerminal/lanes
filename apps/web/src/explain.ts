@@ -761,6 +761,61 @@ export const PRO_EXPLAIN: Record<string, { what: string; how: string; moves: str
     how: "Each one counts in full on its due day, and goes out as that day starts.",
     moves: "Each load a carrier delivers for you adds one.",
   },
+  "pro.reportCash": {
+    what: "The cash the company had at the end of that day.",
+    how: "The one at the start is from the night before these four days, and the one at the end is from the last night. Your Reserve, your stake and the money you're owed aren't in them.",
+    moves: "Every load that pays you, and every bill.",
+  },
+  "pro.reportIn": {
+    what: "What the company was paid in these four days.",
+    how: "It counts pay on the day the money came, so a load you delivered weeks ago can be in it, and a load from these four days may not be yet. Fees for getting paid early and for moving money between your two companies are already taken off. Not in it: loans, trucks you sold, rent another company pays you for a truck, and money from your Reserve or your brokerage. They're under Everything else.",
+    moves: "Invoices getting paid, and loads that pay on delivery.",
+  },
+  "pro.reportOut": {
+    what: "What it cost to run the company in these four days.",
+    how: "It's fuel, driver pay, tolls, repairs, insurance and your other bills, the weekly holding cost, every loan payment, and the tax on a truck you buy. Not in it: the truck itself, the weekly fee, rent you pay another company for a truck, insurance from the players' pool, and money you move to your brokerage. They're under Everything else. Each figure is rounded, so the list can be off by 1 or 2 FD.",
+    moves: "How far your trucks run, and which weekly bills fell in these four days.",
+  },
+  "pro.reportElse": {
+    what: "The rest of what changed your cash between the two nights.",
+    how: "It's trucks you bought or sold, money you borrowed, your weekly fee, deposits, and FD you moved to or from your Reserve, your stake or your brokerage. Rent between companies for a truck is in it too, paid or received, and so is insurance from the players' pool.",
+    moves: "The big decisions, more than the daily work.",
+  },
+  "pro.reportOwed": {
+    what: "How much the money you're waiting for went up or down between the two nights. When it goes up, your cash hasn't caught up with your work yet.",
+    how: "It's your open invoices at the end, minus your open invoices at the start. If your company owed other companies money, I take that off on both nights.",
+    moves: "Each load you deliver on terms adds to it, and each invoice that gets paid takes some away.",
+  },
+  "pro.reportPaid": {
+    what: "What the loads paid, before any costs.",
+    how: "It counts loads by the day they were delivered, even if the money hasn't come yet. Pay for time at the dock, called detention, is in it. Where a lane is named, it's that one load.",
+    moves: "The lane, the season, and the price the load was won at.",
+  },
+  "pro.reportProfit": {
+    what: "What was left of the pay after the cost of hauling. It's the same Profit you see on your pay cards and in Trucks and people on Staff.",
+    how: "The costs are driver pay, fuel, tolls, upkeep, the lessor's share and the settlement fee, for the empty miles to the pickup too. Weekly bills and repairs aren't in it. The best and the weakest load are picked by this figure.",
+    moves: "What the loads pay, the empty miles before them, and the price of fuel.",
+  },
+  "pro.reportRate": {
+    what: "What this load paid for each loaded mile.",
+    how: "It's the load's pay divided by its loaded miles. Empty miles and pay for time at the dock aren't in it. Short lanes often pay more per mile than long ones.",
+    moves: "The lane, the season, and the price the load was won at.",
+  },
+  "pro.reportIdle": {
+    what: "How long this truck stood without a load in these four days, added up. I only list trucks that stood for a full day or longer.",
+    how: "I count the hours a truck was waiting, parked or without a driver, and 24 of them make a day. Days off at home and time in the shop aren't in it.",
+    moves: "Loads close to where the truck gets empty, and a driver in every seat.",
+  },
+  "pro.reportFuel": {
+    what: "About what the truck's engine burned while it stood.",
+    how: "It's those idle days times a day of idling at today's fuel price, as if the driver was waiting in the truck the whole time. It's fuel only. Per diem for the driver isn't in it, and neither are your weekly bills.",
+    moves: "The price of fuel, and how long the truck waits.",
+  },
+  "pro.reportDue": {
+    what: "What's coming in minus what's going out on these dates.",
+    how: "It's the same list you see on Finance, in Your money, further ahead. Loads you haven't delivered yet aren't in it, and neither is what your trucks will spend on the road.",
+    moves: "New loads, new hires and new loans all put more dates on your books.",
+  },
   "pro.lotGone": {
     what: "How many trucks left the used lot in these days.",
     how: "It counts trucks a lender took back, and trucks a company sold off while it was closing down. A truck counts once it's gone, whether somebody bought it or it was taken down. The trucks on the dealer's Used floor aren't in it.",

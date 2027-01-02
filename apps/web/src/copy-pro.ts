@@ -29,7 +29,12 @@ export const PRO_PARTS: readonly ProPart[] = [
     what: "Your closed months (the last 24), up to 14 days of your dispatcher's notes, truck by truck, and your cash as far back as the record goes.",
     ready: true,
   },
-  { id: "report", name: "My regular report", what: "A letter from me on your last few days: money in and out, your best and worst loads, and what's due next.", ready: false },
+  {
+    id: "report",
+    name: "My regular report",
+    what: "A letter from me every four game days: how your money, loads and trucks did, and what's due next. You can open it from More.",
+    ready: true,
+  },
   {
     id: "markets",
     name: "Markets over time",
@@ -455,6 +460,110 @@ export const PRO = {
   miles: (mi: string) => `${mi} mi`,
   leftOn: (day: string) => `left ${day}`,
   lotUnknown: "A truck that isn't on record",
+
+  // --- My regular report, Julia's letter (ui/pro/ReportPro.tsx), and its door (ReportDoor.tsx) ---------------------------
+  // Plain beside a loss, a bill or a truck that stood: her one light line (reportLight) is only for a letter with none of them.
+  reportTitle: "My regular report",
+  reportDoor: (day: string) => `Letter of ${day}`,
+  reportDoorFirst: (day: string, time: string) => `First letter ${day}, ${time}`,
+  reportDot: "a new letter",
+  reportOpen: "Read my report",
+  lockedReport: "My regular report on your last few days lives in Pro. Asking me What now? is always free.",
+  /** In place of a letter, before the first one. */
+  reportFirst: (day: string, time: string) => `Your first letter comes on ${day} at ${time}. It'll cover your company's first four days.`,
+  /** The days of every letter so far are missing from the record. */
+  reportLost: (day: string, time: string) => `The days my last letter would cover aren't on record, so there isn't one to read. The next one comes on ${day} at ${time}.`,
+
+  /** The letter's first line. `first`: the company opened in these days. */
+  reportSpan: (from: string, to: string, first: boolean) => (first ? `Here's how your company's first four days went, from ${from} to ${to}.` : `Here's how the four days from ${from} to ${to} went.`),
+  reportMissing: (n: number, day: string) => (n === 1 ? `${day} wasn't recorded, so its loads, bids and idle time aren't in here.` : `${n} of these four days weren't recorded, so their loads, bids and idle time aren't in here.`),
+
+  reportMoney: "Money in and out",
+  reportStart: "Cash at the start",
+  reportIn: "Came in",
+  reportOut: "Went out",
+  reportElse: "Everything else",
+  reportEnd: "Cash at the end",
+  /** `owes`: the company owed something too, so the change is net of it. */
+  reportOwed: (owes: boolean) => (owes ? "Owed to you, less what you owe" : "Owed to you"),
+  reportMove: (fd: string, up: boolean) => (fd === "0" ? "no change" : `${up ? "up" : "down"} ${fd} FD`),
+  /** An older letter, whose first day is past the books' day marks. */
+  reportFar: (days: number) => `I can only count everything that came in and went out for the last ${days} days, so that isn't in this letter.`,
+  reportNoFlows: "I can't say what came in and went out, because part of these four days isn't on record.",
+  /** All four days are on record, but not the night before them. */
+  reportNoNight: "I can't say what came in and went out, because the night before these days isn't on record.",
+  /** The first letter has no cash at the start and no Everything else, so nothing in it shows these. */
+  reportFirstMoney: "Your starting money and any truck you bought aren't in Came in or Went out.",
+  /** More went out than came in while the company came to be owed more: Money's goal card says it the same way. */
+  reportDown: (fd: string, up: string, owes: boolean) => `${fd} FD more went out than came in, but what you're owed${owes ? ", less what you owe," : ""} went up ${up} FD.`,
+  reportDownWhy: {
+    all: "Invoices take a few weeks to get paid, so the cash follows.",
+    most: "That covers most of it. Invoices take a few weeks to get paid.",
+  },
+
+  reportLoads: "Your loads",
+  /** `big`: the part of the cost that is clearly the biggest, with its figure. */
+  reportHauled: (n: number, paid: string, cost: string, big: string | null) =>
+    `You delivered ${n === 1 ? "1 load" : `${n} loads`}. ${n === 1 ? "It" : "They"} paid ${paid} FD and cost ${cost} FD to haul.${big === null ? "" : ` The biggest cost was ${big}.`}`,
+  reportBig: (part: string, fd: string) => `${part} (${fd} FD)`,
+  reportPart: { driver: "driver pay", fuel: "fuel", tolls: "tolls", upkeep: "upkeep", lessor: "the lessor's share", settlement: "the settlement fee" },
+  reportNoLoads: "You didn't deliver any loads in these four days.",
+  reportAll: (n: number) => (n === 2 ? "Both loads" : `All ${n} loads`),
+  reportOne: (lane: string) => `Your one load: ${lane}`,
+  reportBest: (lane: string) => `Your best load: ${lane}`,
+  reportWorst: (lane: string) => `Your weakest load: ${lane}`,
+  colPaid: "Paid",
+  colPerMile: "Per loaded mile",
+
+  reportSat: "Trucks that sat",
+  reportNoSat: "No truck sat idle for a full day or more.",
+  reportFuel: (fd: string) => `about ${fd} FD in fuel at today's price`,
+  reportSatMore: (n: number) => (n === 1 ? "And 1 more truck sat for a day or longer." : `And ${n} more trucks sat for a day or longer.`),
+  reportNoFuel: "A truck with no driver, or one that isn't on the road for you now, has no fuel figure.",
+
+  reportRounds: "Rounds you lost",
+  reportLostAt: (rounds: number, loads: number) =>
+    `In ${rounds === 1 ? "1 round" : `${rounds} rounds`}, other carriers won ${loads === 1 ? "1 load" : `${loads} loads`} you bid on and could have won.`,
+  /** The carriers that won the most of them, each with its count. */
+  reportLostTo: (who: readonly [string, number][], more: number) => {
+    const all = [...who.map(([name, n], i) => `${i === 0 ? name.slice(0, 1).toUpperCase() + name.slice(1) : name} won ${n}`), ...(more > 0 ? [`others won ${more}`] : [])];
+    return `${all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`}.`;
+  },
+  reportNoBids: "You had no bids in any round in these four days.",
+  reportNoneLost: "No other carrier won a load that you bid on and could have won.",
+
+  // Only in the newest letter.
+  reportDue: (days: number) => `Due in the next ${days} days`,
+  reportDueWhat: "These are the bills and invoices that already have a date. Your next loads aren't counted.",
+  reportDueNone: (days: number) => `Nothing on your books has a date in the next ${days} days.`,
+  reportDueSum: "All of it together",
+  /** Several of one kind on one day: "Invoices (3)". */
+  reportDueN: (kind: string, n: number) => `${kind} (${n})`,
+  reportLaunch: (day: string) => `The token launches on ${day}, so I stop the day before it.`,
+  reportDefault: "You have a loan in default. What it takes to catch up isn't in here. You'll find it on Finance, under Loans.",
+  reportNext: "What to look at next",
+  reportNoMoves: "Nothing needs you right now.",
+  /** With the brokerage in view. */
+  reportMovesCarrier: (name: string) => `Your next steps are here when ${name} is in view.`,
+  /** A truck that came free less than a day ago. */
+  reportEmpty: (no: number, place: string) => `Truck ${no} is empty in ${place}.`,
+  reportEmptyWhy: "Loads shows what it can pick up from there.",
+  /** A truck with no driver while someone on the team has no truck; no name is given in a letter. */
+  reportFree: "Somebody on your team is free to drive it.",
+  reportParked: (weeks: number) => `Its driver is waiting in it, and a driver who stays parked for ${weeks} weeks quits.`,
+  reportReady: "You have enough for your next truck.",
+  reportReadyWhy: "Money shows which truck I mean and everything it takes.",
+  reportRoom: "You've filled the room you have for trucks.",
+  reportRoomWhy: "Money shows what it takes to get more.",
+  reportLot: (n: number) => (n === 1 ? "1 truck on the used lot matches your search." : `${n} trucks on the used lot match your search.`),
+  reportLotSee: "See your search",
+
+  reportLight: "Letters like this one are my favorite kind to write.",
+  reportOldNote: "What's due and what to look at next are only in my newest letter.",
+  reportOlder: "Older letters",
+  /** `loss`: what the loads left is under zero, and `fd` how far. */
+  reportRow: (n: number, fd: string, loss: boolean) => (n === 0 ? "no loads delivered" : `${n === 1 ? "1 load" : `${n} loads`}, ${fd} FD ${loss ? "loss" : "profit"}`),
+  reportKept: (every: number, time: string, days: number) => `A new letter comes every ${every === 4 ? "four" : every} game days at ${time}. You can read them as far back as your record goes, up to ${days} game days.`,
 
   // --- The dispatcher's log with Pro (ui/pro/DidLog.tsx) ---------------------------------------------------------------
   didShow: "Show",

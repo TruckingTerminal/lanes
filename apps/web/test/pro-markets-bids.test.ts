@@ -969,8 +969,8 @@ describe("Julia's word on every figure", () => {
           expect(helpLine(e.getAttribute("data-help")!)).toBeTruthy();
         }
       });
-    // The other folds' figures are held by pro-people.test.ts and pro-ahead-lot.test.ts.
-    expect([...used, "pro.cash"].sort()).toEqual(Object.keys(PRO_EXPLAIN).filter((k) => !/^pro\.(haul|team|pay|lost|ahead|lot)/.test(k)).sort());
+    // The other folds' figures are held by pro-people.test.ts and pro-ahead-lot.test.ts, the letter's by pro-report.test.ts.
+    expect([...used, "pro.cash"].sort()).toEqual(Object.keys(PRO_EXPLAIN).filter((k) => !/^pro\.(haul|team|pay|lost|ahead|lot|report)/.test(k)).sort());
     for (const k of Object.keys(PRO_EXPLAIN)) {
       expect(PENDING_EXPLAIN[k]).toBe(PRO_EXPLAIN[k]);
       expect(k in EXPLAIN(x.w.cfg), k).toBe(false);

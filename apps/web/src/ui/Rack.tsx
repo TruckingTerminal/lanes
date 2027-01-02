@@ -46,7 +46,8 @@ import { schoolOpen } from "../school/run.js";
 import { FeeShutLine, feesPageOpen, feesShown } from "./FeeNotice.js";
 import { FeesPage } from "./panels/Fees.js";
 import { ProPage } from "./pro/ProPage.js";
-import { proPageOpen } from "./pro/route.js";
+import { ReportBack, ReportPage } from "./pro/ReportPro.js";
+import { proPageOpen, reportAside, reportOpen } from "./pro/route.js";
 import { WATCH } from "../copy-server.js";
 import { mayStart, noticeNow } from "../server/boot.js";
 import type { LiveSession } from "../shared/session.js";
@@ -55,8 +56,8 @@ import type { LiveSession } from "../shared/session.js";
 const PANELS: Record<Tab, () => JSX.Element> = {
   fleet: () => <Fleet />,
   loads: () => <Loads />,
-  // The brokerage in view has its own Money (brokerage-ux.md section 2). The Fees page and the Pro page are inner pages of it.
-  money: () => (feesPageOpen() && feesShown() ? <FeesPage /> : proPageOpen() ? <ProPage /> : kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
+  // The brokerage in view has its own Money (brokerage-ux.md section 2). The Fees page, the Pro page and Pro's letter are inner pages of it.
+  money: () => (feesPageOpen() && feesShown() ? <FeesPage /> : proPageOpen() ? <ProPage /> : reportOpen() ? <ReportPage /> : kindInView(S.game!) === "brokerage" ? <BrokerMoney /> : <Money />),
   more: () => <More />,
   iuliia: () => <IuliiaPanel />,
   guide: () => <Guide />,
@@ -188,6 +189,8 @@ export function RackBody(): JSX.Element {
   const tab: Tab = g.player && tabLocked(g.w, g.player, S.tab) ? "fleet" : S.tab;
   const watching = !g.player && !WATCHABLE.includes(tab);
   const under = !picking && navOf(tab) === "more" && tab !== "more";
+  // A screen one of the buttons in Pro's letter opened: its way back is to the letter, in place of More.
+  const aside = !picking && reportAside();
   const open = tabOpen(tab, g.w, g.player);
   // Julia on a screen's first visit in a sitting (iuliia-lines.md): its own line, or the closed-teaser line.
   useEffect(() => {
@@ -209,7 +212,7 @@ export function RackBody(): JSX.Element {
         {/* The menu system §1.3: the screen's window, above everything in its panel. */}
         <ScreenWindow tab={tab} picking={picking} />
         {/* A screen under More: its way back at the top left, under its painting (ui/Back.tsx). */}
-        {under ? <ScreenBack tab={tab} /> : null}
+        {aside ? <ReportBack /> : under ? <ScreenBack tab={tab} /> : null}
         <ReportCard key={S.reportKind} />
         {/* Batch M1 (the player's pass): while What now?'s answer is open it stands in for her step card, one Julia card
             at a time, never one over the other. */}

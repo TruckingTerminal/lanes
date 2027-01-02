@@ -19,11 +19,12 @@ import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
 import { PayersPro } from "../src/ui/pro/PayersPro.js";
 import { RivalPro } from "../src/ui/pro/RivalPro.js";
 import { ProFold } from "../src/ui/pro/ProFold.js";
-import { PAID, R3, R3_F, R4, R4_F, R6, R6_F, recorderOf } from "../src/pro/recorder.js";
+import { PAID, R3, R3_F, R4, R4_F, R5, R5_F, R6, R6_F, recorderOf } from "../src/pro/recorder.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { RackBody } from "../src/ui/Rack.js";
 import { menuRows, TopBar } from "../src/ui/TopBar.js";
-import { openPro } from "../src/ui/pro/route.js";
+import { openPro, openReport } from "../src/ui/pro/route.js";
+import { keepSearch } from "../src/pro/lotwatch.js";
 import { at, browserBits, pastWorld, proWorld, putAway, stand, type FeesWorld, type ProStand } from "./pro-world.js";
 import { byKey, guardScreens, type Screen } from "./helpguard.js";
 import { all, draw, MiniEl, paperCanvas, press, settle } from "./minidom.js";
@@ -99,6 +100,39 @@ const SCREENS: Screen[] = [
       expect(all(root).filter((e) => e.getAttribute("data-help") === "pro.door").length).toBe(2);
     },
     back: null,
+  },
+  {
+    name: "My regular report, the newest letter and an older one open, its door on More, and the way back from a screen it opened",
+    show: async (root) => {
+      const y = pastWorld(7_452, 46);
+      // A truck of another carrier's on the lot, and a search it fits.
+      const truck = y.w.trucks.find((t) => t.companyId > 0 && t.companyId !== y.c.id)!;
+      y.w.listings.push({ id: y.w.listings.length + 1, truckId: truck.id, sellerId: truck.companyId, formerOwnerId: 0, status: "open", askFd: 30_000, floorFd: 20_000, stepFd: 1_000, listedDay: 1 } as never);
+      // A truck that stood for two of its days.
+      const own = recorderOf(y.w)!.own.get(y.c.id)!;
+      for (const d of own.truckDays.slice(-4)) for (let i = 0; i < d.v.length; i += R5_F) d.v[i + R5.idle] = 24;
+      putAway();
+      paperCanvas();
+      S.game = y.g as never;
+      stand(y, "paid");
+      keepSearch(y.w, y.c, { tier: null, trailer: null, price: 1e9, miles: null });
+      (document as unknown as { body: MiniEl }).body = root;
+      S.tab = "more";
+      draw(root, h(RackBody, null));
+      await settle();
+      expect([byKey(root, "pro.reportDoor"), byKey(root, "pro.door")].every(Boolean)).toBe(true);
+      openReport();
+      draw(root, h("div", null, h(RackBody, null)));
+      await settle();
+      for (const d of all(root).filter((e) => e.localName === "details" && (e.getAttribute("class") ?? "").includes("pro-letterfold"))) {
+        d.open = true;
+        press(d, "toggle");
+      }
+      await settle();
+      expect(["pro.letter", "pro.reportMove", "pro.reportCash", "pro.reportIn", "pro.reportOut", "pro.reportOwed", "pro.reportPaid", "pro.reportProfit", "pro.reportRate", "pro.reportIdle", "pro.reportFuel", "pro.reportDue"].filter((k) => !byKey(root, k))).toEqual([]);
+    },
+    back: "back",
+    note: "report",
   },
   {
     name: "A Pro fold and a locked row",
@@ -224,7 +258,7 @@ describe("help lines: LANES Pro", () => guardScreens(SCREENS, []));
 
 describe("help lines: every control written in Pro's files names its line", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx", "MarketsPro.tsx", "BidsPro.tsx", "HaulsPro.tsx", "Spans.tsx", "LotPro.tsx"]) {
+  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx", "MarketsPro.tsx", "BidsPro.tsx", "HaulsPro.tsx", "Spans.tsx", "LotPro.tsx", "ReportPro.tsx", "ReportDoor.tsx"]) {
     it(f, () => {
       const src = readFileSync(join(here, "..", "src", "ui", "pro", f), "utf8");
       const tags = [...src.matchAll(/<(?:Btn|Switch|button|summary|input|select|textarea)\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)].map((m) => m[0]);

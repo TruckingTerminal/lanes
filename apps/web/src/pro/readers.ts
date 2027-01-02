@@ -486,7 +486,64 @@ export function loadsLostTo(own: Pick<Own, "bids">, me: number, rival: number): 
   return { loads: loads.size - busy, busy, lanes: out };
 }
 
+/** What other carriers took from the company's bids over some days: at how many rounds, how many loads, and each winner's share of them, the most first. `bids`: the company's bids then, whatever came of them. */
+export interface RoundsLost {
+  bids: number;
+  rounds: number;
+  loads: number;
+  to: { winner: number; loads: number }[];
+}
+/**
+ * The loads other carriers won at a round over a bid of the company's that could have won it (couldWin), over the days from
+ * `from` to the one before `to`: loadsLostTo's own count, for every winner at once. A load counts once, and nothing says what
+ * another company bid and lost.
+ */
+export function roundsLost(own: Pick<Own, "bids">, me: number, from: number, to: number): RoundsLost {
+  const loads = new Map<string, number>();
+  const rounds = new Set<string>();
+  let bids = 0;
+  for (const { day, v } of own.bids) {
+    if (day < from || day >= to) continue;
+    const winners = new Map<number, Set<number>>();
+    for (let i = 0; i < v.length; i += R3_F) {
+      bids++;
+      if (v[i + R3.result] !== 1) continue;
+      const round = v[i + R3.round]!;
+      winners.set(round, (winners.get(round) ?? new Set()).add(v[i + R3.truck]!));
+    }
+    for (let i = 0; i < v.length; i += R3_F) {
+      const winner = v[i + R3.winner]!;
+      const round = v[i + R3.round]!;
+      if (v[i + R3.result] === 1 || winner <= 0 || v[i + R3.winRate]! < 0 || winner === me || !couldWin(v, i, me, winners.get(round))) continue;
+      const load = v[i + R3.load]!;
+      loads.set(load > 0 ? String(load) : `${day}-${round}-${v[i + R3.o]}-${v[i + R3.d]}-${v[i + R3.eq]}-${v[i + R3.winRate]}`, winner);
+      rounds.add(`${day}-${round}`);
+    }
+  }
+  const by = new Map<number, number>();
+  for (const winner of loads.values()) by.set(winner, (by.get(winner) ?? 0) + 1);
+  return { bids, rounds: rounds.size, loads: loads.size, to: [...by].map(([winner, n]) => ({ winner, loads: n })).sort((a, b) => b.loads - a.loads || a.winner - b.winner) };
+}
+
 // --- Trucks and drivers (R4, R5) ---------------------------------------------------------------------------------------
+
+/** A delivered load on its own, from its row (R4). `gross`: what the load paid, without its `detention`; `profit` as haulFigures adds it up. */
+export interface DeliveredLoad {
+  load: number;
+  truck: number;
+  o: number;
+  d: number;
+  gross: number;
+  detention: number;
+  profit: number;
+  loadedMi: number;
+}
+/** The loads delivered from `from` to the day before `to`, the most profit first. */
+export const deliveredIn = (own: Pick<Own, "loads">, from: number, to: number): DeliveredLoad[] =>
+  own.loads
+    .filter((r) => r[R4.day]! >= from && r[R4.day]! < to)
+    .map((r) => ({ load: r[R4.load]!, truck: r[R4.truck]!, o: r[R4.o]!, d: r[R4.d]!, gross: r[R4.gross]!, detention: r[R4.detention]!, profit: r[R4.profit]!, loadedMi: r[R4.loadedMi]! }))
+    .sort((a, b) => b.profit - a.profit || a.load - b.load);
 
 export interface HaulFigures {
   loads: number;

@@ -209,6 +209,15 @@ function openGoal(g: Goal): void {
   setTab(g.tab);
 }
 
+/** The weeks of costs to keep beside a truck goal's figure, in FD: advice, never inside it (figures.ts truckNeed). */
+const holdFor = (w: World, c: Company, g: Goal): number => (g.kind === "truck" ? w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd : 0);
+/** The goal card's line for a truck the company can buy now that would leave it under that; null where it would not. */
+export function goalThin(w: World, c: Company, g: Goal): string | null {
+  const hold = holdFor(w, c, g);
+  const after = Math.max(0, w.ledger.balance(companyAccount(c.id))) - (g.ofFd - (g.need?.depositFd ?? 0));
+  return hold >= 0.5 && after < hold - 0.5 ? PENDING.soundBuyThin(fdFull(after), fdFull(hold), w.cfg.guide.gapCushionWeeks, null) : null;
+}
+
 /**
  * The goal card: the truck to aim for (the player's pick, kept on this device, or the cheapest sound one the company could
  * buy and run), its picture and price, what the company has toward it as a road with a truck on it, and the weeks left at
@@ -251,10 +260,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
   const nearer = stuck ? nearerGoal(w, c, g) : null;
   const creditShare = g.need?.downParts?.credit ?? 0;
   const credit = stuck && !nearer && g.need?.downShare !== null && g.need?.downShare !== undefined && creditShare > w.cfg.equipmentFinance.purchase.downShare[0] + 0.005 ? creditNextLine(w, c) : null;
-  // The cushion of costs: advice beside the figure, never inside it (figures.ts truckNeed).
-  const hold = g.kind === "truck" ? w.cfg.guide.gapCushionWeeks * cushion(w, c).avgWeeklyFd : 0;
-  const cashNow = Math.max(0, w.ledger.balance(companyAccount(c.id)));
-  const thin = ready && hold >= 0.5 && cashNow - (g.ofFd - (g.need?.depositFd ?? 0)) < hold - 0.5;
+  const hold = holdFor(w, c, g);
   const choose = (key: string | null, ev: Event) => {
     (ev.currentTarget as HTMLElement).closest("details")?.removeAttribute("open");
     storeChoice(scope, key);
@@ -279,9 +285,7 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
       {moved ? <p class="small goalmove">{goalMoveLine(moved)}</p> : null}
       <p class="small">
         {ready
-          ? thin
-            ? PENDING.soundBuyThin(fdFull(cashNow - (g.ofFd - (g.need?.depositFd ?? 0))), fdFull(hold), w.cfg.guide.gapCushionWeeks, null)
-            : MONEY_NOW.goalReady
+          ? (goalThin(w, c, g) ?? MONEY_NOW.goalReady)
           : !p
             ? since !== null
               ? DEVICE.paceYoung(sinceDate(since))

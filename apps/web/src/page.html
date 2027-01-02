@@ -3309,6 +3309,23 @@ table.pro-lanes td.pro-costs { flex: 1 0 100%; overflow-wrap: anywhere; }
 .pro-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
 .pro-search label { display: grid; gap: 2px; min-width: 0; }
 .pro-search select, .pro-search input { min-height: 40px; width: 100%; min-width: 0; }
+/* My regular report (ReportPro.tsx) and its door. */
+.pro-door > .pro-dot { margin-left: 0; }
+.pro-door > .pro-doorline:not(:last-child) { margin-left: auto; }
+.pro-report p { margin: 0 0 6px; }
+.pro-report h4 { margin: 12px 0 4px; }
+.pro-lettertop { align-items: flex-start; margin-bottom: 4px; }
+.pro-lettertop .stack { min-width: 0; }
+/* A name takes the room, its figure stands at the right; the line under a truck's days wraps. */
+.pro-report table.pro-figs:not(.pro-lanes) { display: table; width: 100%; }
+.pro-report table.pro-figs:not(.pro-lanes) td:last-child { text-align: right; }
+.pro-report table.pro-figs:not(.pro-lanes) .fig { text-align: right; }
+.pro-sat td:first-child { white-space: nowrap; vertical-align: top; padding-top: 12px; }
+table.pro-sat .fig { display: flex; margin-left: auto; }
+.pro-moves { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pro-moves > li { display: grid; gap: 4px; justify-items: start; }
+.pro-letters { display: grid; margin: 4px 0; }
+.pro-letterfold > summary { min-height: 40px; }
 </style>
 <div id="app"></div>
 <!--APP-->

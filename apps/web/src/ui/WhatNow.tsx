@@ -140,6 +140,9 @@ export function whatNowWords(): Words | null {
   return words(currentAction(g.w, c));
 }
 
+/** The words of any of its answers, for the company in view. */
+export const answerWords = (a: NextAction): Words => words(a);
+
 /**
  * The answer to show for one asked earlier: today's, while it's still the same answer; null once it isn't. Client batch
  * 8a item 3 (QA): the words were the asked answer's, so an "ordered" answer kept its old day count; they follow the day.

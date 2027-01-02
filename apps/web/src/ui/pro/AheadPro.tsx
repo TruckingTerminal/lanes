@@ -247,7 +247,7 @@ function nameOf(w: World, c: Company, i: AheadItem): string {
   return of ? `${PRO.aheadOne[i.kind]} · ${of}` : PRO.aheadOne[i.kind];
 }
 
-function Amount({ kind, fd, label }: { kind: AheadKind; fd: number; label: string }): JSX.Element {
+export function Amount({ kind, fd, label }: { kind: AheadKind; fd: number; label: string }): JSX.Element {
   return (
     <Fig k={`pro.ahead.${kind}`} label={label} helpKey={fd > 0 ? "pro.aheadIn" : "pro.aheadOut"}>
       <span class={cls("num", fd > 0 && "good")}>{PRO.aheadFd(fdFull(fd), fd > 0, kind === "holding")}</span>

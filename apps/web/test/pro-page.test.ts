@@ -523,6 +523,10 @@ describe("the words", () => {
     aheadGuess: [28], aheadGuessFrom: ["Wed Mar 30"], aheadGuessGap: ["Wed Mar 30"], aheadGuessCarrier: ["Pacheco & Sons Trucking LLC"], aheadGuessEnd: [28], aheadAbout: ["−1,250,500"], aheadChartGuess: [28, "−1,250,500"], aheadKeyGuess: [28], "aheadGuessRows.over": [28], "aheadGuessRows.week": ["Mar 24", "Mar 30", "worst"],
     nextWhich: ["Used Highway Pro · reefer"], nextFrom: ["Wed Mar 30"], paybackWeeks: [1_250], "weekRows.loan": [104], "weekRows.upkeep": ["12,500"], "weekRows.upkeepOnly": ["12,500"],
     lotBadge: [1_250], lotMatch: [1_250], lotNone: [90], trucks: [1_250], days: ["89.5"], miles: ["1,250,550"], leftOn: ["Wed Mar 30"],
+    reportDoor: ["Wed Mar 30"], reportDoorFirst: ["Wed Mar 30", "06:00"], reportFirst: ["Wed Mar 30", "06:00"], reportLost: ["Wed Mar 30", "06:00"], reportSpan: ["Sat Mar 26", "Wed Mar 30", true], reportMissing: [1, "Wed Mar 30"], reportOwed: [true], reportMove: ["1,250,550", false], reportFar: [40],
+    reportDown: ["1,250,550", "1,250,550", true], reportHauled: [125, "1,250,550", "1,250,550", "the settlement fee (1,250,550 FD)"], reportBig: ["the settlement fee", "1,250,550"], reportAll: [125], reportOne: ["Oklahoma City → Salt Lake City"], reportBest: ["Oklahoma City → Salt Lake City"], reportWorst: ["Oklahoma City → Salt Lake City"],
+    reportFuel: ["12,550"], reportSatMore: [125], reportLostAt: [12, 125], reportLostTo: [[["Pacheco & Sons Trucking LLC", 50], ["Mesa Lantern Freight", 40], ["Kettle Creek Haulers", 20]], 15], reportDue: [7], reportDueNone: [7], reportDueN: ["Carrier pay you owe", 125], reportLaunch: ["Wed Mar 30"], reportMovesCarrier: ["Pacheco & Sons Trucking LLC"],
+    reportEmpty: [4_500, "Oklahoma City, OK"], reportParked: [12], reportLot: [125], reportRow: [125, "1,250,550", false], reportKept: [4, "06:00", 90],
   };
   const lines: [string, string][] = Object.entries(PRO).flatMap(([k, v]) =>
     typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, FOLDS[k] ? (v as (...a: unknown[]) => string)(...FOLDS[k]!) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string | ((...a: unknown[]) => string)>).map(([j, s]) => [`${k}.${j}`, typeof s === "function" ? s(...FOLDS[`${k}.${j}`]!) : s] as [string, string]),
@@ -542,9 +546,9 @@ describe("the words", () => {
     }
   });
 
-  it("the list names every planned part once, eight of them ready so far, and no paint, dispatcher tool or date", () => {
+  it("the list names every planned part once, nine of them ready so far, and no paint, dispatcher tool or date", () => {
     expect(PRO_PARTS.map((p) => p.id)).toEqual(["history", "report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot", "export", "plate"]);
-    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history", "markets", "bids", "people", "payers", "rivals", "ahead", "lot"]);
+    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history", "report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot"]);
     // The history holds the dispatcher's notes, which are words to read; no part offers a tool over the dispatcher.
     for (const s of parts) expect(s.replace(/your dispatcher's (older |latest )?notes/g, "")).not.toMatch(/paint|dispatcher|playbook|alert|soon|later|week of|20\d\d|January|February|March|April|June|July|August|September|October|November|December/i);
   });
