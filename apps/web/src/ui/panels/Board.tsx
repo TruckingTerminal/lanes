@@ -56,6 +56,7 @@ import { isCold, satShown, satWords } from "../../leaves.js";
 import { hubWithState } from "../../limitsui.js";
 import { DISTRICT } from "../../copy-district.js";
 import { cityName, cityOfName, partIn, partShort, placeLabel } from "../../placewords.js";
+import { BidsPro } from "../pro/BidsPro.js";
 
 /**
  * The board (specs/first-ten-minutes.md, S2–S5): load cards with the profit chip, three sorts and a filter, blocked
@@ -170,6 +171,7 @@ export function Loads(): JSX.Element {
         {t && t.nextLoadId !== undefined && w.loads.get(t.nextLoadId) ? <p class="small">{busyNextLine(w, t, truckNo(t.id))}</p> : null}
         {S.boardPoster ? <PosterLoads poster={S.boardPoster} /> : null}
         {leaving ? <BookedTicket r={leaving.r} /> : null}
+        <BidsPro />
       </div>
     );
   }
@@ -371,6 +373,7 @@ export function Loads(): JSX.Element {
         </Btn>
       ) : null}
       {leaving ? <BookedTicket r={leaving.r} /> : null}
+      <BidsPro />
     </div>
   );
 }

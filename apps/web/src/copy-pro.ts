@@ -32,8 +32,20 @@ export const PRO_PARTS: readonly ProPart[] = [
     ],
   },
   { id: "report", name: "My regular report", what: "A letter from me on your last few days: money in and out, your best and worst loads, and what's due next.", ready: false },
-  { id: "markets", name: "Lanes and markets over time", what: "Rates and loads per truck over the past weeks and months, next to today's.", ready: false },
-  { id: "bids", name: "Your bids, round by round", what: "Every bid you made, the rate that won, and why.", ready: false },
+  {
+    id: "markets",
+    name: "Markets over time",
+    what: "Each city's average rate and loads per truck over the last 7, 30 and 90 game days, next to today's. It's on Rates.",
+    ready: true,
+    ended: ["Past rates and loads per truck are all in Pro. Today's are always on Rates, for free."],
+  },
+  {
+    id: "bids",
+    name: "Your bids, round by round",
+    what: "Your bids from the last 90 game days, what came of each one, and how often you win. It's at the bottom of Loads.",
+    ready: true,
+    ended: ["Your bid history is all in Pro. Seeing how your bids did at the last round is always free, on Loads and Truck."],
+  },
   { id: "people", name: "Trucks and people", what: "What each truck and each person on your team brought in and cost, mile by mile.", ready: false },
   { id: "payers", name: "Who pays you, and how", what: "Each broker's pay per mile, how long they take to pay, and how often they pay late.", ready: false },
   { id: "rivals", name: "Loads you lost, and to whom", what: "The loads another company took from your bids, lane by lane.", ready: false },
@@ -126,6 +138,85 @@ export const PRO = {
   lockedDid: "Your dispatcher's older notes live in Pro. The latest ones always stay right here, for free.",
   /** Under the cash line (ui/pro/CashKept.tsx), where the record goes back further than it does. */
   lockedCash: (days: number) => `The last ${days} days are always free. Your whole cash history lives in Pro.`,
+
+  /** At the foot of Rates (ui/pro/MarketsPro.tsx). */
+  lockedMarkets: "Past rates and loads per truck live in Pro. Today's are always right here on Rates, for free.",
+  /** At the foot of the board and of its table (ui/pro/BidsPro.tsx). */
+  lockedBids: "Your bid history lives in Pro. Seeing how your bids did at the last round is always free, on Loads and Truck.",
+
+  // --- A record's reach, in both folds (ui/pro/Reach.tsx) --------------------------------------------------------------
+  reachNone: "There are no past days on record yet. Today goes in at midnight.",
+  /** `n`: the days on record, where that is less than the longest span. */
+  reach: (day: string, n: number) => `The record starts on ${day}, so it holds ${n === 1 ? "1 day" : `${n} days`} so far.`,
+  daysMissing: (n: number, day: string) => (n === 1 ? `${day} wasn't recorded, so it's left out here.` : `${n} days weren't recorded, so they're left out here.`),
+
+  // --- Markets over time (ui/pro/MarketsPro.tsx) -----------------------------------------------------------------------
+  marketsTitle: "Markets over time",
+  city: "City",
+  cityHead: (trailer: string, city: string) => `${trailer} loads out of ${city}`,
+  colRate: "Book now",
+  colRatio: "Loads per truck",
+  today: "Today so far",
+  /** With the loads today's rate rests on: few, early in a day. */
+  todayLoads: (n: number) => `Today so far · ${n === 1 ? "1 load" : `${n} loads`}`,
+  /** In place of today's rate before the day's first loads are posted. */
+  noneYet: "None posted yet",
+  lastDays: (n: number) => `Last ${n} days`,
+  /** The record is shorter than the span: all it holds. */
+  allDays: (n: number) => (n === 1 ? "The 1 day on record" : `All ${n} days on record`),
+  nonePosted: "None posted",
+  notRecorded: "Not recorded",
+  way: { up: "Heating up", down: "Cooling off", flat: "Steady" },
+  /** After the word. `last`, `before`: loads per truck; `n`: the days on record the earlier figure holds. */
+  wayUp: (last: string, before: string, n: number) => `There were ${last} loads per truck over the last 7 days, up from ${before} over the ${n} recorded days before that.`,
+  wayDown: (last: string, before: string, n: number) => `There were ${last} loads per truck over the last 7 days, down from ${before} over the ${n} recorded days before that.`,
+  wayFlat: (last: string, before: string, n: number) => `There were ${last} loads per truck over the last 7 days, against ${before} over the ${n} recorded days before that.`,
+  wayNone: "I need about two weeks on record before I can say which way a market has been going.",
+  notForecast: "All of this has already happened. It can't tell you what comes next.",
+  lanesHead: "The best-paying lanes on the board now",
+  lanesNote: (least: number) => `The past rates are what loads went for. They count only the days when ${least} or more loads went on that lane.`,
+  laneCol: "Lane",
+  laneFew: "Too few loads went on this lane to show a past rate.",
+  spanFew: "Too few",
+
+  // --- Your bids (ui/pro/BidsPro.tsx) ----------------------------------------------------------------------------------
+  bidsTitle: "Your bids",
+  bidsNone: "None of your bids on record has been through a round yet. Once one has, you'll see here how it did.",
+  bidsKept: "These are your bids from the last 90 game days. If a load was gone before its round, the bid never ran, so it isn't here.",
+  roundWon: (won: number, n: number) => `Won ${won} of ${n}`,
+  lane: (from: string, to: string) => `${from} → ${to}`,
+  laneUnknown: "A lane that isn't on record",
+  /** A carrier whose name isn't on record: inside a sentence, and at the head of one. */
+  otherCarrier: "another carrier",
+  otherCarrierHead: "Another carrier",
+  bidTruck: (no: string | number) => `Truck ${no}`,
+  /** `who`: whose bid it was; `book`: the load's Book now, or null where it isn't on record. */
+  bidAt: (who: "you" | "dispatcher", rate: string, book: string | null) => `${who === "you" ? "You" : "Your dispatcher"} bid ${rate}/mi${book === null ? "" : `, with Book now at ${book}/mi`}.`,
+  bidWon: "Won.",
+  /** Who won a bid that lost, at what, and what put them ahead. */
+  lostRate: (who: string, rate: string) => `Lost to ${who}, who bid less: ${rate}/mi.`,
+  lostSame: (who: string) => `Lost to ${who} at the same rate. The record doesn't say what decided it.`,
+  lostRecord: (who: string, rate: string) => `Lost to ${who} at ${rate}/mi. Their record was stronger.`,
+  lostNearer: (who: string, rate: string) => `Lost to ${who} at ${rate}/mi. They had a truck closer to the pickup.`,
+  lostHome: (who: string, rate: string) => `Lost to ${who} at ${rate}/mi. The pickup was in their home market.`,
+  lostNoWhy: (who: string, rate: string) => `Lost to ${who} at ${rate}/mi. The record doesn't say why.`,
+  lostBusy: (who: string, rate: string) => `Your truck won another load that round. ${who} took this one at ${rate}/mi.`,
+  lostMine: (rate: string) => `Another of your trucks won it at ${rate}/mi.`,
+  nobodyBusy: "Your truck won another load that round. No carrier took this one.",
+  nobody: "It didn't win, and no carrier took the load at that round.",
+  older: "Show older",
+  newer: "Show newer",
+  winHead: "How often you win",
+  spanDays: (n: number) => `${n} days`,
+  winShare: (won: number, n: number, pct: string) => `${won} of ${n} · ${pct}`,
+  winNone: (n: number) => `There are no bids on record for the last ${n} full days.`,
+  winToday: "Win rates count full game days, so today's rounds join them tomorrow.",
+  byLane: "By lane",
+  byLaneMost: (n: number) => `By lane, the ${n} you bid on most`,
+  byPrice: "By price",
+  /** A band of the bid's share of Book now: its lower edge and the next one's, in whole per cent; the first has no lower edge, the last no upper. */
+  band: (lo: number, hi: number | null) => (hi === null ? "At Book now or over" : lo === 0 ? `Under ${hi}% of Book now` : `${lo}% to ${hi}% of Book now`),
+  bandNone: "Book now isn't on record",
 
   // --- The dispatcher's log with Pro (ui/pro/DidLog.tsx) ---------------------------------------------------------------
   didShow: "Show",

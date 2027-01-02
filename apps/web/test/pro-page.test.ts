@@ -51,7 +51,8 @@ const DAY = 1440;
 /** The time left to the start of the day `days` from today, as the page says it. */
 const daysLeft = (days: number): string => leftWords((today() + days) * DAY - x.w.t, null, DAY);
 const today = () => Math.floor(x.w.t / DAY);
-const HISTORY = PRO_PARTS.find((p) => p.id === "history")!;
+/** What the parts in Pro today say once it has ended. */
+const ENDED = PRO_PARTS.filter((p) => p.ready).flatMap((p) => p.ended!);
 
 describe("when Pro shows", () => {
   it("in a test world this page runs, with the switch on; not with it off, and not in any other world", () => {
@@ -99,7 +100,7 @@ describe("the Pro page", () => {
         for (const p of PRO_PARTS) expect(t.includes(p.what), p.id).toBe(p.ready);
         // What is always free is said once Pro is off, and what went quiet only where it once was on.
         expect(t.includes(PRO.free)).toBe(plate === null);
-        for (const l of HISTORY.ended!) expect(t.includes(l), l).toBe(plate === null && s !== "never");
+        for (const l of ENDED) expect(t.includes(l), l).toBe(plate === null && s !== "never");
         expect(t).not.toContain("What went quiet:");
         expect(t.includes(PRO.aside)).toBe(plate !== null);
         expect(t).toContain(usdc(proPriceUsd(x.w)));
@@ -109,14 +110,14 @@ describe("the Pro page", () => {
   }
 
   it("lists the parts marked ready and no other, and names them as quiet once Pro ends", async () => {
-    const some = PRO_PARTS.map((p) => ({ ...p, ready: p.id === "bids" || p.id === "lot" }));
+    const some = PRO_PARTS.map((p) => ({ ...p, ready: p.id === "people" || p.id === "lot" }));
     await withMiniDom(async (root) => {
       stand(x, "lapsed");
       page(root, some);
       await settle();
       const t = text(root);
       for (const p of some) expect(t.includes(p.what), p.id).toBe(p.ready);
-      expect(t).toContain("What went quiet: Your bids, round by round and The used lot's history.");
+      expect(t).toContain("What went quiet: Trucks and people and The used lot's history.");
     });
   });
 
@@ -484,8 +485,15 @@ describe("the pieces later screens use", () => {
 
 describe("the words", () => {
   const A = ["the start of Mon Mar 30", "27 days 23 h", "1,250.55", "1,250.55"];
+  /** What the two folds' lines take (MarketsPro.tsx, BidsPro.tsx), at their longest. */
+  const FOLDS: Record<string, unknown[]> = {
+    reach: ["Wed Mar 30", 89], daysMissing: [1, "Wed Mar 30"], cityHead: ["Dry van", "Dallas–Fort Worth"], lastDays: [90], allDays: [89], todayLoads: [99], wayUp: ["5.25", "4.25", 21], wayDown: ["4.25", "5.25", 21], wayFlat: ["4.25", "4.25", 21],
+    lanesNote: [5], roundWon: [12, 30], lane: ["Dallas–Fort Worth", "Salt Lake City"], bidTruck: [112], bidAt: ["dispatcher", "12.34", "12.34"], lostRate: ["Mesa Lantern Freight", "12.34"], lostSame: ["Mesa Lantern Freight"],
+    lostRecord: ["Mesa Lantern Freight", "12.34"], lostNearer: ["Mesa Lantern Freight", "12.34"], lostHome: ["Mesa Lantern Freight", "12.34"], lostNoWhy: ["Mesa Lantern Freight", "12.34"], lostBusy: ["Mesa Lantern Freight", "12.34"], lostMine: ["12.34"],
+    spanDays: [90], winShare: [12, 130, "9%"], winNone: [90], byLaneMost: [10], band: [90, 95],
+  };
   const lines: [string, string][] = Object.entries(PRO).flatMap(([k, v]) =>
-    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, k === "quiet" ? PRO.quiet(["Your bids", "Trucks and people", "Lanes"]) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string>).map(([j, s]) => [`${k}.${j}`, s] as [string, string]),
+    typeof v === "string" ? [[k, v] as [string, string]] : typeof v === "function" ? [[k, FOLDS[k] ? (v as (...a: unknown[]) => string)(...FOLDS[k]!) : k === "quiet" ? PRO.quiet(["Your bids", "Trucks and people", "Lanes"]) : k === "week" ? PRO.week(28) : k === "didTruck" ? PRO.didTruck(12) : k === "lockedCash" ? PRO.lockedCash(30) : k === "cashMissing" ? PRO.cashMissing(1, "Wed Mar 30") : k === "askCostCarrier" ? PRO.askCostCarrier("$5.00", "1,250.55", "Mesa Lantern Freight", "120,250.55") : (v as (...a: string[]) => string)(...A)] as [string, string]] : Object.entries(v as Record<string, string>).map(([j, s]) => [`${k}.${j}`, s] as [string, string]),
   );
   const parts = PRO_PARTS.flatMap((p) => [p.name, p.what, ...(p.ended ?? [])]);
 
@@ -502,9 +510,9 @@ describe("the words", () => {
     }
   });
 
-  it("the list names every planned part once, the history alone ready so far, and no paint, dispatcher tool or date", () => {
+  it("the list names every planned part once, three of them ready so far, and no paint, dispatcher tool or date", () => {
     expect(PRO_PARTS.map((p) => p.id)).toEqual(["history", "report", "markets", "bids", "people", "payers", "rivals", "ahead", "lot", "export", "plate"]);
-    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history"]);
+    expect(PRO_PARTS.filter((p) => p.ready).map((p) => p.id)).toEqual(["history", "markets", "bids"]);
     // The history holds the dispatcher's notes, which are words to read; no part offers a tool over the dispatcher.
     for (const s of parts) expect(s.replace(/your dispatcher's (older |latest )?notes/g, "")).not.toMatch(/paint|dispatcher|playbook|alert|soon|later|week of|20\d\d|January|February|March|April|June|July|August|September|October|November|December/i);
   });

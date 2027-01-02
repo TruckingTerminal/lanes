@@ -12,7 +12,7 @@ import { ProPage } from "../src/ui/pro/ProPage.js";
 import { openPro, proPageOpen } from "../src/ui/pro/route.js";
 import { LockedRow } from "../src/ui/pro/LockedRow.js";
 import { Menu } from "../src/ui/TopBar.js";
-import { browserBits, drawScreen, isPro, type PastWorld, pastWorld, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
+import { browserBits, drawScreen, isPro, noTrucks, type PastWorld, pastWorld, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
 import { all, draw, withMiniDom } from "./minidom.js";
 
 /**
@@ -107,6 +107,39 @@ describe("Pro off: nothing of it on any main screen", () => {
           for (const l of log) expect(desk.text).toContain(l.replace(/\s+/g, " ").trim());
         }
       } finally {
+        S.game = game;
+      }
+    }, 600_000);
+
+  for (const width of [1280, 375])
+    it(`with a record behind the company, Rates, and Loads as cards, with a truck to book and with none, and as its table, ${width} px`, async () => {
+      const p = (past ??= pastWorld(7_442));
+      const game = S.game;
+      try {
+        S.game = p.g as never;
+        for (const s of ["paid", "lapsed"] as const) {
+          stand(p, s);
+          const views: [string, () => Promise<{ html: string; text: string }>, () => Promise<{ html: string; text: string }>][] = [
+            ["rates", () => drawScreen("rates", { width }), () => drawScreen("rates", { width, strip: true })],
+            ["the board", () => drawScreen("loads", { width }), () => drawScreen("loads", { width, strip: true })],
+            ["the board with no truck", () => noTrucks(p, () => drawScreen("loads", { width })), () => noTrucks(p, () => drawScreen("loads", { width, strip: true }))],
+          ];
+          // A phone has no table.
+          if (width === 1280) views.push(["the table", () => drawScreen("loads", { width, table: true }), () => drawScreen("loads", { width, table: true, strip: true })]);
+          for (const [what, plain, bare] of views) {
+            setSwitch(p.w, false);
+            await plain();
+            const off = await plain();
+            expect(off.html, what).not.toMatch(PRO_TAG);
+            expect(off.text, what).not.toMatch(/\bPro\b|Markets over time|Your bids/);
+            setSwitch(p.w, true);
+            expect((await bare()).html, what).toBe(off.html);
+            // And with it on there is something of Pro's to take out.
+            expect((await plain()).html, what).toMatch(PRO_TAG);
+          }
+        }
+      } finally {
+        setSwitch(p.w, false);
         S.game = game;
       }
     }, 600_000);

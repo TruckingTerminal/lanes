@@ -135,7 +135,10 @@ describe("the recorder in a test world (pro/recorder.ts)", () => {
     const trucks = haulFigures(o, today, 30, "truck");
     expect([...trucks.values()].reduce((s, x) => s + x.loads, 0)).toBe(c.delivered);
     // A span ends with the day before `today`: today's own bids count with the span that ends tomorrow.
-    expect(winRates(o, today + 1, 30).all.bids).toBe(bids.length);
+    // The ones that could win count: not a bid whose truck won another load at the round, nor one on a load the company's own truck won.
+    const could = bids.filter((b) => b[R3.result] === 1 || (b[R3.winner] !== c.id && !bids.some((a) => a[R3.result] === 1 && a[R3.round] === b[R3.round] && a[R3.truck] === b[R3.truck])));
+    expect(could.length).toBeGreaterThan(0);
+    expect(winRates(o, c.id, today + 1, 30).all.bids).toBe(could.length);
   }, 240_000);
 
   // A copy opens on the page's own config (testcuts.ts startFor, newWorld's default): here a world of the game's companies.

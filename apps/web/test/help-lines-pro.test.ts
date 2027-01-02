@@ -11,7 +11,10 @@ import { ConfirmSheet } from "../src/ui/Confirm.js";
 import { LockedRow } from "../src/ui/pro/LockedRow.js";
 import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
 import { DidLog } from "../src/ui/pro/DidLog.js";
+import { BIDS_PAGE, BidsPro } from "../src/ui/pro/BidsPro.js";
+import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
 import { ProFold } from "../src/ui/pro/ProFold.js";
+import { R3, R3_F, recorderOf } from "../src/pro/recorder.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { RackBody } from "../src/ui/Rack.js";
 import { menuRows, TopBar } from "../src/ui/TopBar.js";
@@ -35,6 +38,9 @@ afterAll(() => {
   putAway();
   Object.assign(S, was);
 });
+
+/** The company's record as the recorder has it, or an empty one. */
+const blankOwn = (): object => recorderOf(x.w)?.own.get(x.c.id) ?? { bids: [], loads: [], loadMonths: [], waiting: [], truckDays: [], truckWeeks: [], cash: [] };
 
 /** A short log by hand, about two trucks. */
 function twoTrucksLog({ w, c }: FeesWorld): void {
@@ -106,13 +112,35 @@ const SCREENS: Screen[] = [
     },
     back: null,
   },
+  {
+    name: "Rates' fold of past rates and the fold of your bids, open",
+    show: async (root) => {
+      await page("paid")(root);
+      // Two pages of bids by hand, about two cleared rounds.
+      const row = (round: number): number[] => Object.assign(new Array<number>(R3_F).fill(0), { [R3.round]: round, [R3.truck]: 1, [R3.d]: 1, [R3.rate]: 200, [R3.winRate]: -1, [R3.why]: -1, [R3.bookNow]: 250 });
+      const day = Math.floor(x.w.t / 1440) - 1;
+      const own = { ...blankOwn(), bids: [{ day, v: [1, 2].flatMap((r) => Array.from({ length: BIDS_PAGE }, () => row(r))).flat() }] };
+      recorderOf(x.w)!.own.set(x.c.id, own as never);
+      draw(root, h("div", null, h(MarketsPro, { eq: "van", lanes: [], ratio: String }), h(BidsPro, null)));
+      await settle();
+      for (const d of all(root).filter((e) => e.localName === "details")) {
+        d.open = true;
+        press(d, "toggle");
+      }
+      await settle();
+      press(byKey(root, "pro.older"));
+      await settle();
+      expect(["pro.city", "pro.ratio", "pro.round", "pro.newer", "pro.span", "pro.win"].filter((k) => !byKey(root, k))).toEqual([]);
+    },
+    back: null,
+  },
 ];
 
 describe("help lines: LANES Pro", () => guardScreens(SCREENS, []));
 
 describe("help lines: every control written in Pro's files names its line", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx"]) {
+  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx", "MarketsPro.tsx", "BidsPro.tsx"]) {
     it(f, () => {
       const src = readFileSync(join(here, "..", "src", "ui", "pro", f), "utf8");
       const tags = [...src.matchAll(/<(?:Btn|Switch|button|summary|input|select|textarea)\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)].map((m) => m[0]);

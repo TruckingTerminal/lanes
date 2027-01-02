@@ -29,7 +29,7 @@ export function CashKept({ v, bal }: { v: CashSpan; bal: number }): JSX.Element 
   return (
     <>
       {v.days > 1 ? <span class="label">{MONEY.cashDays(v.days)}</span> : null}
-      <Fig k="money.trend" label={MONEY.cash} helpKey="pro.cash">
+      <Fig k="pro.cash" label={MONEY.cash} helpKey="pro.cash">
         <Line v={v} bal={bal} />
       </Fig>
       {v.missing.length ? <p class="small muted">{PRO.cashMissing(v.missing.length, weekdayDate(v.missing[0]!))}</p> : null}

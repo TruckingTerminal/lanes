@@ -27,6 +27,7 @@ import { HaulMark } from "../HaulMark.js";
 import { Portrait } from "../Loop.js";
 import { handBidTap, nextBookTap } from "../../sitsui.js";
 import { TwoTap } from "../SitsUI.js";
+import { BidsPro } from "../pro/BidsPro.js";
 
 /**
  * The load board as a table, laid out like DAT One (the laptop's "Table" toggle on the board, ui/panels/Board.tsx):
@@ -142,6 +143,7 @@ export function LoadsTable(): JSX.Element {
         {search}
         <p class="muted">You don't have any idle trucks right now. Loads show up here when a truck is free at a hub.</p>
         {S.selHub !== null ? <HubLoadsTable hub={S.selHub} /> : null}
+        <BidsPro />
       </Panel>
     );
   }
@@ -229,6 +231,7 @@ export function LoadsTable(): JSX.Element {
       )}
       {/* board.refuseOverCeiling (live): a bid over the ceiling is refused, so the line follows the switch (client batch 4). */}
       <p class="muted small">{w.cfg.board.refuseOverCeiling ? PENDING.tableHowRefused : "Book now, and the load is yours right away. Or place a bid and wait for the round. The poster takes the best bid under its ceiling, based on price, on-time record and empty miles. A bid above the ceiling wins only if nobody bid under it. You get one bid per truck per round, and yours replaces your dispatcher's."}</p>
+      <BidsPro />
     </Panel>
   );
 }

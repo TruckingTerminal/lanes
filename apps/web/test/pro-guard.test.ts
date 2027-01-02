@@ -12,6 +12,7 @@ import { cutExtras } from "../src/cuts.js";
 import { PLAYER_DISPATCHER_ORDERS, TestGame } from "../src/game.js";
 import { hearRecords } from "../src/hear.js";
 import { didLog } from "../src/limitsui.js";
+import { lastRound, roundLine } from "../src/roundresult.js";
 import { proNow } from "../src/pro/gate.js";
 import { recorderOf } from "../src/pro/recorder.js";
 import { S } from "../src/state.js";
@@ -19,12 +20,14 @@ import { ConfirmSheet } from "../src/ui/Confirm.js";
 import { DispatcherDid } from "../src/ui/LimitsUI.js";
 import { MonthReports } from "../src/ui/MonthReport.js";
 import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
+import { BidsPro } from "../src/ui/pro/BidsPro.js";
+import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
 import { ProPage } from "../src/ui/pro/ProPage.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { openPro, proPageOpen } from "../src/ui/pro/route.js";
 import { PENDING } from "../src/copy-pending.js";
 import { PRO } from "../src/copy-pro.js";
-import { browserBits, drawScreen, pastWorld, PRO_ON, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
+import { browserBits, drawScreen, noTrucks, pastWorld, PRO_ON, proWorld, putAway, sameCashDays, SCREENS, setSwitch, stand, type FeesWorld } from "./pro-world.js";
 import { all, draw, MiniEl, paperCanvas, press, settle, withMiniDom } from "./minidom.js";
 
 /**
@@ -55,9 +58,10 @@ function imports(f: string): string[] {
 /**
  * The screens that carry something of Pro today: the panel that draws the Pro page, its two doors, and the three screens
  * that are shorter without Pro (the closed months, on Money and on the brokerage's; the dispatcher's log; the cash line on
- * Money). A round that puts a part of Pro on a screen adds it.
+ * Money), and the two with a fold of Pro's at their foot: Rates, and Loads, whose board and table each host "Your bids".
+ * Board.tsx and Loads.tsx are hosts with lines that must stay free; the drawn layer below holds those. A round that puts a part of Pro on a screen adds it.
  */
-const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx"];
+const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx", "ui/panels/Rates.tsx", "ui/panels/Loads.tsx", "ui/panels/Board.tsx"];
 
 /**
  * Never behind Pro: what it is, the files that show it (a name ending in / is a whole folder), those of them a later part of
@@ -79,7 +83,7 @@ const NEVER: { what: string; files: string[]; hosts: string[]; drawn: string[] }
   },
   { what: "the economy's public figures", files: ["ui/panels/Economy.tsx", "ui/EconomyReport.tsx", "econreport.ts", "news.ts"], hosts: ["ui/panels/Intel.tsx"], drawn: ["economy", "intel"] },
   { what: "the three rivals and the week's race", files: ["rivals.ts", "copy-rivals.ts", "ranks.ts"], hosts: ["ui/panels/Intel.tsx", "ui/panels/Ranks.tsx"], drawn: ["intel", "ranks"] },
-  { what: "who beat you last round", files: ["roundresult.ts", "bidresults.ts", "ui/RoundLine.tsx", "copy-round.ts", "board.ts", "ui/panels/Board.tsx"], hosts: [], drawn: ["loads"] },
+  { what: "who beat you last round", files: ["roundresult.ts", "bidresults.ts", "ui/RoundLine.tsx", "copy-round.ts", "board.ts", "ui/panels/Board.tsx"], hosts: ["ui/panels/Board.tsx"], drawn: ["loads", "fleet"] },
   { what: "where a load leaves you, in plain words", files: ["leaves.ts", "copy-leaves.ts", "haulwords.ts", "ui/HaulMark.tsx", "ui/panels/Board.tsx", "ui/CityPane.tsx"], hosts: ["ui/panels/Loads.tsx"], drawn: ["loads", "city"] },
 ];
 const inList = (f: string, list: string[]): boolean => list.some((x) => (x.endsWith("/") ? f.startsWith(x) : f === x));
@@ -166,6 +170,50 @@ describe("what stays free reads the same with Pro, without it and with it off", 
       }
     });
   }
+});
+
+describe("the board's and the table's own lines with a round behind them", () => {
+  const was = { game: S.game, tab: S.tab };
+  afterAll(() => {
+    S.result = null;
+    putAway();
+    Object.assign(S, was);
+  });
+  it("who beat you last round, the dispatcher's round line, and where a load leaves you read the same with Pro on, ended, switched off by hand, and where Pro isn't shown", async () => {
+    browserBits();
+    const x = pastWorld(7_449, 20);
+    S.game = x.g as never;
+    sameCashDays(x);
+    // The window after a round the dispatcher bid in, with a truck still to book.
+    const idle = (): boolean => x.w.trucksByCompany.get(x.c.id)!.some((t) => t.status === "idle" && t.driverId);
+    for (let hour = 0; hour < 24 * 60 && !(lastRound(x.w, x.c) && idle()); hour++) x.g.stepHour();
+    const r = lastRound(x.w, x.c)!;
+    const rival = x.w.companies.find((c) => c.id !== x.c.id && c.name)!;
+    S.result = { won: false, from: "Dallas", to: "Memphis", rate: 2.5, winning: 2.41, be: 1.9, total: 0, seen: false, winnerId: rival.id, loadId: 1 } as never;
+    const states = [["paid", true], ["trial", true], ["handOn", true], ["lapsed", true], ["handOff", true], ["never", true], ["lapsed", false]] as const;
+    for (const width of [1280, 375])
+      for (const [what, screen, table, none] of [["board", "loads", false, false], ["board, no truck", "loads", false, true], ["table", "loads", true, false], ["truck", "fleet", false, false], ["rates", "rates", false, false]] as const) {
+        if (table && width === 375) continue;
+        const say = (strip: boolean) => {
+          const f = () => drawScreen(screen, { width, table, strip });
+          return none ? noTrucks(x, f) : f();
+        };
+        setSwitch(x.w, false);
+        stand(x, "never");
+        await say(false);
+        const plain = await say(false);
+        if (what.startsWith("board")) expect(plain.text, what).toContain(rival.name);
+        if (what === "board" || what === "table") expect(plain.html, what).toMatch(/haulmark|leavescold/);
+        // The Truck screen's log is shorter without Pro, as it was before; its round line is the same.
+        const held = (html: string): string => (what === "truck" ? /class="small displast">(.*?)<\/(?:div|p|button)>/.exec(html)![1]! : html);
+        if (what === "truck") expect(held(plain.html).replace(/<[^>]*>/g, "").replace(/\s+/g, "")).toContain(roundLine(x.w, r, false).replace(/\s+/g, ""));
+        for (const [s, on] of states) {
+          setSwitch(x.w, on);
+          stand(x, s);
+          expect(held((await say(true)).html), `${what}, ${width} px, ${s}, ${on}`).toBe(held(plain.html));
+        }
+      }
+  }, 600_000);
 });
 
 describe("drawing the Pro page and the screens shorter without it changes no world", () => {
@@ -309,6 +357,66 @@ describe("drawing the Pro page and the screens shorter without it changes no wor
     expect(new Set(alone.days).size).toBe(3);
     expect(drawn.days).toEqual(alone.days);
     expect(drawn.seen).toEqual({ active: 18, ended: 24 });
+  }, 600_000);
+
+  it("two copies of a world with forty days behind it, one drawing Rates' fold and the bids' fold open every hour, a city, a trailer, a span and a page changed each time, have the same digest at every day's end", async () => {
+    browserBits();
+    const run = async (draws: boolean) => {
+      const x = pastWorld(7_441, 40);
+      const { g, w } = x;
+      S.game = g as never;
+      stand(x, "paid");
+      S.selHub = null;
+      const days: string[] = [await digest(w)];
+      let opened = 0;
+      const hours = async (root: MiniEl | null) => {
+        for (let hour = 0; hour < 60; hour++) {
+          if (root) {
+            const eq = (["van", "reefer", "flatbed"] as const)[hour % 3]!;
+            // No lane of this world has a day with enough loads taken: a row by hand in the page's record, which is no part of the world.
+            const r = recorderOf(w)!;
+            if (!r.r1Lanes.length) r.r1Lanes.push({ day: Math.floor(w.t / 1440) - 1, v: [0, 1, 2].flatMap((q) => [1, 2, q, 5, 200]) });
+            const part = () => h("div", null, h(MarketsPro, { eq, lanes: [{ o: 1, d: 2, n: 1, sum: 2 }], ratio: (y: number) => y.toFixed(2) }), h(BidsPro, null));
+            const again = async () => (draw(root, part()), await settle());
+            await again();
+            for (const d of all(root).filter((e) => e.localName === "details")) {
+              if (d.open) continue;
+              d.open = true;
+              press(d, "toggle");
+            }
+            await settle();
+            const key = (k: string) => all(root).filter((e) => e.getAttribute("data-help") === k);
+            const pick = key("pro.city")[0]!;
+            (pick as unknown as { value: string }).value = String(hour % 20);
+            press(pick, "change");
+            await again();
+            press(key("pro.span")[hour % 3]!);
+            press((key("pro.older")[0] ?? key("pro.newer")[0])!);
+            await again();
+            expect(root.textContent).toContain(PRO.winHead);
+            expect(root.textContent).toContain(PRO.lanesHead);
+            opened++;
+          }
+          g.stepHour();
+          if (w.t % 1440 === 0) days.push(await digest(w));
+        }
+      };
+      if (draws)
+        await withMiniDom(async (root) => {
+          paperCanvas();
+          (document as unknown as { body: MiniEl }).body = root;
+          S.tab = "rates";
+          await hours(root);
+        });
+      else await hours(null);
+      S.selHub = null;
+      return { days, opened };
+    };
+    const alone = await run(false);
+    const drawn = await run(true);
+    expect(new Set(alone.days).size).toBeGreaterThanOrEqual(3);
+    expect(drawn.days).toEqual(alone.days);
+    expect(drawn.opened).toBe(60);
   }, 600_000);
 
   it("the page with Pro lapsed, its question opened, drawn and put away, leaves the world's copy as it was", async () => {

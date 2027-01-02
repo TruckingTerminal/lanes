@@ -18,6 +18,7 @@ import { TwoTap } from "../SitsUI.js";
 import { BandMark, PickNo } from "../LensKey.js";
 import { BAND_WORD, bestMarkets, freeHub, hotShown, marketEq, movers, REACH_MI, sendWhy, trendReady, truckInView, viewMarkets, type Market, type Pick } from "../../marketlens.js";
 import { help } from "../../helplines.js";
+import { MarketsPro } from "../pro/MarketsPro.js";
 
 /**
  * The top of the load-to-truck ratio (engine freight.ts: rates.ratioClamp's, or windows.ratioClampTop's while windows are
@@ -391,6 +392,7 @@ export function Rates(): JSX.Element {
           )}
         </Card>
       </details>
+      <MarketsPro eq={eq} lanes={best} ratio={(x) => ratioShown(x, top)} />
     </Panel>
   );
 }

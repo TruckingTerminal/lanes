@@ -347,6 +347,7 @@ describe("the cash line", () => {
         const f = fold(root);
         expect(f.text, s).toContain(MONEY.cashDays(FREE_DAYS));
         expect([keyed(f.d, "pro.cash").length, keyed(f.d, "explain.fig").filter((e) => e.getAttribute("data-explain") === "money.trend").length], s).toEqual([1, 0]);
+        expect(keyed(f.d, "pro.cash")[0]!.getAttribute("data-explain"), s).toBe("pro.cash");
         // Two strokes: the days before the missing one, and the days after it with today's cash.
         expect(f.strokes, s).toEqual([before, kept.length - before + 1]);
         expect(f.text, s).toContain(PRO.cashMissing(1, weekdayDate(x.gone)));

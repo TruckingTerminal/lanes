@@ -1,6 +1,6 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { cashLine, cellOf, cityFigures, citySpans, haulFigures, laneFigures, lotGone, lotSummary, payerFigures, PRICE_BANDS, winRates } from "../src/pro/readers.js";
+import { bidRounds, cashLine, cellOf, cityFigures, citySpans, haulFigures, laneFigures, lotGone, lotSummary, payerFigures, postedToday, PRICE_BANDS, winRates } from "../src/pro/readers.js";
 import { capRecords, HOW, PAID, R1, R1_DAILY_DAYS, R1_F, R1_WEEKS, R2_DAYS, R2_F, R3, R3_F, R4, R4_DAILY_DAYS, R4_F, R4M, R5, R5_DAILY_DAYS, R5_F, R6_F, R7, R7_F, R8, R8_F, type Own, type Recorder } from "../src/pro/recorder.js";
 
 /**
@@ -113,16 +113,30 @@ describe("market readers (R1, R2)", () => {
 
 const r2Rows = (r: Recorder): number => r.r2.reduce((s, d) => s + d.v.length / R2_F, 0);
 
+describe("today's posted rate (R1's open day)", () => {
+  it("is the mean first price of the cell's loads posted today, and nothing before the first or from another day", () => {
+    const r = rec();
+    // The open day's five numbers a cell: posted, taken, lost, the posted rates' sum and the taken rates', in cents.
+    const a = new Array<number>(CELLS * 5).fill(0);
+    a.splice(5, 5, 4, 2, 1, 1_010, 470);
+    r.r1Open.set(12, a);
+    expect(postedToday(r, cellOf(0, 1), 12)!.rate).toBeCloseTo(2.525, 10);
+    expect(postedToday(r, cellOf(0, 1), 12)!.loads).toBe(4);
+    expect([postedToday(r, cellOf(0, 0), 12), postedToday(r, cellOf(0, 2), 12), postedToday(r, cellOf(0, 1), 13), postedToday(rec(), 0, 12)]).toEqual([null, null, null, null]);
+  });
+});
+
 describe("bid readers (R3)", () => {
   it("win rate by lane and by price as a share of Book now, and what beat the bids lost", () => {
     const o = own();
-    const bid = (o_: number, d: number, rate: number, bookNow: number, won: boolean, winRate: number, winner: number, why: number, by: 0 | 1) => {
+    const ME = 7;
+    const bid = (truck: number, o_: number, d: number, rate: number, bookNow: number, won: boolean, winRate: number, winner: number, why: number, by: 0 | 1, round = 1) => {
       const x = new Array<number>(R3_F).fill(0);
-      Object.assign(x, { [R3.o]: o_, [R3.d]: d, [R3.eq]: 0, [R3.rate]: rate, [R3.bookNow]: bookNow, [R3.result]: won ? 1 : 0, [R3.winRate]: winRate, [R3.winner]: winner, [R3.why]: why, [R3.by]: by, [R3.round]: 1 });
+      Object.assign(x, { [R3.o]: o_, [R3.d]: d, [R3.eq]: 0, [R3.rate]: rate, [R3.bookNow]: bookNow, [R3.result]: won ? 1 : 0, [R3.winRate]: winRate, [R3.winner]: winner, [R3.why]: why, [R3.by]: by, [R3.round]: round, [R3.truck]: truck });
       return x;
     };
-    o.bids.push({ day: 10, v: [...bid(1, 2, 200, 250, true, 200, 7, -1, 1), ...bid(1, 2, 240, 250, false, 230, 5, -1, 1), ...bid(1, 2, 260, 250, false, 270, 5, 1, 0), ...bid(3, 4, 100, 0, false, -1, 0, -1, 1)] });
-    const x = winRates(o, 11, 7);
+    o.bids.push({ day: 10, v: [...bid(1, 1, 2, 200, 250, true, 200, ME, -1, 1), ...bid(2, 1, 2, 240, 250, false, 230, 5, -1, 1), ...bid(3, 1, 2, 260, 250, false, 270, 5, 1, 0), ...bid(4, 3, 4, 100, 0, false, -1, 0, -1, 1)] });
+    const x = winRates(o, ME, 11, 7);
     expect(x.all).toEqual({ bids: 4, won: 1, share: 0.25 });
     expect(x.byLane.get("1-2-0")).toEqual({ bids: 3, won: 1, share: 1 / 3 });
     expect(x.byLane.get("3-4-0")).toEqual({ bids: 1, won: 0, share: 0 });
@@ -134,9 +148,22 @@ describe("bid readers (R3)", () => {
     expect(x.noBookNow).toEqual({ bids: 1, won: 0, share: 0 });
     expect(x.lostWhy).toEqual({ record: 0, nearer: 1, home: 0, rate: 1, unknown: 1 });
     expect(x.lostTo.get(5)).toBe(2);
-    expect(winRates(o, 11, 7, 0).all.bids).toBe(1);
+    expect(winRates(o, ME, 11, 7, 0).all.bids).toBe(1);
     // Outside the span: nothing, and no share.
-    expect(winRates(o, 30, 7).all).toEqual({ bids: 0, won: 0, share: null });
+    expect(winRates(o, ME, 30, 7).all).toEqual({ bids: 0, won: 0, share: null });
+    // Bids that couldn't win any more are in no count: truck 1's other bids at the round it won, whoever took the load or
+    // nobody, and truck 2's bid on the load truck 1 won. Truck 1's bid at the next round could, and is.
+    o.bids.push({ day: 10, v: [...bid(1, 5, 6, 260, 250, false, 230, 5, -1, 1), ...bid(1, 5, 6, 260, 250, false, -1, 0, -1, 1), ...bid(2, 1, 2, 210, 250, false, 200, ME, -1, 1)] });
+    o.bids = [{ day: 10, v: o.bids.flatMap((d) => d.v) }];
+    expect(winRates(o, ME, 11, 7)).toEqual(x);
+    // The hand's bid wins for the truck, so its dispatcher's bid at the round is out of the dispatcher's own count too.
+    const two = own();
+    two.bids.push({ day: 10, v: [...bid(1, 1, 2, 200, 250, true, 200, ME, -1, 0), ...bid(1, 1, 2, 240, 250, false, 230, 5, -1, 1), ...bid(1, 1, 2, 240, 250, false, 230, 5, -1, 1, 2)] });
+    expect(winRates(two, ME, 11, 7, 1).all).toEqual({ bids: 1, won: 0, share: 0 });
+    // A round's own count is the same one, and its list still has every bid.
+    const rounds = bidRounds(o, ME, 0, 99).rounds;
+    expect(rounds.map((r) => [r.won, r.bids, r.lines.length])).toEqual([[x.all.won, x.all.bids, 7]]);
+    expect(bidRounds(two, ME, 0, 99).rounds.map((r) => [r.won, r.bids, r.lines.length])).toEqual([[0, 1, 1], [1, 1, 2]]);
   });
 });
 

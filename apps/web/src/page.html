@@ -3264,6 +3264,30 @@ details.pro-fold > summary .pro-plate { margin-left: 6px; }
 .pro-didtruck { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .pro-didtruck select { min-height: 40px; }
 .pro-last .caption { align-items: flex-start; }
+/* Rates' and Loads' own folds (MarketsPro.tsx, BidsPro.tsx). */
+.pro-city { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pro-city select { min-height: 40px; max-width: 100%; min-width: 0; }
+.pro-fold h4 { margin: 12px 0 4px; }
+table.pro-figs td, table.pro-figs th { white-space: normal; }
+table.pro-figs td { vertical-align: middle; }
+table.pro-figs .fig { margin: -4px 0; min-height: 40px; text-align: left; }
+table.pro-figs .num { white-space: nowrap; overflow-wrap: normal; }
+/* A win rate's column is as wide as its words, the name's takes the rest. */
+table.pro-wins { display: table; width: 100%; }
+table.pro-wins td:last-child { width: 1%; }
+.pro-fold table + p { margin-top: 8px; }
+/* A lane's name on a line of its own, then its figures, each with its column's head: the panel is too narrow for five columns. */
+table.pro-lanes, table.pro-lanes tbody { display: block; width: 100%; }
+table.pro-lanes thead { display: none; }
+table.pro-lanes tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+table.pro-lanes td { padding: 0; border: 0; }
+table.pro-lanes td:first-child { flex: 1 0 100%; font-weight: 600; }
+table.pro-lanes td[data-label]::before { content: attr(data-label) " "; color: var(--text-secondary); font-size: 12px; }
+.pro-rounds { margin: 0; padding: 0; list-style: none; scroll-margin-top: 48px; }
+.pro-rounds > li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.pro-roundhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pro-roundbids { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pro-roundbids p { margin: 0; overflow-wrap: anywhere; }
 </style>
 <div id="app"></div>
 <!--APP-->

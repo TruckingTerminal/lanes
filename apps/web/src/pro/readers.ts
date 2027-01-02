@@ -96,6 +96,21 @@ export function cityFigures(rec: Pick<Recorder, "r1Days" | "r1Weeks">, cell: num
   };
 }
 
+/** R1's open day (recorder.ts accOf): five numbers a cell, the loads posted first and the sum of their first prices, in cents, fourth. */
+const OPEN = { posted: 0, postedSum: 3 } as const;
+const OPEN_F = 5;
+
+/**
+ * Book now a mile as today's loads were posted so far, from the recorder's open day: cityFigures' `postedRate` for the day
+ * not closed yet, and how many loads that is. Null before the day's first loads.
+ */
+export function postedToday(rec: Pick<Recorder, "r1Open">, cell: number, today: number): { rate: number; loads: number } | null {
+  const a = rec.r1Open.get(today);
+  const loads = a?.[cell * OPEN_F + OPEN.posted] ?? 0;
+  const c = mean(a?.[cell * OPEN_F + OPEN.postedSum] ?? 0, loads);
+  return c === null ? null : { rate: c / 100, loads };
+}
+
 export interface LaneFigures {
   /** Days in the span the clears cover, and the rest. */
   days: number;
@@ -161,7 +176,179 @@ export function laneSpans(rec: Pick<Recorder, "r2" | "r1Lanes">, o: number, d: n
   return { 7: laneFigures(rec, o, d, eq, today, 7, sinceDay), 30: laneFigures(rec, o, d, eq, today, 30, sinceDay), 90: laneFigures(rec, o, d, eq, today, 90, sinceDay) };
 }
 
+/** How far back a record goes by `today`: its first day, the days it has had since, and the days among the last `span` with no row. */
+export interface RecordReach {
+  from: number;
+  days: number;
+  missing: number[];
+}
+/**
+ * The market record's reach: every day the page reads leaves a row in R1 (quiet days too), so a day of it with none was not
+ * recorded, in this record or in the company's own. `since`: a later first day (a company that came after the record began).
+ */
+export function recordReach(rec: Pick<Recorder, "r1Days" | "sinceT">, today: number, span: number, minutesPerDay: number, since = 0): RecordReach {
+  const from = Math.min(today, Math.max(firstDay(rec, minutesPerDay), since));
+  return { from, days: today - from, missing: gapDays(rec.r1Days, Math.max(from, today - span), today) };
+}
+
+/** The last days a market's way is read over, the days before those it is held against, and the fewest on record in each. */
+export const WAY = { last: 7, before: 21, lastLeast: 5, beforeLeast: 7 } as const;
+/** How much loads per truck must have moved: this share of the earlier figure and this many loads a truck, as marketlens.ts trendOf asks of Rates' own arrows. */
+export const WAY_SHARE = 0.15;
+export const WAY_LOADS = 0.15;
+
+export interface MarketWay {
+  /** 1 heating up, −1 cooling off, 0 steady. */
+  dir: -1 | 0 | 1;
+  /** Loads per truck over the last days and over the days before them, and how many days on record each figure holds. */
+  last: number;
+  before: number;
+  lastDays: number;
+  beforeDays: number;
+}
+
+/**
+ * Where a market has been going: its mean loads per truck over the last WAY.last days against the WAY.before days before
+ * them, from recorded days alone. Null with too few of either on record. It says what has happened and nothing else.
+ */
+export function marketWay(rec: Pick<Recorder, "r1Days" | "r1Weeks">, cell: number, today: number): MarketWay | null {
+  const a = cityFigures(rec, cell, today, WAY.last);
+  const b = cityFigures(rec, cell, today - WAY.last, WAY.before);
+  if (a.days < WAY.lastLeast || b.days < WAY.beforeLeast) return null;
+  const last = a.loadsPerTruck!;
+  const before = b.loadsPerTruck!;
+  // Means of hundredths: a move of exactly the share counts, whatever the last binary digit says.
+  const e = 1e-9;
+  const up = last + e >= before * (1 + WAY_SHARE) && last - before + e >= WAY_LOADS;
+  const down = last * (1 + WAY_SHARE) <= before + e && before - last + e >= WAY_LOADS;
+  return { dir: up ? 1 : down ? -1 : 0, last, before, lastDays: a.days, beforeDays: b.days };
+}
+
+/** A lane's key in laneRates. */
+export const laneId = (o: number, d: number, eq: number): string => `${o}-${d}-${eq}`;
+
+/**
+ * The mean rate a mile each lane's loads were taken at over each span, by laneId: laneFigures' `rate` for every lane at once, in
+ * one pass of R1's lane rows, which hold only the days a lane had CLEARS_MIN loads taken or more. A lane or a span not in
+ * it had no such day.
+ */
+export function laneRates(rec: Pick<Recorder, "r1Lanes">, today: number, spans: readonly number[]): Map<string, (number | null)[]> {
+  const sums = new Map<string, [number, number][]>();
+  for (const x of rec.r1Lanes) {
+    if (x.day >= today || x.day < today - Math.max(...spans)) continue;
+    for (let i = 0; i < x.v.length; i += RL_F) {
+      const k = laneId(x.v[i + RL.o]!, x.v[i + RL.d]!, x.v[i + RL.eq]!);
+      let s = sums.get(k);
+      if (!s) sums.set(k, (s = spans.map(() => [0, 0])));
+      spans.forEach((n, j) => {
+        if (x.day < today - n) return;
+        s![j]![0] += x.v[i + RL.rate]! * x.v[i + RL.taken]!;
+        s![j]![1] += x.v[i + RL.taken]!;
+      });
+    }
+  }
+  return new Map([...sums].map(([k, s]) => [k, s.map(([sum, n]) => (n > 0 ? sum / n / 100 : null))]));
+}
+
 // --- Bids (R3) ---------------------------------------------------------------------------------------------------------
+
+/**
+ * What came of a bid, as far as the record has it. `won`; `mine`: another truck of the company's took the load; `taken`:
+ * another carrier won it at the round, at `rate`, and what put it ahead (`why`: "rate" a lower rate, one of LOST_WHY, and
+ * where the record has no reason "same" for the same rate to the cent, else null); `nobody`: no carrier took it at the
+ * round. A bid by hand whose load went before its round never ran in it, and the record has no row of it.
+ */
+export type BidEnd =
+  | { kind: "won" }
+  | { kind: "mine"; rate: number }
+  | { kind: "taken"; winner: number; rate: number; why: "rate" | "same" | (typeof LOST_WHY)[number] | null }
+  | { kind: "nobody" };
+
+export interface BidLine {
+  truck: number;
+  /** The lane's cities; −1 where the load left the record without one. */
+  o: number;
+  d: number;
+  eq: number;
+  rate: number;
+  /** The load's Book now then; null where it isn't on record. */
+  bookNow: number | null;
+  by: "you" | "dispatcher";
+  end: BidEnd;
+  /** A lost bid of a truck that won another load at the same round. */
+  wonOther: boolean;
+}
+/** One cleared round's bids: how many could win (couldWin) and how many won, and the ones on this page, whether they could or not. */
+export interface BidRound {
+  day: number;
+  /** The round's minute of that day. */
+  min: number;
+  round: number;
+  bids: number;
+  won: number;
+  lines: BidLine[];
+}
+
+/**
+ * Whether the bid at `i` counts in a round's count and in the win rates: not one whose truck won another load at the same
+ * round (`winners`: the trucks that won one at it), nor one on a load another of the company's own trucks won.
+ */
+const couldWin = (v: readonly number[], i: number, me: number, winners: ReadonlySet<number> | undefined): boolean =>
+  v[i + R3.result] === 1 || (v[i + R3.winner] !== me && !winners?.has(v[i + R3.truck]!));
+
+/**
+ * The company's bids round by round, the newest round first, `take` of them after the first `skip`: a round cut by a page
+ * goes on on the next. Only cleared rounds are in the record. Days are read from the newest back, as far as the page needs.
+ * `me`: the company's id.
+ */
+export function bidRounds(own: Pick<Own, "bids">, me: number, skip: number, take: number): { rounds: BidRound[]; more: boolean } {
+  const rounds: BidRound[] = [];
+  let seen = 0;
+  for (let n = own.bids.length - 1; n >= 0; n--) {
+    const { day, v } = own.bids[n]!;
+    const by = new Map<number, number[]>();
+    for (let i = 0; i < v.length; i += R3_F) {
+      const at = by.get(v[i + R3.round]!);
+      if (at) at.push(i);
+      else by.set(v[i + R3.round]!, [i]);
+    }
+    for (const [round, at] of [...by].sort((a, b) => b[0] - a[0])) {
+      if (seen >= skip + take) return { rounds, more: true };
+      const wins = new Set(at.filter((i) => v[i + R3.result] === 1).map((i) => v[i + R3.truck]!));
+      const cut = at.slice(Math.max(0, skip - seen), skip + take - seen);
+      seen += at.length;
+      if (!cut.length) continue;
+      const lines = cut.map((i): BidLine => {
+        const won = v[i + R3.result] === 1;
+        return {
+          truck: v[i + R3.truck]!,
+          o: v[i + R3.o]!,
+          d: v[i + R3.d]!,
+          eq: v[i + R3.eq]!,
+          rate: v[i + R3.rate]! / 100,
+          bookNow: v[i + R3.bookNow]! > 0 ? v[i + R3.bookNow]! / 100 : null,
+          by: v[i + R3.by] === 1 ? "dispatcher" : "you",
+          end: endOf(v, i, me),
+          wonOther: !won && wins.has(v[i + R3.truck]!),
+        };
+      });
+      rounds.push({ day, min: v[at[0]! + R3.min]!, round, bids: at.filter((i) => couldWin(v, i, me, wins)).length, won: at.filter((i) => v[i + R3.result] === 1).length, lines });
+    }
+  }
+  return { rounds, more: seen > skip + take };
+}
+
+function endOf(v: readonly number[], i: number, me: number): BidEnd {
+  if (v[i + R3.result] === 1) return { kind: "won" };
+  const winner = v[i + R3.winner]!;
+  const won = v[i + R3.winRate]!;
+  if (winner <= 0 || won < 0) return { kind: "nobody" };
+  const rate = won / 100;
+  if (winner === me) return { kind: "mine", rate };
+  const mine = v[i + R3.rate]!;
+  const why = v[i + R3.why]!;
+  return { kind: "taken", winner, rate, why: won < mine ? "rate" : why >= 0 ? LOST_WHY[why]! : won === mine ? "same" : null };
+}
 
 export interface WinCount {
   bids: number;
@@ -186,8 +373,11 @@ export interface WinRates {
   lostTo: Map<number, number>;
 }
 
-/** The company's bids over the span (R3), by lane and by price as a share of Book now. `by`: 0 the owner's hand, 1 the dispatcher, absent both. */
-export function winRates(own: Pick<Own, "bids">, today: number, span: number, by?: 0 | 1): WinRates {
+/**
+ * The company's bids over the span (R3) that could win (couldWin), by lane and by price as a share of Book now. `me`: the
+ * company's id; `by`: 0 the owner's hand, 1 the dispatcher, absent both.
+ */
+export function winRates(own: Pick<Own, "bids">, me: number, today: number, span: number, by?: 0 | 1): WinRates {
   const from = today - span;
   const lanes = new Map<string, [number, number]>();
   const bands = PRICE_BANDS.map(() => [0, 0]);
@@ -198,8 +388,15 @@ export function winRates(own: Pick<Own, "bids">, today: number, span: number, by
   const lostTo = new Map<number, number>();
   for (const d of own.bids) {
     if (d.day < from || d.day >= today) continue;
+    const winners = new Map<number, Set<number>>();
+    for (let i = 0; i < d.v.length; i += R3_F) {
+      if (d.v[i + R3.result] !== 1) continue;
+      const round = d.v[i + R3.round]!;
+      winners.set(round, (winners.get(round) ?? new Set()).add(d.v[i + R3.truck]!));
+    }
     for (let i = 0; i < d.v.length; i += R3_F) {
       if (by !== undefined && d.v[i + R3.by] !== by) continue;
+      if (!couldWin(d.v, i, me, winners.get(d.v[i + R3.round]!))) continue;
       const w = d.v[i + R3.result] === 1 ? 1 : 0;
       bids++;
       won += w;

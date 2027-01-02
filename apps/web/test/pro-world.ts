@@ -17,7 +17,7 @@ import { RackBody } from "../src/ui/Rack.js";
 import { TopBar } from "../src/ui/TopBar.js";
 import { closePro } from "../src/ui/pro/route.js";
 import { at, feesWorld, type FeesWorld } from "./fees-a-world.js";
-import { draw, MiniEl, paperCanvas, settle, withMiniDom } from "./minidom.js";
+import { all, draw, MiniEl, paperCanvas, press, settle, withMiniDom } from "./minidom.js";
 
 /**
  * A test world with LANES Pro on (token.pro.enabled) for the Pro tests, its company's Pro put in a state by hand, and the
@@ -86,16 +86,16 @@ export function cashTo(w: World, c: Company, fd: number): void {
   else if (fd < now) w.ledger.post(w.t, companyAccount(c.id), "sink:test", now - fd, "test:cash");
 }
 
-/** The one figure every company sees that has a help line of Pro's where Pro shows: the kept cash line (ui/pro/CashKept.tsx). It is no part of Pro. */
-const ownLine = (e: MiniEl): boolean => e.getAttribute("data-explain") === "money.trend" && e.getAttribute("data-help") === "pro.cash";
+/** The one figure every company sees that has a help line and a sheet of Pro's where Pro shows: the kept cash line (ui/pro/CashKept.tsx). It is no part of Pro. */
+const ownLine = (e: MiniEl): boolean => e.getAttribute("data-explain") === "pro.cash" && e.getAttribute("data-help") === "pro.cash";
 /** Anything of Pro on an element: a class, an id or a help line of its own ("pro" alone or before a dash or a dot; the page's "profit" classes are other words). */
 export const PRO_MARK = /^pro(?:[-.]|$)/;
 export const isPro = (e: MiniEl): boolean => [...(e.getAttribute("class") ?? "").split(" "), e.getAttribute("id") ?? "", ownLine(e) ? "" : (e.getAttribute("data-help") ?? ""), e.getAttribute("data-screen") ?? ""].some((k) => PRO_MARK.test(k));
 
-/** An element as text, its attributes and styles in order; `strip`: what is Pro's left out whole, and the cash line with the help line it has elsewhere. */
+/** An element as text, its attributes and styles in order; `strip`: what is Pro's left out whole, and the cash line with the help line and the sheet it has elsewhere. */
 export function markup(e: MiniEl, strip = false): string {
   if (strip && isPro(e)) return "";
-  const own: [string, string][] = strip && ownLine(e) ? [...e.attrs].filter(([k]) => k !== "data-help").concat([["data-help", "explain.fig"], ["data-help-arg", MONEY.cash]]) : [...e.attrs];
+  const own: [string, string][] = strip && ownLine(e) ? [...e.attrs].filter(([k]) => k !== "data-help" && k !== "data-explain").concat([["data-explain", "money.trend"], ["data-help", "explain.fig"], ["data-help-arg", MONEY.cash]]) : [...e.attrs];
   const attrs = own.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => ` ${k}="${v}"`);
   const style = Object.entries(e.style).filter(([, v]) => typeof v !== "function" && v !== "").map(([k, v]) => `${k}:${String(v)}`).sort().join(";");
   return `<${e.localName}${attrs.join("")}${style ? ` style="${style}"` : ""}>${e.childNodes.map((n) => (n instanceof MiniEl ? markup(n, strip) : n.data)).join("")}</${e.localName}>`;
@@ -125,8 +125,19 @@ export const SCREENS: Record<string, { open?: () => void; close?: () => void; ta
   },
 };
 
-/** One screen drawn from nothing, as text. */
-export async function drawScreen(name: string, o: { strip?: boolean; width?: number } = {}): Promise<{ html: string; text: string }> {
+/** With no truck on the company's list: the board's other return. */
+export async function noTrucks<T>({ w, c }: FeesWorld, f: () => Promise<T>): Promise<T> {
+  const mine = w.trucksByCompany.get(c.id)!;
+  w.trucksByCompany.set(c.id, []);
+  try {
+    return await f();
+  } finally {
+    w.trucksByCompany.set(c.id, mine);
+  }
+}
+
+/** One screen drawn from nothing, as text; `table`: the Loads tab's table, by its own button. */
+export async function drawScreen(name: string, o: { strip?: boolean; width?: number; table?: boolean } = {}): Promise<{ html: string; text: string }> {
   const s = SCREENS[name]!;
   return withMiniDom(async (root) => {
     paperCanvas();
@@ -137,6 +148,10 @@ export async function drawScreen(name: string, o: { strip?: boolean; width?: num
     bumpData();
     draw(root, (s.tree?.() ?? h(RackBody, null)) as never);
     await settle();
+    if (o.table) {
+      press(all(root).find((e) => e.getAttribute("data-help") === "board.table")!);
+      await settle();
+    }
     const html = markup(root, o.strip);
     s.close?.();
     S.tab = was;

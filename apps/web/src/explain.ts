@@ -33,7 +33,7 @@ import {
 } from "@lanes/engine";
 import { clearsNear, clearsNearSource, loadFor, pickupFromPlace, profitOver } from "./board.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
-import { PENDING } from "./copy-pending.js";
+import { PENDING, PENDING_EXPLAIN } from "./copy-pending.js";
 import { windUpParts } from "./reserveui.js";
 import { DEALER, EXPLAIN, NEWS } from "./copy.js";
 import { FIXES } from "./copy-fixes.js";
@@ -581,6 +581,46 @@ const BREAKDOWNS: Record<string, Fn> = {
     return { rows: [{ label: `${band} is ${cut[band]}. You're at`, value: String(s) }], total: { label: "Credit", value: band } };
   },
 };
+
+/**
+ * The sheets of the figures LANES Pro shows, and of the kept cash line every company has where Pro shows (ui/pro/): what a
+ * figure is and why it matters, how it is counted with one honest limit, and what moves it. The sheet reads its entries from
+ * the copy files' tables (ui/Explain.tsx), so these join copy-pending.ts's here. No key of theirs is in another table.
+ */
+export const PRO_EXPLAIN: Record<string, { what: string; how: string; moves: string }> = {
+  "pro.cash": { what: "Your cash at the end of each day, as far back as the line goes.", how: "It takes one point a day from the record, plus what you have now. A day that wasn't recorded leaves a gap.", moves: "The same things that move your cash, seen over time." },
+  "pro.rate": {
+    what: "The average price per mile that loads out of this city were first posted at. It shows you what this place usually pays.",
+    how: "Every row averages the loads posted in that time, at their first price. A load that waits can cost more later, so the board can show higher prices than these.",
+    moves: "The season, and how many trucks are around.",
+  },
+  "pro.ratio": {
+    what: "How many loads there were for each truck. The higher it is, the easier it is to find a load there.",
+    how: "Today's figure is from the last round. The older ones average the figure at the end of each recorded day, so a busy morning can be missing from them.",
+    moves: "More freight raises it. More trucks heading there bring it down.",
+  },
+  "pro.way": {
+    what: "Where this city's loads per truck have been going. It helps you tell a busy week from a busy day.",
+    how: "I compare the last 7 days with the 21 days before them. At least 15% more, and at least 0.15 more loads per truck, is heating up. The same move the other way is cooling off. Anything else is steady. On the move, higher up, compares the last round with about a week, so the two can disagree.",
+    moves: "The season, new trucks coming in, and trucks leaving. It says what happened, not what will happen.",
+  },
+  "pro.laneRate": {
+    what: "The average rate per mile that loads on this lane went for. It gives you something to hold today's price against.",
+    how: "It counts only the days when 5 or more loads went on the lane, because a couple of loads can't show you a rate. Loads given to one carrier under a contract aren't in it.",
+    moves: "The season, and how many carriers want the lane.",
+  },
+  "pro.round": {
+    what: "How many of your bids won at this round. Under it is each bid, what came of it, and the load's Book now, which is what it cost to take it on the spot.",
+    how: "A round compares each bid's price, the carrier's record, the empty miles to the pickup, and whether it's their home market. The reason you see is the one that helped the winner most, worked out right after the round. A bid isn't counted if its truck won another load at this round, or if another of your trucks won that load.",
+    moves: "Your price, your on-time record, and how close your trucks are.",
+  },
+  "pro.win": {
+    what: "The share of your bids that won. It tells you whether your prices fit the market.",
+    how: "Once a truck wins a load, its other bids at that round can't win, so they aren't counted. With only a few bids, this can swing a lot.",
+    moves: "Your price next to Book now, your on-time record, and how many loads each truck bids on.",
+  },
+};
+Object.assign(PENDING_EXPLAIN, PRO_EXPLAIN);
 
 /** The first month's figure keys (the writer's table): what the coverage test holds the screens to. */
 export const FIRST_MONTH_KEYS = (cfg: Parameters<typeof EXPLAIN>[0]): string[] => Object.keys(EXPLAIN(cfg)).filter((k) => !k.endsWith(".other"));
