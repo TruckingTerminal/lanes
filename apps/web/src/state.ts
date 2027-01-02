@@ -1,6 +1,6 @@
 import type { Equipment } from "@lanes/config";
 import { useLayoutEffect, useState } from "preact/hooks";
-import { type Action, type ActionResult, type Company, type Truck } from "@lanes/engine";
+import { dayOf, type Action, type ActionResult, type Company, type Truck } from "@lanes/engine";
 import { LEVERS, RULESET, TestGame, type TestLog } from "./game.js";
 import type { DbLike } from "./live.js";
 import type { LiveSession } from "./shared/session.js";
@@ -22,7 +22,7 @@ import { TUTORIAL } from "./copy.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber, truckWordsIn } from "./trucknos.js";
 import { datedReason } from "./leaseui.js";
-import { feeRefusal } from "./feeview.js";
+import { feeRefusal, readAheadOrders } from "./feeview.js";
 import { actionCue, play } from "./sound.js";
 
 /**
@@ -454,6 +454,12 @@ export function myTrucks(): Truck[] {
   const c = g?.carrier ?? g?.player;
   return g && c ? (g.w.trucksByCompany.get(c.id) ?? []).filter((t) => t.status !== "retired") : [];
 }
+// The weeks of the fee the player paid ahead, from the world's own orders (feeview.ts feeSpent). A shared world's page keeps none.
+readAheadOrders((w, c) => {
+  const g = S.game;
+  if (!g || g.w !== w || g.carrier !== c || !("log" in g)) return [];
+  return g.log.acts.flatMap(([t, a]) => (a.type === "pay_fee" && a.prepayWeeks ? [{ day: dayOf(t, w.cfg), weeks: a.prepayWeeks, inFd: a.in === "fd" }] : []));
+});
 /** An engine line with each "Truck {id}" named by the player's number (trucknos.ts truckWordsIn), in the world in play. */
 export const truckWords = (text: string): string => (S.game ? truckWordsIn(S.game.w, text) : text);
 /**

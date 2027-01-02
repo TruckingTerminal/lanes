@@ -264,7 +264,7 @@ export function gapNotes(w: World, c: Company, route: string): string[] {
   if (route !== seen.route && !seen.why.includes("cheapest")) seen.why.push("cheapest");
   seen.route = route;
   seen.weeks = weeks;
-  return seen.why.map(() => PENDING.gapWhyCheapestSince); // with its reference point (QA, client batch 4)
+  return seen.why.map(() => GUIDE_LABEL.gapWhyCheapest); // with its reference point (QA, client batch 4)
 }
 
 /** The one figure that matters most now: the gap to the next truck, else the next layer to open, else the month's close. */

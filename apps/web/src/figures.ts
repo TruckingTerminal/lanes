@@ -4,13 +4,14 @@ import { breakdownsPer1000Mi, collateralOf, companyAccount, condition, crewed, l
 import { boardRows, type BoardRow } from "./board.js";
 import { sourceParts, tractorOrdersOf, type NewParts } from "@lanes/engine";
 import { buyPlan, type BuyPlan, cheapestNewRig, loanRows, lotAsk, MILES_PER_MONTH, openLoan, planNeed, planNowFd, planShortFd, saleOf, saleOfListing, type Sale } from "./finance.js";
-import { fuelTaxSoFar, invoices, weekBillsFull, weekCosts } from "./ledger.js";
+import { fuelTaxSoFar, invoices, weekBills, weekBillsFull, weekCosts } from "./ledger.js";
 import { PENDING } from "./copy-pending.js";
 import { truckNumber } from "./trucknos.js";
 import { DISTRICT } from "./copy-district.js";
 import { placeName, sectionOf } from "./placewords.js";
 import { PENDING_RULES } from "./copy-pending-rules.js";
 import { fdFull, fdUp, wholeDown, wholeUp, pct, shortDate, TIER_NAME, TRAILER_NAME } from "./format.js";
+import { feeNights, feeSpent } from "./feeview.js";
 
 /**
  * The figures Julia computes (specs/guidance.md, section 4): read from the world and the company, saving nothing, with
@@ -109,7 +110,7 @@ export function cashDipAhead(w: World, c: Company, horizonDays = 30, startFd?: n
 }
 
 /** What lands or goes out on a day of the cash path. */
-export type CashFlowKind = "invoice" | "reserve" | "running" | "delivered" | "check" | "loans" | "fuelTax" | "carriers";
+export type CashFlowKind = "invoice" | "reserve" | "running" | "delivered" | "check" | "loans" | "fee" | "fuelTax" | "carriers";
 export interface CashFlow {
   kind: CashFlowKind;
   /** Signed: in is over zero, out under. */
@@ -177,7 +178,8 @@ export function paidOnDelivery(w: World, c: Company): OnDelivery | null {
  * The cash path ahead (the net-30 warning's own walk, which Finance draws): cash today, then day by day over `horizonDays`
  * each invoice on its due day and each Reserve withdrawal on the day it settles, in; out, the dated bills on their days
  * (the weekly check's bills and the loans' payments on each check day, each loan only for the weeks it has left; the
- * month's fuel tax, at its pace so far, at the month's close) and the rest of what the company spends a day (dailySpendFd less the
+ * weekly fee, whole, on the night it falls due, feeview.ts feeNights; the month's fuel tax, at its pace so far, at the
+ * month's close) and the rest of what the company spends a day (dailySpendFd less the
  * dated bills' share, or in its first week the running costs alone) every day. A brokerage walks its dated books instead:
  * what it is owed and what it owes carriers, by due day (the player's long runs, item 5). New loads aren't counted.
  */
@@ -198,6 +200,8 @@ export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: numbe
   let check = 0;
   let loansFd = 0;
   let delivered = 0;
+  const fees = feeNights(w, c, today + horizonDays).bills;
+  for (const f of fees) add(f.night, { kind: "fee", fd: -f.fd });
   const pod = broker ? null : paidOnDelivery(w, c);
   if (broker) {
     for (const r of w.receivables) if (r.payer === c.id && r.amountFd > 0.005) add(r.dueDay, { kind: "carriers", fd: -r.amountFd });
@@ -211,10 +215,17 @@ export function cashPath(w: World, c: Company, horizonDays = 30, startFd?: numbe
     const taxDay = tax ? tax.fd / ((today % w.cfg.time.daysPerMonth) + 1) : 0;
     if (avg > 0.5) {
       // The average already holds the dated bills, a loan's payments only for the weeks it has been paid: what is left of
-      // it goes out a day.
+      // it goes out a day. A loan on a truck it owned already is paid to the lenders' pool, which the engine doesn't count as
+      // spending, so the average never held its payments.
       const weeks = Math.max(1, Math.min(w.cfg.guide.cushionAvgWeeks, c.weeklySpend.length));
-      const loansInAvg = loans.reduce((s, l) => s + l.weeklyFd * Math.min(1, l.weeksPaid / weeks), 0);
-      running = Math.max(0, (avg - check - loansInAvg) / 7 - taxDay);
+      const loansInAvg = loans.reduce((s, l) => s + (l.kind === "purchase" ? l.weeklyFd * Math.min(1, l.weeksPaid / weeks) : 0), 0);
+      // Nor does it count a rent paid to another company, the holding cost or insurance the players' pool wrote (ledger.ts
+      // NOT_OUTFLOW and its sinks): they go out in the check alone.
+      const pool = c.insurance.writer === "pool";
+      const apart = weekBills(w, c).rows.reduce((s, r) => s + (r.kind === "leaseIn" || r.kind === "holding" || (pool && r.kind === "insurance") ? r.fd : 0), 0);
+      // The fee goes out whole on its own night, and weeks paid ahead are paid: what they put in the average comes out of it.
+      const feeInAvg = feeSpent(w, c, nextWeeklyCheckDay(w) - 7, weeks) / weeks;
+      running = Math.max(0, (avg - feeInAvg - (check - apart) - loansInAvg) / 7 - taxDay);
     } else running = Math.max(0, dailySpendFd(w, c) - check / 7);
     const first = nextWeeklyCheckDay(w);
     for (let d = first, n = 0; d <= today + horizonDays; d += 7, n++) {

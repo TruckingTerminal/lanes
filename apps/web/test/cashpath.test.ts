@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { companyAccount, type PurchaseLoan } from "@lanes/engine";
 import { cashDipAhead, cashPath, nextWeeklyCheckDay } from "../src/figures.js";
 import { loanRows } from "../src/finance.js";
-import { weekBillsFull } from "../src/ledger.js";
+import { weekBills, weekBillsFull } from "../src/ledger.js";
 import { TestGame } from "../src/game.js";
 import { GAME_RUN } from "./gamerun.js";
 
@@ -29,7 +29,10 @@ describe("the cash path ahead", () => {
     const first = nextWeeklyCheckDay(w);
     expect(p.days.filter((d) => d.flows.some((f) => f.kind === "check")).map((d) => d.day)).toEqual([0, 7, 14, 21, 28].map((n) => first + n).filter((d) => d <= today + 30));
     expect(p.checkFd).toBeCloseTo(weekBillsFull(w, c), 6);
-    expect(p.runningFd).toBeCloseTo((7_000 - weekBillsFull(w, c)) / 7, 6);
+    // The average never held the holding cost (ledger.ts NOT_OUTFLOW), so the day's share doesn't lose it a second time.
+    const holding = weekBills(w, c).rows.find((r) => r.kind === "holding")!.fd;
+    expect(holding).toBeGreaterThan(400);
+    expect(p.runningFd).toBeCloseTo((7_000 - weekBillsFull(w, c) + holding) / 7, 6);
     let bal = p.startFd;
     for (const d of p.days) {
       bal += d.flows.reduce((s, f) => s + f.fd, 0);

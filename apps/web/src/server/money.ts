@@ -1,6 +1,8 @@
 import type { Company, World } from "@lanes/engine";
-import { closedMonths, EARNED, openMonth, restoreNotes, SPENT } from "../books.js";
+import { closedMonths, EARNED, openMonth, owedBy, owedTo, restoreNotes, SPENT } from "../books.js";
 import { flowsBetween, pace } from "../nexttruck.js";
+import { owedEnds } from "../pro/readers.js";
+import { recorderOf } from "../pro/recorder.js";
 import { countedFrom } from "./notes.js";
 
 /**
@@ -50,4 +52,31 @@ export function paceHere(w: World, c: Company): { pace: ReturnType<typeof pace>;
   if (since === null) return { pace: pace(w, c), since };
   const f = now - since >= 7 ? flowsBetween(w, c, since, now) : null;
   return { pace: f && { perWeekFd: ((f.inFd - f.outFd) / (now - since)) * 7, weeks: Math.round((now - since) / 7) }, since };
+}
+
+/**
+ * How much more the company is owed each week, net of what it owes, over the same weeks as paceHere's: an invoice pays about
+ * a month after its load, so the pace, which counts cash, reads a company whose first invoices are still out as one that
+ * loses money. `owes`: it owed something at either end. Read from the record's day ends (pro/recorder.ts), in a straight
+ * line inside a day, as the pace reads its marks; null without the days at the weeks' start on record.
+ */
+export function owedHere(w: World, c: Company): { perWeekFd: number; owes: boolean } | null {
+  const own = recorderOf(w)?.own.get(c.id);
+  if (!own) return null;
+  const now = w.t / DAY;
+  const from = Math.max(now - 28, c.createdDay, moneyFrom(w, c, now - 28) ?? 0);
+  const ends = owedEnds(own);
+  const day = Math.floor(from);
+  // At the start of its first day a company is owed nothing yet.
+  const [a, b] = [day <= c.createdDay ? { net: 0, owes: 0 } : ends.get(day - 1), ends.get(day)];
+  if (!a || !b || now - from < 7) return null;
+  const by = owedBy(w, c);
+  const was = a.net + (from - day) * (b.net - a.net);
+  return { perWeekFd: ((owedTo(w, c) - by - was) / (now - from)) * 7, owes: by >= 0.5 || a.owes + b.owes >= 0.5 };
+}
+
+/** How much of a pace under zero the rise in what the company is owed covers, to the cent: all of it, at least half of it ("most"), or null for less or none. */
+export function owedPart(downFd: number, upFd: number): "all" | "most" | null {
+  const [down, up] = [Math.round(downFd * 100), Math.round(upFd * 100)];
+  return up <= 0 ? null : up >= down ? "all" : up * 2 >= down ? "most" : null;
 }

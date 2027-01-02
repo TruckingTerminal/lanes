@@ -37,7 +37,7 @@ import { heldBackFor, heldRowLine, type HeldRow } from "../../owedui.js";
 import { biggestCost, goalDrift, goalMove, goalMoveLine, leftOf, ofGoal, toGoOf, nearerGoal, nextGoal, storeChoice, storedChoice, weekSoFar, type Goal } from "../../nexttruck.js";
 import { Rig } from "../Loop.js";
 import { DEVICE } from "../../copy-server.js";
-import { paceHere, weekMoneyFrom } from "../../server/money.js";
+import { owedHere, owedPart, paceHere, weekMoneyFrom } from "../../server/money.js";
 import { sinceDate } from "../../server/notes.js";
 import { CountedSince } from "../CountedSince.js";
 import { openTruckRow } from "../FirstTruckCard.js";
@@ -144,6 +144,14 @@ export const MONEY_NOW = {
   goalNearer: (name: string, of: string, left: string) => `A closer goal: ${name}, ${of} FD at signing, ${left} FD to go.`,
   goalCredit: (share: string, how: string) => `Better credit lowers your down payment. The credit part is now ${share} of the price. ${how}`,
   goalStuck: (fd: string, weeks: number) => `You're not getting closer at ${fd} FD a week (last ${weeks === 1 ? "week" : `${weeks} weeks`}).`,
+  // A company on terms in its first weeks (P102): its loads' costs go out weeks before their pay comes in. `cost` is the pace
+  // (nexttruck.ts flowOf), which is not the change in cash: the tax on a truck and loan principal are in it; truck prices,
+  // deposits, the Reserve and the weekly fee are not. `owes`: it owes others something itself.
+  goalOwed: (cost: string, up: string, weeks: number, owes: boolean) =>
+    `You're not getting closer yet. Your costs came to ${cost} FD a week more than you were paid (last ${weeks === 1 ? "week" : `${weeks} weeks`}), but what you're owed${owes ? ", less what you owe," : ""} went up ${up} FD a week. Invoices take a few weeks to get paid, so the cash follows.`,
+  // The same where what it is owed covers at least half of that, and not all of it: the biggest cost stands after it.
+  goalOwedMost: (cost: string, up: string, weeks: number, owes: boolean) =>
+    `You're not getting closer yet. Your costs came to ${cost} FD a week more than you were paid (last ${weeks === 1 ? "week" : `${weeks} weeks`}), and most of that is money you're owed,${owes ? " less what you owe," : ""} which went up ${up} FD a week. Invoices take a few weeks to get paid.`,
   goalBiggest: (name: string, fd: string) => `Your biggest cost: ${name}, ${fd} FD a week.`,
   goalYoung: "Your pace shows up after your first week.",
   goalSee: "See it",
@@ -233,7 +241,11 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
   const rising = drift !== null && drift > 0.5 ? drift : 0;
   const net = p ? p.perWeekFd - rising : 0;
   const away = !!p && !ready && rising > 0 && net <= 0.5 && p.perWeekFd > 0.5;
-  const big = p && p.perWeekFd <= 0.5 ? biggestCost(w, c) : null;
+  // It paid out more than it took in, and over the same weeks what it is owed went up: by as much or more, the card says so
+  // and names no cost; by half of it or more, it says so and names the biggest cost too. From half an FD a week, so the first figure never reads 0.
+  const owed = p && !ready && p.perWeekFd <= -0.5 ? owedHere(w, c) : null;
+  const part = owed && owedPart(-p!.perWeekFd, owed.perWeekFd);
+  const big = p && part !== "all" && p.perWeekFd <= 0.5 ? biggestCost(w, c) : null;
   // When it isn't getting closer, the nearest thing that would bring it closer, where the page knows one.
   const stuck = !ready && (away || (!!p && p.perWeekFd <= 0.5));
   const nearer = stuck ? nearerGoal(w, c, g) : null;
@@ -280,7 +292,9 @@ export function NextTruck({ compact = false }: { compact?: boolean }): JSX.Eleme
                 ? rising > 0
                   ? MONEY_NOW.goalWeeksDrift(Math.max(1, Math.ceil(left / net)), fdFull(p.perWeekFd), fdFull(rising), p.weeks)
                   : MONEY_NOW.goalWeeks(Math.max(1, Math.ceil(left / net)), fdFull(p.perWeekFd), p.weeks)
-                : MONEY_NOW.goalStuck(fdFull(p.perWeekFd), p.weeks)}
+                : owed && part
+                  ? MONEY_NOW[part === "all" ? "goalOwed" : "goalOwedMost"](fdFull(-p.perWeekFd), fdFull(owed.perWeekFd), p.weeks, owed.owes)
+                  : MONEY_NOW.goalStuck(fdFull(p.perWeekFd), p.weeks)}
         {big ? ` ${MONEY_NOW.goalBiggest(big.name, fdFull(big.perWeekFd))}` : ""}
       </p>
       {p && !ready ? <CountedSince day={since} /> : null}

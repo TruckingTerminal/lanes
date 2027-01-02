@@ -34,7 +34,7 @@ export const YOUR_FIRST_TRUCK = lesson({
       },
       {
         open: go.to("dealer.floor.lot"),
-        notHere: "This would be the Dealer's Used floor. The Dealer opens as soon as you can afford your first truck, or when I bring it up. Come back to this step then. The cheapest truck is a good one to look at first.",
+        notHere: "This would be the Dealer's Used floor. The Dealer opens as soon as you can afford your first truck, or when I bring it up. Come back to this step then. The cheapest truck in good shape for the freight you haul is a good one to look at first.",
         mood: "point",
       },
     ),

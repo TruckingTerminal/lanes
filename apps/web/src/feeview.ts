@@ -47,7 +47,7 @@ import {
   type PoolLine,
   type World,
 } from "@lanes/engine";
-import { owedBy } from "./books.js";
+import { closedMonths, openMonth, owedBy } from "./books.js";
 import { cleanLoads } from "./brokerrules.js";
 import { FEES, type BrokerHold } from "./copy-fees.js";
 import { fdCents } from "./copy-sale.js";
@@ -287,6 +287,92 @@ export const filingEnds = (w: World, c: Company): boolean => launchEnds(w) && fe
 
 /** The FD that pays `usd` of fees now. */
 export const fdFor = (w: World, usd: number): number => feeFdFor(w, usd);
+
+/** One bill of the weekly fee ahead: the day it is due, the day whose end it settles in, and the FD it takes. */
+export interface FeeNight {
+  day: number;
+  night: number;
+  fd: number;
+}
+/**
+ * The weekly fee's bills up to the night `last`, for the two pictures of cash ahead (figures.ts cashPath, pro/ahead.ts), as
+ * the engine takes them (fees.ts feesDay): a bill unpaid is taken tonight, then each week's as its day starts, from credit
+ * first. This week's is on the most trucks run in it so far; the later ones on today's. The owner's switch for paying from
+ * cash moves nothing here: the fee is owed either way. Empty for a company that pays none of its own; `noPrice`: a bill has
+ * no FD price now and is left out.
+ */
+export function feeNights(w: World, c: Company, last: number): { bills: FeeNight[]; noPrice: boolean } {
+  const bills: FeeNight[] = [];
+  let noPrice = false;
+  const bill = feeCarrier(w, c) === c ? feeWeekBill(w, c) : null;
+  if (!bill) return { bills, noPrice };
+  const today = dayOf(w.t, w.cfg);
+  const r = feeRecord(w, c);
+  const add = (day: number, night: number, usd: number): void => {
+    if (!(usd > 0.005)) return;
+    const fd = feeFdFor(w, usd);
+    if (Number.isFinite(fd)) bills.push({ day, night, fd });
+    else noPrice = true;
+  };
+  add(today, today, r?.dueUsd ?? 0);
+  let credit = r?.credit ?? 0;
+  const first = r?.next ?? Math.max(c.createdDay, today) + feeWeekDays(w);
+  for (let day = first; day - 1 <= last; day += feeWeekDays(w)) {
+    const usd = (day === first ? bill.peak : bill.today).usd;
+    const used = Math.min(credit, usd);
+    credit -= used;
+    add(day, day - 1, cents(usd - used));
+  }
+  return { bills, noPrice };
+}
+
+/** An order for weeks of the fee paid ahead: its day, the weeks, and whether FD paid. */
+export interface AheadOrder {
+  day: number;
+  weeks: number;
+  inFd: boolean;
+}
+/** A carrier's orders for weeks paid ahead, oldest first: state.ts hands over the reader, since it holds the game and its list of orders. */
+let aheadOrders = (_w: World, _c: Company): AheadOrder[] => [];
+export const readAheadOrders = (read: (w: World, c: Company) => AheadOrder[]): void => void (aheadOrders = read);
+
+/**
+ * What the weekly fee put into the company's spending of its last `weeks` closed weeks, the newest closed at the check of
+ * the day `check`: the burned part of each bill taken in them and of the weeks paid ahead in them, which is all of a fee the
+ * engine counts as spending (the rest is held by the studio). A bill is taken after the check of its own midnight, so it is
+ * in the next week's; one that weeks paid ahead covered took no cash.
+ * An estimate: the books date a fee by its month alone, so each is at today's bill and at most what its month burned. In a
+ * shared world the page has no list of the orders, so weeks paid ahead stay in, and a bill they covered may count as paid.
+ */
+export function feeSpent(w: World, c: Company, check: number, weeks: number): number {
+  const r = feeCarrier(w, c) === c ? feeRecord(w, c) : null;
+  const usd = r ? feeWeekBill(w, c)?.peak.usd : undefined;
+  if (!r || usd === undefined) return 0;
+  const fd = feeFdFor(w, usd);
+  if (!Number.isFinite(fd)) return 0;
+  const wd = feeWeekDays(w);
+  const from = check - 7 * weeks;
+  const open = openMonth(w, c);
+  const months = open ? [open, ...closedMonths(w, c)] : [];
+  const burned = new Map(months.map((m) => [m, Math.max(0, -(m.flows.token ?? 0))]));
+  let sum = 0;
+  const take = (day: number, paidFd: number): void => {
+    const month = months.find((m) => m.fromDay <= day);
+    const part = Math.min(cents(paidFd * w.cfg.token.fees.burnShare), month ? burned.get(month)! : 0);
+    if (month) burned.set(month, burned.get(month)! - part);
+    sum += part;
+  };
+  // An order is given by day, before its own midnight's check.
+  const ahead = aheadOrders(w, c).filter((o) => o.day >= r.authFrom);
+  for (const o of ahead) if (o.inFd && o.day > from && o.day <= check) take(o.day, prepayPrice(w, c, o.weeks).fd);
+  let credit = 0;
+  for (let due = r.authFrom + wd; due < r.next; due += wd) {
+    credit += ahead.reduce((s, o) => s + (o.day >= due - wd && o.day < due ? o.weeks : 0), 0);
+    if (credit > 0) credit--;
+    else if (due - 1 >= from && due - 1 < check && !r.bills.some(([, day]) => day === due)) take(due - 1, fd);
+  }
+  return sum;
+}
 
 /**
  * What a pay in FD or dollars can't cover now, for what takes FD alone or dollars alone: weeks paid ahead (in a wind-up, FD

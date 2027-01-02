@@ -254,7 +254,8 @@ describe("the programs", () => {
     expect(got.map((g) => g.trouble)).toEqual(cookies.map(() => null));
     // Which of them ask before the world is open is the machine's to say; one at least does.
     expect(got.map((g) => g.state)).toContain("catching-up");
-    expect(Math.max(...got.map((g) => g.ms))).toBeLessThan(10_000);
+    // A loaded CI runner has taken 10,523 ms, so the bound says only that no page hangs.
+    expect(Math.max(...got.map((g) => g.ms))).toBeLessThan(30_000);
     p.child.kill("SIGTERM");
     expect(await p.ended).toBe(0);
   }, 90_000);

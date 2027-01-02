@@ -762,6 +762,9 @@ export function cashLine(own: Pick<Own, "cash">): { days: CashDay[]; fromDay: nu
   return { days, fromDay: days[0]?.day ?? null };
 }
 
+/** What a company is owed less what it owes at the end of each day on record (`net`), and what it owes (`owes`). */
+export const owedEnds = (own: Pick<Own, "cash">): Map<number, { net: number; owes: number }> => new Map(cashLine(own).days.map((d) => [d.day, { net: d.owedTo - d.owedBy, owes: d.owedBy }]));
+
 /** The cash line over a span: what a screen draws, with the days nobody recorded named and never drawn as zero. */
 export interface CashSpan {
   /** The span's first day, and how many days it covers with today. */

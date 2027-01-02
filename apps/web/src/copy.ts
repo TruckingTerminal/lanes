@@ -1091,7 +1091,7 @@ export const FINANCE = {
   aheadQuiet: "Just the road costs.",
   aheadSee: "See it day by day",
   aheadChart: (low: string, date: string) => `Cash over the next 30 days, lowest ${low} FD on ${date}. Arrow keys move the day.`,
-  flow: { invoice: "invoice", reserve: "from the Reserve", running: "on the road", delivered: "paid on delivery", check: "weekly check", loans: "loan payments", fuelTax: "fuel tax", carriers: "carrier pay" } as Record<string, string>,
+  flow: { invoice: "invoice", reserve: "from the Reserve", running: "on the road", delivered: "paid on delivery", check: "weekly check", loans: "loan payments", fee: "weekly fee", fuelTax: "fuel tax", carriers: "carrier pay" } as Record<string, string>,
   // What can be done, with today's figures.
   movesTitle: "What you can do",
   moveCash: (n: number, fd: string) => `Cash ${n === 1 ? "an invoice" : `${n} invoices`} · +${fd} FD`,
@@ -1593,7 +1593,7 @@ export const EXPLAIN = (cfg: EconomyConfig): Record<string, Ex> => ({
   "loan.rate": { what: "What the loan costs each week on what you still owe.", how: `${pct2(cfg.equipmentFinance.purchase.weeklyRate[0])} to ${pct2(cfg.equipmentFinance.purchase.weeklyRate[1])} a week. The better your credit score when you sign, the lower the rate.`, moves: "A better score lowers the rate on your next loan. The rate on a loan you already have never changes." },
   "finance.factoringRate": { what: "The share the factor keeps of every load under contract.", how: "It depends on your fleet size the day you sign, and it's fixed for the term.", moves: "Having more trucks when you renew lowers it." },
   "finance.quickPayFee": { what: "The cost of being paid on delivery, one load at a time.", how: `It's ${pctOf(cfg.token.payment.quickPayPct)} of the load.`, moves: "Nothing moves it, because it's fixed. Use it for emergencies." },
-  "guide.gapToTruck": { what: "How far you are from your next truck.", how: `It's the cash you need now for the cheapest truck, minus your deposit and any cash above ${cfg.guide.gapCushionWeeks} weeks of costs.`, moves: "Hauling closes it. It also moves when the cheapest truck on offer changes, and with your spending once your first week closes." },
+  "guide.gapToTruck": { what: "How far you are from your next truck.", how: `It's the cash you need now for the cheapest truck in good shape for the freight you haul, minus your deposit and any cash above ${cfg.guide.gapCushionWeeks} weeks of costs.`, moves: "Hauling closes it. It also moves when a different truck becomes the cheapest one in good shape for your freight, and with your spending once your first week closes." },
   "guide.cushion": { what: "How many weeks your cash covers your own spending.", how: `It's your cash, divided by your average weekly spending over the last ${cfg.guide.cushionAvgWeeks} weeks.`, moves: "Earning more, spending less, and buying nothing in a slump." },
   "move.cost": { what: "What this empty run should cost before the next load.", how: "It adds up fuel, your driver's pay and tolls over the empty miles, at today's prices.", moves: "The distance, the price of diesel, the truck's mpg, and the tolls on the way." },
   // Page batch P30, item 3: with the wind-up settling in full, the check also counts the deposit a lease holds for you.
@@ -1639,8 +1639,8 @@ export const GUIDE_LABEL = {
   debtValue: (n: number, of: number) => `Weekly checks in debt: ${n} of ${of}`,
   gap: "Gap to the next truck",
   gapValue: (fd: string) => `Your next truck: ${fd} FD away`,
-  /** What moved the gap since the player last looked (the writer's copy-player1.md, row 4). */
-  gapWhyCheapest: "The cheapest truck changed. Listings come and go, and the used lot sells out and restocks.",
+  /** What moved the gap since the player last looked (the writer's copy-player1.md, row 4): the line shown. copy-pending.ts gapWhyCheapestSince is its old wording, unused; a change there moves the notes stamp. */
+  gapWhyCheapest: "The cheapest truck in good shape for your freight isn't the same one as when you last opened this figure. Listings come and go, and the used lot sells out and restocks.",
   gapWhyCushion: (weeks: number) => `Your first week closed, so the gap now sets aside ${weeks} weeks of your spending.`,
 };
 

@@ -3,7 +3,8 @@
  * each part on its day: invoices and Reserve money coming in, the rent on trucks it has out on lease, its weekly bills, loan
  * payments, the weekly fee, the fuel tax on the miles already run, the yearly permit, and what a brokerage owes its carriers.
  * No load that isn't delivered is in it, and no cost a truck has yet to run up. The walk is its own, apart from Finance's
- * free 30 days (figures.ts cashPath), which takes a daily cost off as well and has no line for the fee. Beside it, and
+ * free 30 days (figures.ts cashPath), which takes a daily cost off as well; the fee's nights are one list for both
+ * (feeview.ts feeNights). Beside it, and
  * called guesses: the cash over the next four weeks if each goes like a typical one of the last four (guessAhead), and what
  * the next truck would take and cost (nextTruckAhead). It reads the world, the books and the record, and writes nothing.
  *
@@ -12,16 +13,16 @@
  * and the fuel tax. So every item has the day the other screens give it (`day`) and the night it settles in (`night`).
  */
 import type { TractorTier } from "@lanes/config";
-import { companyAccount, dayOf, expectedRepairPerMile, feeFdFor, feeRecord, feeShut, feeWeekBill, feeWeekDays, fuelPrice, holdingCostApplies, leasedOut, locksOn, ownerDrawFd, ownsTruck, peekDiscount, samePerson, settlementShare, stakeDiscount, tripCost, type Company, type TruckSpec, type World } from "@lanes/engine";
+import { companyAccount, dayOf, expectedRepairPerMile, feeShut, fuelPrice, holdingCostApplies, leasedOut, locksOn, ownerDrawFd, ownsTruck, peekDiscount, samePerson, settlementShare, stakeDiscount, tripCost, type Company, type TruckSpec, type World } from "@lanes/engine";
 import { STARTER_TRUCK } from "../breakeven.js";
 import { leaseWeeklyMin } from "../confirmspecs.js";
 import { nextWeeklyCheckDay, shownTrucks } from "../figures.js";
-import { feeCarrier } from "../feeview.js";
+import { feeNights } from "../feeview.js";
 import { openLoan } from "../finance.js";
 import { fuelTaxSoFar, invoices, weekBills } from "../ledger.js";
 import { flowsBetween, nextGoal, type Goal } from "../nexttruck.js";
 import { paceHere } from "../server/money.js";
-import { cashLine, haulFigures, recordReach } from "./readers.js";
+import { cashLine, haulFigures, owedEnds, recordReach } from "./readers.js";
 import { recorderOf } from "./recorder.js";
 
 /** How many nights ahead the picture goes, today's the first. */
@@ -83,28 +84,8 @@ export function moneyAhead(w: World, c: Company): Ahead | null {
   for (const r of c.reserveOut ?? []) add({ kind: "reserve", day: r.day, night: r.day - 1, fd: r.fd });
   for (const r of w.receivables) if (r.payer === c.id && r.holder !== c.id) add({ kind: "carriers", day: r.dueDay, night: r.dueDay - 1, fd: -r.amountFd });
 
-  // The fee (fees.ts feesDay): a bill unpaid is taken tonight, then each week's as its day starts, from credit first. This
-  // week's is on the most trucks run in it so far; the later ones on today's.
-  let feeNoPrice = false;
-  const bill = feeCarrier(w, c) === c ? feeWeekBill(w, c) : null;
-  if (bill) {
-    const r = feeRecord(w, c);
-    const fee = (day: number, night: number, usd: number): void => {
-      if (!(usd > 0.005)) return;
-      const fd = feeFdFor(w, usd);
-      if (Number.isFinite(fd)) add({ kind: "fee", day, night, fd: -fd });
-      else feeNoPrice = true;
-    };
-    fee(today, today, r?.dueUsd ?? 0);
-    let credit = r?.credit ?? 0;
-    const first = r?.next ?? Math.max(c.createdDay, today) + feeWeekDays(w);
-    for (let day = first; day - 1 <= last; day += feeWeekDays(w)) {
-      const usd = (day === first ? bill.peak : bill.today).usd;
-      const used = Math.min(credit, usd);
-      credit -= used;
-      fee(day, day - 1, cents(usd - used));
-    }
-  }
+  const { bills: fees, noPrice: feeNoPrice } = feeNights(w, c, last);
+  for (const f of fees) add({ kind: "fee", day: f.day, night: f.night, fd: -f.fd });
 
   // The yearly permit (world.ts payPermits), on the last night of a game year; a brokerage wound down renews none.
   const year = cfg.time.daysPerSeason;
@@ -252,8 +233,10 @@ export function guessAhead(w: World, c: Company, a: Ahead): Guess | null {
   const { cfg } = w;
   const now = w.t / cfg.time.gameMinutesPerDay;
   const today = dayOf(w.t, cfg);
-  const days = new Map(cashLine(recorderOf(w)!.own.get(c.id)!).days.map((d) => [d.day, d]));
-  const owed = (day: number): number => days.get(day)!.owedTo - days.get(day)!.owedBy;
+  const own = recorderOf(w)!.own.get(c.id)!;
+  const cashThen = new Map(cashLine(own).days.map((d) => [d.day, d.cash]));
+  const ends = owedEnds(own);
+  const owed = (day: number): number => ends.get(day)!.net;
   const check = nextWeeklyCheckDay(w);
   // The year's permit, where a week holds one: the next is a year off, or on the picture's own night.
   const turned = Math.floor(today / cfg.time.daysPerSeason) * cfg.time.daysPerSeason;
@@ -263,7 +246,7 @@ export function guessAhead(w: World, c: Company, a: Ahead): Guess | null {
     const permit = !cfg.seasonClose.enabled && turned > from && turned <= to && turned > c.createdDay ? cfg.permits.carrierAuthorityFd : 0;
     // The week's one check, `k - 1` or `k` back from the one to come.
     const night = check - 7 * Math.ceil((check - to + 1) / 7);
-    return { from, to, fd: (f ? f.inFd - f.outFd : 0) + owed(to - 1) - owed(from - 1) + permit + heldThen(w, c, days.get(night)!.cash, Math.round((check - night) / 7) - 1) };
+    return { from, to, fd: (f ? f.inFd - f.outFd : 0) + owed(to - 1) - owed(from - 1) + permit + heldThen(w, c, cashThen.get(night)!, Math.round((check - night) / 7) - 1) };
   });
   const mid = middle(had.map((x) => x.fd));
   const weeks = had.map((x, i): GuessWeek => ({ ...x, use: i === mid.best ? "best" : i === mid.worst ? "worst" : "counts" }));
