@@ -44,7 +44,7 @@ export function ProPage({ parts = PRO_PARTS }: { parts?: readonly ProPart[] }): 
           <p class="pro-lead">
             {PRO.lead} {PRO.fair} {v.active ? <span class="muted">{PRO.aside}</span> : null}
           </p>
-          <Stands v={v} ready={ready} />
+          <Stands v={v} />
           <Parts ready={ready} />
           <Cost v={v} />
           {v.hand ? <ByHand v={v} /> : null}
@@ -70,18 +70,17 @@ function Parts({ ready }: { ready: readonly ProPart[] }): JSX.Element {
   );
 }
 
-/** Where the company stands: what it has now and until when, or what it had, what went quiet and what is always free. */
-function standLines(v: ProView, ready: readonly ProPart[]): string[] {
+/** Where the company stands: what it has now and until when; or what it had, that its record goes on, and what is always free, in three paragraphs however many parts there are. */
+function standLines(v: ProView): string[] {
   const left = leftWords(v.leftMin, null, S.game!.w.cfg.time.gameMinutesPerDay);
   if (v.active) return [v.how === "test" ? PRO.byHand : v.how === "trial" ? PRO.trial(startOf(v.endsDay!), left) : PRO.paid(startOf(v.endsDay!), left)];
   if (v.how === null) return [PRO.never, PRO.free];
-  const named = ready.filter((p) => !p.ended).map((p) => p.name);
-  return [v.how === "test" ? PRO.offByHand : PRO.lapsed(startOf(v.endsDay!), v.shut?.say !== PRO.whyBarred), ...ready.flatMap((p) => p.ended ?? []), ...(named.length ? [PRO.quiet(named)] : []), PRO.free];
+  return [v.how === "test" ? PRO.offByHand : PRO.lapsed(startOf(v.endsDay!), v.shut?.say !== PRO.whyBarred), PRO.ended, `${PRO.free} ${PRO.freeRows}`];
 }
-function Stands({ v, ready }: { v: ProView; ready: readonly ProPart[] }): JSX.Element {
+function Stands({ v }: { v: ProView }): JSX.Element {
   return (
     <Card title={PRO.standHead}>
-      {standLines(v, ready).map((l) => (
+      {standLines(v).map((l) => (
         <p key={l} class="small">
           {l}
         </p>

@@ -12,9 +12,12 @@ import { LockedRow } from "../src/ui/pro/LockedRow.js";
 import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
 import { DidLog } from "../src/ui/pro/DidLog.js";
 import { BIDS_PAGE, BidsPro } from "../src/ui/pro/BidsPro.js";
+import { HaulsPro } from "../src/ui/pro/HaulsPro.js";
 import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
+import { PayersPro } from "../src/ui/pro/PayersPro.js";
+import { RivalPro } from "../src/ui/pro/RivalPro.js";
 import { ProFold } from "../src/ui/pro/ProFold.js";
-import { R3, R3_F, recorderOf } from "../src/pro/recorder.js";
+import { PAID, R3, R3_F, R4, R4_F, recorderOf } from "../src/pro/recorder.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { RackBody } from "../src/ui/Rack.js";
 import { menuRows, TopBar } from "../src/ui/TopBar.js";
@@ -134,13 +137,36 @@ const SCREENS: Screen[] = [
     },
     back: null,
   },
+  {
+    name: "A Pro fold and a locked row: the folds on Staff, on Intel and on a carrier's page there, open",
+    show: async (root) => {
+      await page("paid")(root);
+      // Two pages of trucks' loads by hand, an invoice lost, and a bid another carrier won.
+      const day = Math.floor(x.w.t / 1440) - 1;
+      const rival = x.w.companies.find((c) => c.role === "carrier" && c.id !== x.c.id)!;
+      const load = (i: number): number[] => Object.assign(new Array<number>(R4_F).fill(0), { [R4.day]: day, [R4.truck]: i + 1, [R4.driver]: i + 1, [R4.by]: 1, [R4.payer]: rival.id, [R4.loadedMi]: 400, [R4.gross]: 900, [R4.fuel]: 200, [R4.profit]: 700, [R4.paid]: i ? PAID.paid : PAID.lost, [R4.owedHeld]: i ? 0 : 900, [R4.recv]: 1, [R4.paidDay]: day - 1, [R4.dueDay]: day });
+      const bid = Object.assign(new Array<number>(R3_F).fill(0), { [R3.round]: 1, [R3.truck]: 1, [R3.d]: 1, [R3.rate]: 200, [R3.winRate]: 190, [R3.winner]: rival.id, [R3.why]: -1, [R3.bookNow]: 250 });
+      recorderOf(x.w)!.own.set(x.c.id, { ...blankOwn(), loads: Array.from({ length: 25 }, (_, i) => load(i)), bids: [{ day, v: bid }] } as never);
+      draw(root, h("div", null, h(HaulsPro, null), h(PayersPro, null), h(RivalPro, { c: rival })));
+      await settle();
+      for (const d of all(root).filter((e) => e.localName === "details")) {
+        d.open = true;
+        press(d, "toggle");
+      }
+      await settle();
+      press(byKey(root, "pro.next"));
+      await settle();
+      expect(["pro.days", "pro.by", "pro.before", "pro.haulProfit", "pro.haulEmpty", "pro.haulCost", "pro.payRate", "pro.payDays", "pro.payLate", "pro.payLost", "pro.lostLoads", "pro.lostRate", "pro.lostBid"].filter((k) => !byKey(root, k))).toEqual([]);
+    },
+    back: null,
+  },
 ];
 
 describe("help lines: LANES Pro", () => guardScreens(SCREENS, []));
 
 describe("help lines: every control written in Pro's files names its line", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx", "MarketsPro.tsx", "BidsPro.tsx"]) {
+  for (const f of ["ProPage.tsx", "LockedRow.tsx", "ProFold.tsx", "DidLog.tsx", "TrialLast.tsx", "MarketsPro.tsx", "BidsPro.tsx", "HaulsPro.tsx", "Spans.tsx"]) {
     it(f, () => {
       const src = readFileSync(join(here, "..", "src", "ui", "pro", f), "utf8");
       const tags = [...src.matchAll(/<(?:Btn|Switch|button|summary|input|select|textarea)\b(?:[^>{]|\{(?:[^{}]|\{[^{}]*\})*\})*>/g)].map((m) => m[0]);

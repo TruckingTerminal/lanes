@@ -1,4 +1,4 @@
-import { HOW, LOST_WHY, MONTH_DAYS, R1, R1_F, R1W_DAYS, R2, R2_F, R3, R3_F, R4, R4M, R5, R5_F, R5W, R6, R6_F, R7, R8, RL, RL_F, TIERS, type DayRows, type Own, type Recorder } from "./recorder.js";
+import { HOW, LOST_WHY, MONTH_DAYS, PAID, R1, R1_F, R1W_DAYS, R2, R2_F, R3, R3_F, R4, R4M, R5, R5_F, R5W, R6, R6_F, R8, RL, RL_F, TIERS, type DayRows, type Own, type Recorder } from "./recorder.js";
 
 /**
  * Readers of the recorder's records (recorder.ts) for the screens to come: pure functions of the records and the day they
@@ -429,6 +429,63 @@ export function winRates(own: Pick<Own, "bids">, me: number, today: number, span
   return { all: winOf(bids, won), byLane: new Map([...lanes].map(([k, [b, x]]) => [k, winOf(b, x)])), byPrice: bands.map(([b, x]) => winOf(b!, x!)), noBookNow: winOf(none[0]!, none[1]!), lostWhy, lostTo };
 }
 
+/** A lane's loads that one carrier took from the company's bids: how many, the mean rate a mile it won them at, and the company's own mean bid on them (its lowest that could win, on a load with more than one). */
+export interface LostLane {
+  o: number;
+  d: number;
+  eq: number;
+  loads: number;
+  theirs: number;
+  yours: number;
+}
+/** What one carrier took from the company's bids. `busy`: the loads it won where every truck of the company's that bid had won another at the same round. */
+export interface LostTo {
+  loads: number;
+  busy: number;
+  /** The most loads first. */
+  lanes: LostLane[];
+}
+
+/**
+ * The loads `rival` won at a round over a bid of the company's (`me`), by lane, as far back as R3 goes: a load counts once,
+ * however many trucks bid on it, and only if one of those bids could have won it (couldWin). The rate each went for is the
+ * one the company's own result showed. Another company's losing bid is nowhere in the record.
+ */
+export function loadsLostTo(own: Pick<Own, "bids">, me: number, rival: number): LostTo {
+  const loads = new Map<string, { o: number; d: number; eq: number; theirs: number; yours: number | null }>();
+  for (const { day, v } of own.bids) {
+    const winners = new Map<number, Set<number>>();
+    for (let i = 0; i < v.length; i += R3_F) {
+      if (v[i + R3.result] !== 1) continue;
+      const round = v[i + R3.round]!;
+      winners.set(round, (winners.get(round) ?? new Set()).add(v[i + R3.truck]!));
+    }
+    for (let i = 0; i < v.length; i += R3_F) {
+      if (v[i + R3.result] === 1 || v[i + R3.winner] !== rival || v[i + R3.winRate]! < 0) continue;
+      const round = v[i + R3.round]!;
+      const load = v[i + R3.load]!;
+      // A load gone from the world before its row was written has no id: its round, lane and rate name it.
+      const k = load > 0 ? String(load) : `${day}-${round}-${v[i + R3.o]}-${v[i + R3.d]}-${v[i + R3.eq]}-${v[i + R3.winRate]}`;
+      let x = loads.get(k);
+      if (!x) loads.set(k, (x = { o: v[i + R3.o]!, d: v[i + R3.d]!, eq: v[i + R3.eq]!, theirs: v[i + R3.winRate]! / 100, yours: null }));
+      if (couldWin(v, i, me, winners.get(round))) x.yours = Math.min(x.yours ?? Infinity, v[i + R3.rate]! / 100);
+    }
+  }
+  const lanes = new Map<string, LostLane>();
+  let busy = 0;
+  for (const x of loads.values()) {
+    if (x.yours === null) {
+      busy++;
+      continue;
+    }
+    const k = laneId(x.o, x.d, x.eq);
+    const l = lanes.get(k) ?? { o: x.o, d: x.d, eq: x.eq, loads: 0, theirs: 0, yours: 0 };
+    lanes.set(k, { ...l, loads: l.loads + 1, theirs: l.theirs + x.theirs, yours: l.yours + x.yours });
+  }
+  const out = [...lanes.values()].map((l) => ({ ...l, theirs: l.theirs / l.loads, yours: l.yours / l.loads })).sort((a, b) => b.loads - a.loads || a.o - b.o || a.d - b.d || a.eq - b.eq);
+  return { loads: loads.size - busy, busy, lanes: out };
+}
+
 // --- Trucks and drivers (R4, R5) ---------------------------------------------------------------------------------------
 
 export interface HaulFigures {
@@ -439,8 +496,13 @@ export interface HaulFigures {
   emptyMi: number;
   /** Empty miles as a share of all miles; null with none. */
   emptyShare: number | null;
-  /** Each cost a mile over all miles, loaded and empty (FD); null with no miles. */
-  perMile: { fuel: number; tolls: number; driver: number; upkeep: number; lessor: number; settlement: number; fee: number } | null;
+  /**
+   * Each cost a mile over all miles, loaded and empty (FD), as the profit counts it; null with no miles. `driver` has the
+   * owner's own pay in it; `lessor` is the lessor's share past the part that paid the week's lease minimum. `all` is what the
+   * loads paid, detention with it, less their profit: the whole cost. `fee`, the quick pay and factoring fees, is in no profit
+   * and not in `all`.
+   */
+  perMile: { fuel: number; tolls: number; driver: number; upkeep: number; lessor: number; settlement: number; fee: number; all: number } | null;
   onTime: number;
   /** From R5: days idle, at home and in the shop (24 hours to a day), the fixed costs over the span (FD), and days recorded. */
   idleDays: number;
@@ -451,7 +513,17 @@ export interface HaulFigures {
 }
 
 const blank = (): HaulFigures => ({ loads: 0, gross: 0, profit: 0, loadedMi: 0, emptyMi: 0, emptyShare: null, perMile: null, onTime: 0, idleDays: 0, homeDays: 0, shopDays: 0, fixed: 0, truckDays: 0 });
-type Costs = { fuel: number; tolls: number; driver: number; upkeep: number; lessor: number; settlement: number; fee: number };
+/** `lessor`: the whole share; `detention`: what the docks paid, no cost, kept to work the cost out. */
+type Costs = { fuel: number; tolls: number; driver: number; upkeep: number; lessor: number; settlement: number; fee: number; detention: number };
+const noCosts = (): Costs => ({ fuel: 0, tolls: 0, driver: 0, upkeep: 0, lessor: 0, settlement: 0, fee: 0, detention: 0 });
+
+/** The costs a mile (HaulFigures.perMile). */
+function milesCost(c: Costs, gross: number, profit: number, mi: number): HaulFigures["perMile"] {
+  const all = gross + c.detention - profit;
+  const plain = c.fuel + c.tolls + c.driver + c.upkeep + c.settlement;
+  const lessor = Math.min(c.lessor, Math.max(0, all - plain));
+  return { fuel: c.fuel / mi, tolls: c.tolls / mi, driver: c.driver / mi, upkeep: c.upkeep / mi, lessor: lessor / mi, settlement: c.settlement / mi, fee: c.fee / mi, all: all / mi };
+}
 
 function finish(m: Map<number, HaulFigures & { costs?: Costs; idleH?: number; homeH?: number; shopH?: number }>): Map<number, HaulFigures> {
   const out = new Map<number, HaulFigures>();
@@ -465,7 +537,7 @@ function finish(m: Map<number, HaulFigures & { costs?: Costs; idleH?: number; ho
       loadedMi: x.loadedMi,
       emptyMi: x.emptyMi,
       emptyShare: mi > 0 ? x.emptyMi / mi : null,
-      perMile: mi > 0 && c ? { fuel: c.fuel / mi, tolls: c.tolls / mi, driver: c.driver / mi, upkeep: c.upkeep / mi, lessor: c.lessor / mi, settlement: c.settlement / mi, fee: c.fee / mi } : null,
+      perMile: mi > 0 && c ? milesCost(c, x.gross, x.profit, mi) : null,
       onTime: x.onTime,
       idleDays: (x.idleH ?? 0) / 24,
       homeDays: (x.homeH ?? 0) / 24,
@@ -477,22 +549,57 @@ function finish(m: Map<number, HaulFigures & { costs?: Costs; idleH?: number; ho
   return out;
 }
 
+/** What haulFigures counts by: the truck, its driver, who booked the load (0 the owner's hand, 1 the dispatch team), or the fleet as one (0). */
+export type HaulKey = "truck" | "driver" | "by" | "fleet";
+
+/** Who and what is the company's now, which no row says: whether a truck is in its fleet, and whether a person is its owner or on its payroll. */
+export interface Ours {
+  truck: (id: number) => boolean;
+  person: (id: number) => boolean;
+}
+
 /**
- * Profit, the cost a mile split, the empty share and idle days over the span, by truck (`key` "truck") or by driver
- * ("driver"): from each load's row (R4) and the monthly rows of loads rolled up (a month counts when it starts inside the
- * span); and the truck days (R5, with its weekly rows past R5's daily span).
+ * The people who drove for the company, by its rows alone. R5 closes a truck's day with whoever sits in it at midnight, and
+ * by the midnight of the day a truck was sold that can be the buyer's driver. So a person is taken from a load's row, or
+ * from a truck day after which the truck was still the company's: it has a row on the next recorded day too, or on the last
+ * one recorded it is in the fleet now.
  */
-export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" | "truckWeeks">, today: number, span: number, key: "truck" | "driver"): Map<number, HaulFigures> {
+function droveForUs(own: Pick<Own, "loads" | "loadMonths" | "truckDays">, ours: Ours | undefined): Set<number> {
+  const people = new Set<number>();
+  for (const r of own.loads) people.add(r[R4.driver]!);
+  for (const r of own.loadMonths) people.add(r[R4M.driver]!);
+  const trucksOn = (d: DayRows): Set<number> => new Set(d.v.filter((_, i) => i % R5_F === R5.truck));
+  own.truckDays.forEach((d, i) => {
+    const next = own.truckDays[i + 1];
+    const after = next ? trucksOn(next) : null;
+    for (let k = 0; k < d.v.length; k += R5_F) {
+      const truck = d.v[k + R5.truck]!;
+      if (after ? after.has(truck) : ours?.truck(truck)) people.add(d.v[k + R5.driver]!);
+    }
+  });
+  return people;
+}
+
+/**
+ * Profit, the cost a mile split, the empty share and idle days over the span, by truck, by driver, by who booked the load or
+ * for the fleet as one (`key`): from each load's row (R4) and the monthly rows of loads rolled up (a month counts when it
+ * starts inside the span; its rows have no detention and no owner's pay of their own, so a cost a mile reads as it does over
+ * daily rows only within R4's daily span); and the truck days (R5, with its weekly rows past R5's daily span), which name no
+ * booker. By driver, a truck day counts for a person who drove for the company (droveForUs) or is its own now (`ours`), and
+ * else for nobody in the seat (0).
+ */
+export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" | "truckWeeks">, today: number, span: number, key: HaulKey, ours?: Ours): Map<number, HaulFigures> {
   const from = today - span;
+  const pick = (r: readonly number[], c: { truck: number; driver: number; by: number }): number => (key === "fleet" ? 0 : r[c[key]]!);
   const m = new Map<number, HaulFigures & { costs: Costs; idleH: number; homeH: number; shopH: number }>();
   const at = (k: number) => {
     let x = m.get(k);
-    if (!x) m.set(k, (x = { ...blank(), costs: { fuel: 0, tolls: 0, driver: 0, upkeep: 0, lessor: 0, settlement: 0, fee: 0 }, idleH: 0, homeH: 0, shopH: 0 }));
+    if (!x) m.set(k, (x = { ...blank(), costs: noCosts(), idleH: 0, homeH: 0, shopH: 0 }));
     return x;
   };
   for (const r of own.loads) {
     if (r[R4.day]! < from || r[R4.day]! >= today) continue;
-    const x = at(key === "truck" ? r[R4.truck]! : r[R4.driver]!);
+    const x = at(pick(r, R4));
     x.loads++;
     x.gross += r[R4.gross]!;
     x.profit += r[R4.profit]!;
@@ -501,17 +608,18 @@ export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" 
     x.onTime += r[R4.onTime]!;
     x.costs.fuel += r[R4.fuel]!;
     x.costs.tolls += r[R4.tolls]!;
-    x.costs.driver += r[R4.driverPay]!;
+    x.costs.driver += r[R4.driverPay]! + r[R4.draw]!;
     x.costs.upkeep += r[R4.upkeep]!;
     x.costs.lessor += r[R4.lessor]!;
     x.costs.settlement += r[R4.settlement]!;
     x.costs.fee += r[R4.fee]!;
+    x.costs.detention += r[R4.detention]!;
   }
   for (const r of own.loadMonths) {
     // A load is in its row or in its month, never both (a row still waiting stays a row while later ones roll up).
     const start = r[R4M.month]! * MONTH_DAYS;
     if (start < from || start >= today) continue;
-    const x = at(key === "truck" ? r[R4M.truck]! : r[R4M.driver]!);
+    const x = at(pick(r, R4M));
     x.loads += r[R4M.loads]!;
     x.gross += r[R4M.gross]!;
     x.profit += r[R4M.profit]!;
@@ -527,10 +635,12 @@ export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" 
     x.costs.fee += r[R4M.fee]!;
   }
   const firstTruckDay = own.truckDays[0]?.day ?? today;
+  const crew = key === "driver" ? droveForUs(own, ours) : null;
+  const seat = (id: number): number => (crew!.has(id) || ours?.person(id) ? id : 0);
   for (const d of own.truckDays) {
-    if (d.day < from || d.day >= today) continue;
+    if (key === "by" || d.day < from || d.day >= today) continue;
     for (let i = 0; i < d.v.length; i += R5_F) {
-      const x = at(key === "truck" ? d.v[i + R5.truck]! : d.v[i + R5.driver]!);
+      const x = at(key === "fleet" ? 0 : key === "driver" ? seat(d.v[i + R5.driver]!) : d.v[i + R5.truck]!);
       x.idleH += d.v[i + R5.idle]!;
       x.homeH += d.v[i + R5.home]!;
       x.shopH += d.v[i + R5.shop]!;
@@ -538,12 +648,12 @@ export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" 
       x.truckDays++;
     }
   }
-  // Weekly truck rows carry no driver: they count by truck only.
-  if (key === "truck")
+  // Weekly truck rows carry no driver: they count by truck and for the fleet only.
+  if (key === "truck" || key === "fleet")
     for (const r of own.truckWeeks) {
       const start = r[R5W.week]! * 7;
       if (start < from || start >= firstTruckDay) continue;
-      const x = at(r[R5W.truck]!);
+      const x = at(key === "fleet" ? 0 : r[R5W.truck]!);
       x.idleH += r[R5W.idle]!;
       x.homeH += r[R5W.home]!;
       x.shopH += r[R5W.shop]!;
@@ -553,48 +663,84 @@ export function haulFigures(own: Pick<Own, "loads" | "loadMonths" | "truckDays" 
   return finish(m);
 }
 
-// --- Payers (R4, R7) ---------------------------------------------------------------------------------------------------
+// --- Payers (R4) -------------------------------------------------------------------------------------------------------
 
+/** One payer's loads and its paper to the company, by exact days: the loads by the day delivered, the paper by the day it was settled. */
 export interface PayerFigures {
+  /** The loads delivered in the span, what they paid, and FD a loaded mile; null with no miles. `spot`: those paid for on delivery (the lessor, the factor or quick pay), which leave no paper to wait for. */
+  loads: number;
+  gross: number;
+  payPerMile: number | null;
+  spot: number;
+  /** The paper settled in the span: paid (`late` of it after its due day, or held back first), and lost when its payer was wound up. */
   paid: number;
-  onTime: number;
   late: number;
   lost: number;
-  /** Late as a share of what was paid or lost; mean days from delivery to pay; FD a loaded mile from R4's rows in the span. */
+  lostFd: number;
+  /** Late or lost as a share of paid or lost; mean days from delivery to pay over what was paid. Null with none. */
   lateShare: number | null;
   daysToPay: number | null;
-  payPerMile: number | null;
-  lateLoads: number;
+  /** Paper that went to a factor in the span before it was settled: cashed early, or taken at a restart. */
+  sold: number;
+  /** Paper not settled yet, whenever it was delivered, held back or still to come due. */
+  open: number;
 }
 
-/** By payer (company id; 0 for the NPC shippers; −1 for loads paid at delivery, which name none), over the weeks that end in the span. */
-export function payerFigures(own: Pick<Own, "payers" | "loads">, today: number, span: number): Map<number, PayerFigures> {
-  const fromWeek = Math.floor((today - span) / 7);
-  const m = new Map<number, { onTime: number; late: number; lost: number; days: number; lateLoads: number; gross: number; mi: number }>();
+/**
+ * The day an invoice's money came in, from its row (paid, and with no part of it held back before): the midnight that ends the
+ * day the recorder wrote, since the engine settles paper as a day closes (receivables.ts) and the recorder names the day
+ * that closed. So an invoice paid when it was due has its due day here. The rest of a held-back one carries the day it came.
+ */
+const moneyDay = (r: readonly number[]): number => (r[R4.owedHeld]! > 0 ? r[R4.paidDay]! : r[R4.paidDay]! + 1);
+
+/**
+ * By payer over the span (company id; 0 for the game's own shippers; −1 for quick pay, whose pay card names no payer), from
+ * each load's row (R4). A payer with paper still open is in it whatever the span.
+ */
+export function payerFigures(own: Pick<Own, "loads">, today: number, span: number): Map<number, PayerFigures> {
+  const m = new Map<number, PayerFigures & { mi: number; days: number }>();
   const at = (p: number) => {
     let x = m.get(p);
-    if (!x) m.set(p, (x = { onTime: 0, late: 0, lost: 0, days: 0, lateLoads: 0, gross: 0, mi: 0 }));
+    if (!x) m.set(p, (x = { loads: 0, gross: 0, payPerMile: null, spot: 0, paid: 0, late: 0, lost: 0, lostFd: 0, lateShare: null, daysToPay: null, sold: 0, open: 0, mi: 0, days: 0 }));
     return x;
   };
-  for (const r of own.payers) {
-    if (r[R7.week]! < fromWeek || r[R7.week]! * 7 >= today) continue;
-    const x = at(r[R7.payer]!);
-    x.onTime += r[R7.onTime]!;
-    x.late += r[R7.late]!;
-    x.lost += r[R7.lost]!;
-    x.days += r[R7.daysSum]!;
-    x.lateLoads += r[R7.lateLoads]!;
-  }
+  const inSpan = (day: number): boolean => day >= today - span && day < today;
   for (const r of own.loads) {
-    if (r[R4.day]! < today - span || r[R4.day]! >= today) continue;
-    const x = at(r[R4.payer]!);
-    x.gross += r[R4.gross]!;
-    x.mi += r[R4.loadedMi]!;
+    const p = r[R4.payer]!;
+    const paid = r[R4.paid]!;
+    const held = r[R4.recv]! > 0;
+    if (inSpan(r[R4.day]!)) {
+      const x = at(p);
+      x.loads++;
+      x.gross += r[R4.gross]!;
+      x.mi += r[R4.loadedMi]!;
+      if (!held) x.spot++;
+    }
+    if (!held) continue;
+    if (paid === PAID.waiting || paid === PAID.heldBack) {
+      at(p).open++;
+      continue;
+    }
+    if (paid === PAID.paid) {
+      const day = moneyDay(r);
+      if (!inSpan(day)) continue;
+      const x = at(p);
+      x.paid++;
+      x.days += day - r[R4.day]!;
+      if (r[R4.owedHeld]! > 0 || day > r[R4.dueDay]!) x.late++;
+      continue;
+    }
+    if (!inSpan(r[R4.paidDay]!)) continue;
+    if (paid === PAID.lost) {
+      const x = at(p);
+      x.lost++;
+      x.lostFd += r[R4.owedHeld]!;
+    } else if (paid === PAID.sold) at(p).sold++;
   }
   const out = new Map<number, PayerFigures>();
-  for (const [p, x] of [...m].sort((a, b) => a[0] - b[0])) {
-    const paid = x.onTime + x.late;
-    out.set(p, { paid, onTime: x.onTime, late: x.late, lost: x.lost, lateShare: paid + x.lost > 0 ? (x.late + x.lost) / (paid + x.lost) : null, daysToPay: mean(x.days, paid), payPerMile: mean(x.gross, x.mi), lateLoads: x.lateLoads });
+  for (const [p, { mi, days, ...x }] of [...m].sort((a, b) => a[0] - b[0])) {
+    const n = x.paid + x.lost;
+    out.set(p, { ...x, payPerMile: mean(x.gross, mi), daysToPay: mean(days, x.paid), lateShare: n > 0 ? (x.late + x.lost) / n : null });
   }
   return out;
 }

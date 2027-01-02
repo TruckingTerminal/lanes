@@ -3283,6 +3283,10 @@ table.pro-lanes tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0
 table.pro-lanes td { padding: 0; border: 0; }
 table.pro-lanes td:first-child { flex: 1 0 100%; font-weight: 600; }
 table.pro-lanes td[data-label]::before { content: attr(data-label) " "; color: var(--text-secondary); font-size: 12px; }
+/* A cost a mile with its parts (HaulsPro.tsx): a line of its own. */
+table.pro-lanes td.pro-costs { flex: 1 0 100%; overflow-wrap: anywhere; }
+.pro-by { margin-top: 8px; }
+.pro-fold .rankseg + table, .pro-fold .rankseg + p { margin-top: 8px; }
 .pro-rounds { margin: 0; padding: 0; list-style: none; scroll-margin-top: 48px; }
 .pro-rounds > li { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .pro-roundhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -27,6 +27,8 @@ import { hubLosses } from "../../windowsui.js";
 import { Stamp } from "../Stamp.js";
 import { faceOf } from "./Ranks.js";
 import { help, type HelpKey } from "../../helplines.js";
+import { PayersPro } from "../pro/PayersPro.js";
+import { RivalPro } from "../pro/RivalPro.js";
 
 /**
  * Intel: the player's three rivals and the week's race against each (rivals.ts), then the market's lost loads, the
@@ -64,6 +66,7 @@ export function Intel(): JSX.Element {
         <EconomyReport />
       </details>
       <EveryCompany rows={rows} />
+      <PayersPro />
     </Panel>
   );
 }
@@ -756,6 +759,7 @@ function CompanyCard({ row, own, rows }: { row: IntelRow; own: boolean; rows: In
           </>
         ) : null}
       </Card>
+      {side ? <RivalPro key={c.id} c={c} /> : null}
     </div>
   );
 }

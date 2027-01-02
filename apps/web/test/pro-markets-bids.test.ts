@@ -512,12 +512,16 @@ describe("your bids", () => {
     expect(await counts([{ won: true }, lost, {}])).toEqual(["Won 1 of 1", 3, "1 of 1 · 100%"]);
     expect(await counts([{ won: true, truck: 2 }, { winner: me, winRate: 240 }])).toEqual(["Won 1 of 1", 2, "1 of 1 · 100%"]);
     expect(await counts([{ won: true, truck: 2 }, lost, {}])).toEqual(["Won 1 of 3", 3, "1 of 3 · 33%"]);
-    // A lane and a Book now that left the record.
-    own().bids = [{ day: t - 1, v: bid({ o: -1, d: -1, eq: -1, bookNow: -1, by: 0 }) }];
-    await on("loads", async (root) => {
-      const b = roundsOf(await open(root, "bids"))[0]!.bids[0]!;
-      expect(b.startsWith(`${PRO.laneUnknown} ${PRO.bidTruck(1)} ${PRO.bidAt("you", "2.50", null)}`)).toBe(true);
-    });
+    // A lane and a Book now that left the record; and a truck that never had a number here, by no number at all.
+    const mine = x.w.trucksByCompany.get(x.c.id)![0]!;
+    const other = x.w.trucks.find((k) => k.companyId !== x.c.id && k.id > 50)!;
+    for (const [truck, name] of [[mine.id, PRO.bidTruck(1)], [other.id, PRO.truckNoNumber]] as const) {
+      own().bids = [{ day: t - 1, v: bid({ truck, o: -1, d: -1, eq: -1, bookNow: -1, by: 0 }) }];
+      await on("loads", async (root) => {
+        const b = roundsOf(await open(root, "bids"))[0]!.bids[0]!;
+        expect(b.startsWith(`${PRO.laneUnknown} ${name} ${PRO.bidAt("you", "2.50", null)}`), b).toBe(true);
+      });
+    }
   });
 
   it("in a world that plays it: a bid by hand on a load a rival booked before the round never ran, and the fold says such a bid isn't there", async () => {
@@ -965,7 +969,8 @@ describe("Julia's word on every figure", () => {
           expect(helpLine(e.getAttribute("data-help")!)).toBeTruthy();
         }
       });
-    expect([...used, "pro.cash"].sort()).toEqual(Object.keys(PRO_EXPLAIN).sort());
+    // The other three folds' figures are held by pro-people.test.ts.
+    expect([...used, "pro.cash"].sort()).toEqual(Object.keys(PRO_EXPLAIN).filter((k) => !/^pro\.(haul|team|pay|lost)/.test(k)).sort());
     for (const k of Object.keys(PRO_EXPLAIN)) {
       expect(PENDING_EXPLAIN[k]).toBe(PRO_EXPLAIN[k]);
       expect(k in EXPLAIN(x.w.cfg), k).toBe(false);
@@ -983,6 +988,7 @@ describe("Julia's word on every figure", () => {
     expect(helpLine("pro.rate")).toBe("The average price loads out of this city were first posted at. Tap to see how it's counted.");
     expect(helpLine("pro.win")).toBe("How often a bid won when its truck was still free to take the load. Tap to see what counts.");
     expect(PRO_EXPLAIN["pro.win"]!.how).toBe("Once a truck wins a load, its other bids at that round can't win, so they aren't counted. With only a few bids, this can swing a lot.");
+    expect(PRO_EXPLAIN["pro.win"]!.moves).toBe("Your price next to Book now, your on-time record, and how close your trucks are.");
     expect(PRO_EXPLAIN["pro.round"]!.how).toContain("A bid isn't counted if its truck won another load at this round, or if another of your trucks won that load.");
     expect(Object.values(PRO_EXPLAIN["pro.round"]!).join(" ")).not.toContain("counts here too");
     expect(PRO.bidsNone).toBe("None of your bids on record has been through a round yet. Once one has, you'll see here how it did.");

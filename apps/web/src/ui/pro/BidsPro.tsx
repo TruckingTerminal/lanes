@@ -7,12 +7,12 @@ import { help } from "../../helplines.js";
 import { bidRounds, PRICE_BANDS, recordReach, SPANS, winRates, type BidLine, type WinCount } from "../../pro/readers.js";
 import { recorderOf } from "../../pro/recorder.js";
 import { S } from "../../state.js";
-import { truckNumber } from "../../trucknos.js";
 import { Btn } from "../bits.js";
 import { Fig } from "../Explain.js";
 import { ProFold } from "./ProFold.js";
 import { Reach } from "./Reach.js";
 import { proCompany } from "./route.js";
+import { truckName } from "./truckname.js";
 
 /** The bids on one page of the list, and the lanes the win rates name. */
 export const BIDS_PAGE = 30;
@@ -57,10 +57,6 @@ function Bids(): JSX.Element {
   const { rounds, more } = bidRounds(own, c.id, page * BIDS_PAGE, BIDS_PAGE);
   const reach = recordReach(rec, today, longest, minutesPerDay, c.createdDay);
   const nameOf = (id: number, head: boolean): string => w.companies[id - 1]?.name || (head ? PRO.otherCarrierHead : PRO.otherCarrier);
-  const noOf = (id: number): number => {
-    const t = w.trucks[id - 1];
-    return t ? truckNumber(w, t) : id;
-  };
   return (
     <>
       <p class="small muted">{PRO.bidsKept}</p>
@@ -81,7 +77,7 @@ function Bids(): JSX.Element {
                 {r.lines.map((x, i) => (
                   <li key={i}>
                     <p class="small">
-                      <b>{laneName(w, x.o, x.d)}</b> <span class="muted">{PRO.bidTruck(noOf(x.truck))}</span>
+                      <b>{laneName(w, x.o, x.d)}</b> <span class="muted">{truckName(w, c, x.truck)}</span>
                     </p>
                     <p class="small">
                       {PRO.bidAt(x.by, x.rate.toFixed(2), x.bookNow === null ? null : x.bookNow.toFixed(2))} {bidEndLine(x, nameOf)}

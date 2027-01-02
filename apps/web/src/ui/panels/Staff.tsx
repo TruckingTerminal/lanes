@@ -26,6 +26,7 @@ import { useHeldRows } from "../fields.js";
 import { help } from "../../helplines.js";
 import { feeShutFor } from "../feeshut.js";
 import { dispatchTrade, heldHireLines, homeFirst } from "../../ruleslines.js";
+import { HaulsPro } from "../pro/HaulsPro.js";
 
 const num = (id: string): number => Number((document.getElementById(id) as HTMLInputElement | null)?.value);
 const sel = (id: string): string | undefined => (document.getElementById(id) as HTMLSelectElement | null)?.value;
@@ -850,6 +851,7 @@ function Roster(): JSX.Element {
         ) : null}
         <p class="muted small">You can hire people away from other companies. Their employer gets {w.cfg.labor.morale.noticeDays} days to match your offer. Unhappy people come cheaper.</p>
       </details>
+      <HaulsPro />
     </Panel>
   );
 }

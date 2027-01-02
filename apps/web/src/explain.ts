@@ -617,7 +617,62 @@ export const PRO_EXPLAIN: Record<string, { what: string; how: string; moves: str
   "pro.win": {
     what: "The share of your bids that won. It tells you whether your prices fit the market.",
     how: "Once a truck wins a load, its other bids at that round can't win, so they aren't counted. With only a few bids, this can swing a lot.",
-    moves: "Your price next to Book now, your on-time record, and how many loads each truck bids on.",
+    moves: "Your price next to Book now, your on-time record, and how close your trucks are.",
+  },
+  "pro.haulProfit": {
+    what: "What the loads made after their own costs. It's the Profit on your pay cards, added up.",
+    how: "Each load counts for the truck that hauled it and the driver in the seat. With two people in a truck, it counts for the main driver. Weekly bills, repairs, quick pay and factoring fees, and empty runs without a load at the end aren't in it.",
+    moves: "What the loads pay, the empty miles before them, and the price of fuel.",
+  },
+  "pro.haulEmpty": {
+    what: "The share of the miles that were driven empty. You only get paid for the loaded ones.",
+    how: "It's the empty miles to each pickup, divided by all the miles for those loads. An empty run without a load at the end isn't in it, so the real share can be higher.",
+    moves: "How close the next pickup is to your last drop-off.",
+  },
+  "pro.haulIdle": {
+    what: "How long a truck stood without a load, added up in days. A truck that stands still earns nothing, and its weekly bills keep coming.",
+    how: "I count the hours a truck was waiting, parked or without a driver, and 24 of them make a day. Days off at home and time in the shop aren't in it. A driver gets the days of the truck they were in at the end of each day.",
+    moves: "Loads close to where the truck gets empty, and a driver in every seat.",
+  },
+  "pro.haulCost": {
+    what: "The cost per mile, and what the money went to.",
+    how: "It's the costs on your pay cards, divided by all the miles for those loads, empty ones too. Driver pay includes your own when you drive. Upkeep is the wear on the truck, charged by the mile. The settlement fee is what the freight payment network keeps from each load's pay. A lessor's share counts only past the part that paid the week's lease minimum. Every part is rounded, so they can miss the total by a cent.",
+    moves: "The price of fuel, the tolls on your lanes, and how many miles are empty.",
+  },
+  "pro.payRate": {
+    what: "What this payer's loads paid per loaded mile.",
+    how: "It's the pay for the loads you delivered in these days, divided by their loaded miles. It's the pay before costs, and empty miles and detention aren't in it. Short lanes often pay more per mile than long ones, so compare with care.",
+    moves: "The lanes you haul for them, and the season.",
+  },
+  "pro.payDays": {
+    what: "How many days went by between the delivery and the money, on average.",
+    how: "It counts the invoices paid in these days, whenever the load was delivered. An invoice that isn't paid in full yet doesn't count, and neither does a load that was paid on delivery.",
+    moves: "Their payment terms, and whether they have the cash on the day an invoice is due.",
+  },
+  "pro.payLate": {
+    what: "How many of their invoices came in late, out of the ones that were settled in these days.",
+    how: "An invoice is late if the money came after its due day, or if they held back part of it first. One they never finished paying counts as late too. An invoice that's still open isn't counted until it's settled.",
+    moves: "Whether they have the cash on the day an invoice is due.",
+  },
+  "pro.payLost": {
+    what: "Money this payer owed you that you won't get, because the company was liquidated or left the market.",
+    how: "It's what they were holding back of your invoices at that moment. If they had already paid you a piece of what they held back, the rest of that invoice isn't in here.",
+    moves: "How many payers you depend on. Cashing an invoice early, or getting paid on delivery, leaves less waiting.",
+  },
+  "pro.lostLoads": {
+    what: "The loads on this lane that they won at a round where you bid too. It shows you where you both want the same freight.",
+    how: "Each load counts once, even if several of your trucks bid on it. It counts only if one of those trucks didn't win anything else at that round, because a truck can't haul two loads at once.",
+    moves: "Your price, your on-time record, and how close your trucks are.",
+  },
+  "pro.lostRate": {
+    what: "The average rate per mile they won those loads at.",
+    how: "It's the winning rate that your own results showed you after each round, averaged over the loads. It's the only bid of theirs I know. A carrier's losing bids stay private.",
+    moves: "Their price, and how many carriers want the lane.",
+  },
+  "pro.lostBid": {
+    what: "What you bid on those same loads, on average.",
+    how: "If several of your trucks bid on a load, I take the lowest bid that could have won. The lowest bid doesn't always win: a round also looks at the carrier's record, the empty miles to the pickup, and whether it's their home market.",
+    moves: "The prices you bid by hand, and your standing orders.",
   },
 };
 Object.assign(PENDING_EXPLAIN, PRO_EXPLAIN);

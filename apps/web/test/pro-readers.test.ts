@@ -1,7 +1,7 @@
 import "./seed.js";
 import { describe, expect, it } from "vitest";
-import { bidRounds, cashLine, cellOf, cityFigures, citySpans, haulFigures, laneFigures, lotGone, lotSummary, payerFigures, postedToday, PRICE_BANDS, winRates } from "../src/pro/readers.js";
-import { capRecords, HOW, PAID, R1, R1_DAILY_DAYS, R1_F, R1_WEEKS, R2_DAYS, R2_F, R3, R3_F, R4, R4_DAILY_DAYS, R4_F, R4M, R5, R5_DAILY_DAYS, R5_F, R6_F, R7, R7_F, R8, R8_F, type Own, type Recorder } from "../src/pro/recorder.js";
+import { bidRounds, cashLine, cellOf, cityFigures, citySpans, haulFigures, laneFigures, loadsLostTo, lotGone, lotSummary, payerFigures, postedToday, PRICE_BANDS, winRates } from "../src/pro/readers.js";
+import { capRecords, HOW, PAID, R1, R1_DAILY_DAYS, R1_F, R1_WEEKS, R2_DAYS, R2_F, R3, R3_F, R4, R4_DAILY_DAYS, R4_F, R4M, R5, R5_DAILY_DAYS, R5_F, R6_F, R8, R8_F, type Own, type Recorder } from "../src/pro/recorder.js";
 
 /**
  * The recorder's readers and caps (pro/readers.ts, pro/recorder.ts capRecords) on records made here, so each figure can be
@@ -167,7 +167,63 @@ describe("bid readers (R3)", () => {
   });
 });
 
+describe("the loads one carrier won over the company's bids (R3)", () => {
+  const ME = 1;
+  const row = (e: Partial<Record<keyof typeof R3, number>>): number[] => {
+    const v = new Array<number>(R3_F).fill(0);
+    for (const [k, n] of Object.entries({ truck: 1, load: 50, o: 2, d: 3, eq: 0, rate: 250, winRate: 240, winner: 7, why: -1, bookNow: 300, ...e })) v[R3[k as keyof typeof R3]] = n!;
+    return v;
+  };
+  const at = (day: number, ...v: number[][]) => ({ day, v: v.flat() });
+
+  it("counts a load once, and only where a bid of the company's could have won it, with the rate it went for", () => {
+    const bids = [
+      // Two trucks on one load: once, at the lower bid. A third truck won another load, so its lower bid doesn't count.
+      at(1, row({ round: 1 }), row({ round: 1, truck: 2, rate: 246 }), row({ round: 1, truck: 3, rate: 241 }), row({ round: 1, truck: 3, load: 51, result: 1, winner: ME, winRate: 200, rate: 200 })),
+      // The same lane again, and another lane.
+      at(2, row({ round: 2, load: 52, winRate: 200, rate: 210 }), row({ round: 2, load: 53, d: 4, winRate: 199, rate: 199 })),
+      // Its truck won another load at this round: busy. And that truck's win of another round frees no other.
+      at(3, row({ round: 3, truck: 4, load: 54 }), row({ round: 3, truck: 4, load: 55, result: 1, winner: ME }), row({ round: 4, truck: 4, load: 56, winRate: 220, rate: 230 })),
+      // Another carrier's, nobody's, and the company's own.
+      at(4, row({ round: 5, load: 57, winner: 8 }), row({ round: 5, load: 58, winner: 0, winRate: -1 }), row({ round: 5, load: 59, winner: ME, truck: 5 })),
+      // Two loads gone from the world, told apart by what the round left.
+      at(5, row({ round: 6, load: 0, eq: 1, winRate: 300, rate: 310 }), row({ round: 6, load: 0, eq: 1, winRate: 300, rate: 305, truck: 6 }), row({ round: 7, load: 0, eq: 1, winRate: 300, rate: 320 })),
+    ];
+    const x = loadsLostTo({ bids }, ME, 7);
+    expect([x.loads, x.busy]).toEqual([6, 1]);
+    expect(x.lanes.map((l) => [l.o, l.d, l.eq, l.loads])).toEqual([[2, 3, 0, 3], [2, 3, 1, 2], [2, 4, 0, 1]]);
+    expect(x.lanes[0]!.theirs).toBeCloseTo((2.4 + 2 + 2.2) / 3, 10);
+    expect(x.lanes[0]!.yours).toBeCloseTo((2.46 + 2.1 + 2.3) / 3, 10);
+    expect(x.lanes[1]).toMatchObject({ theirs: 3, yours: (3.05 + 3.2) / 2 });
+    expect(loadsLostTo({ bids }, ME, 8)).toMatchObject({ loads: 1, busy: 0 });
+    expect(loadsLostTo({ bids }, ME, 99)).toEqual({ loads: 0, busy: 0, lanes: [] });
+  });
+});
+
 describe("truck and driver readers (R4, R5)", () => {
+  it("the cost a mile is what the profit counts: the owner's own pay with the driver's, the lessor's share past the week's minimum, and no fee", () => {
+    const o = own();
+    // 1,500 and 50 of detention; fuel 300, tolls 30, a driver 0 and the owner's own 240, upkeep 60, the settlement 20, and the lessor's 375, of which 225 paid the week's minimum.
+    o.loads.push(loadRow(5, 1, 11, { driverPay: 0, draw: 240, settlement: 20, lessor: 375, detention: 50, fee: 45, profit: 1550 - 300 - 30 - 240 - 60 - 20 - 150 }));
+    const m = haulFigures(o, 7, 7, "truck").get(1)!.perMile!;
+    expect(m.all).toBeCloseTo(800 / 600, 10);
+    expect([m.driver, m.lessor, m.fee].map((v) => v * 600)).toEqual([240, 150, 45].map((v) => expect.closeTo(v, 8) as unknown as number));
+    expect(m.fuel + m.tolls + m.driver + m.upkeep + m.lessor + m.settlement).toBeCloseTo(m.all, 10);
+  });
+
+  it("the fleet as one, and by who booked, add up to the same", () => {
+    const o = own();
+    o.loads.push(loadRow(5, 1, 11, { by: 0 }), loadRow(6, 1, 11), loadRow(6, 2, 12, { profit: -500 }));
+    o.truckDays.push({ day: 6, v: [1, 11, 10, 2, 12, 0, 0, 600, 30, 0, 2, 0, 0, 0, 24, 0, 0, 0, 30, 0] });
+    const all = haulFigures(o, 7, 7, "fleet");
+    expect([...all.keys()]).toEqual([0]);
+    expect(all.get(0)).toMatchObject({ loads: 3, profit: 1100, idleDays: 1.5, truckDays: 2 });
+    const by = haulFigures(o, 7, 7, "by");
+    expect([...by].map(([k, f]) => [k, f.loads, f.profit, f.truckDays])).toEqual([[0, 1, 800, 0], [1, 2, 300, 0]]);
+    // A truck day with nobody in the seat is its own row, so the days add up.
+    expect([...haulFigures(o, 7, 7, "driver")].map(([k, f]) => [k, f.loads, f.idleDays])).toEqual([[0, 0, 1], [11, 2, 0.5], [12, 1, 0]]);
+  });
+
   it("profit, the cost a mile split, the empty share and idle days, by truck and by driver", () => {
     const o = own();
     o.loads.push(loadRow(5, 1, 11), loadRow(6, 1, 11), loadRow(6, 2, 12, { emptyMi: 0, profit: 500, onTime: 0 }));
@@ -183,6 +239,26 @@ describe("truck and driver readers (R4, R5)", () => {
     const d = haulFigures(o, 7, 7, "driver");
     expect([...d.keys()]).toEqual([11, 12]);
     expect(d.get(11)!.idleDays).toBe(0.5);
+  });
+
+  it("by driver, the last day of a truck that left counts for nobody unless its driver is one of ours by another row or by the payroll", () => {
+    const day = (truck: number, driver: number): number[] => [truck, driver, 0, 0, 24, 0, 0, 0, 30, 0];
+    const o = own();
+    // Truck 1 left on day 4 with driver 99 in it, and came back for day 6; truck 2 left on day 5 with driver 98.
+    o.truckDays.push({ day: 3, v: [...day(1, 11), ...day(2, 12)] }, { day: 4, v: [...day(1, 99), ...day(2, 12)] }, { day: 5, v: day(2, 98) }, { day: 6, v: day(1, 11) });
+    const ours = { truck: (id: number) => id === 1, person: () => false };
+    const by = (k: Parameters<typeof haulFigures>[4] = ours): (readonly [number, number])[] => [...haulFigures(o, 7, 7, "driver", k)].map(([id, f]) => [id, f.truckDays] as const).sort((a, b) => a[0] - b[0]);
+    expect(by()).toEqual([[0, 2], [11, 2], [12, 2]]);
+    // With a load of ours, or on the payroll now, the person counts; and one seen only today, in a truck still here.
+    expect(by({ ...ours, person: (id) => id === 98 })).toEqual([[0, 1], [11, 2], [12, 2], [98, 1]]);
+    o.loads.push(loadRow(4, 1, 99));
+    expect(by()).toEqual([[0, 1], [11, 2], [12, 2], [99, 1]]);
+    o.loads.pop();
+    o.truckDays.push({ day: 7, v: day(1, 97) });
+    expect([...haulFigures(o, 8, 7, "driver", ours).keys()].sort((a, b) => a - b)).toEqual([0, 11, 12, 97]);
+    expect([...haulFigures(o, 8, 7, "driver", { ...ours, truck: () => false }).keys()].sort((a, b) => a - b)).toEqual([0, 11, 12]);
+    // Every view has every truck day, whoever it counts for.
+    for (const k of ["truck", "driver", "fleet"] as const) expect([...haulFigures(o, 8, 7, k, ours).values()].reduce((s, f) => s + f.truckDays, 0)).toBe(7);
   });
 
   it("R4 rolls into months past its daily span, R5 into weeks, and the totals stay; paper still waiting stays a row", () => {
@@ -235,20 +311,32 @@ describe("truck and driver readers (R4, R5)", () => {
   });
 });
 
-describe("payer, cash and lot readers (R7, R6, R8)", () => {
-  it("days to pay and the share paid late by payer, with pay a mile from the loads", () => {
+describe("payer, cash and lot readers (R4, R6, R8)", () => {
+  it("pay a mile by the day delivered, and days to pay, late and lost by the day the paper settled, each by payer and by exact days", () => {
     const o = own();
-    const p = (week: number, payer: number, onTime: number, late: number, lost: number, days: number, lateLoads: number) => {
-      const x = new Array<number>(R7_F).fill(0);
-      Object.assign(x, { [R7.week]: week, [R7.payer]: payer, [R7.onTime]: onTime, [R7.late]: late, [R7.lost]: lost, [R7.daysSum]: days, [R7.lateLoads]: lateLoads });
-      return x;
-    };
-    o.payers.push(p(1, 9, 3, 1, 0, 120, 1), p(2, 9, 1, 0, 1, 30, 0), p(2, 0, 2, 0, 0, 0, 0));
-    o.loads.push(loadRow(10, 1, 1), loadRow(11, 1, 1, { payer: 0, gross: 1000 }));
-    const f = payerFigures(o, 21, 21);
-    expect(f.get(9)).toMatchObject({ paid: 5, onTime: 4, late: 1, lost: 1, daysToPay: 30, lateLoads: 1, payPerMile: 3 });
-    expect(f.get(9)!.lateShare).toBeCloseTo(2 / 6, 10);
-    expect(f.get(0)).toMatchObject({ paid: 2, daysToPay: 0, lateShare: 0, payPerMile: 2 });
+    // Paper the recorder wrote as paid on day 29 came in at the midnight that ended it: day 30, its due day.
+    const due = (day: number, extra: Parameters<typeof loadRow>[3] = {}) => loadRow(day, 1, 1, { recv: 1, paper: 1500, dueDay: day + 30, paidDay: day + 29, ...extra });
+    o.loads.push(
+      due(0), // in, 30 days
+      due(1, { paidDay: 32 }), // in on day 33, past its due day 31
+      due(2, { owedHeld: 400, paidDay: 36 }), // held back first, the rest on day 36
+      due(3, { paid: PAID.lost, owedHeld: 700, paidDay: 37 }), // what it held was lost
+      due(4, { paid: PAID.sold, paidDay: 33 }), // cashed early
+      due(20, { paid: PAID.waiting, paidDay: -1 }), due(34, { paid: PAID.heldBack, paidDay: -1, owedHeld: 90, gross: 1000 }),
+      loadRow(35, 1, 1, { payer: 0, gross: 1000 }), loadRow(36, 1, 1, { payer: -1, gross: 600, loadedMi: 200 }), loadRow(37, 1, 1, { payer: 0, gross: 9000, paidDay: 37 }),
+    );
+    const f = payerFigures(o, 38, 8);
+    expect([...f.keys()]).toEqual([-1, 0, 9]);
+    expect(f.get(9)).toEqual({ loads: 1, gross: 1000, payPerMile: 2, spot: 0, paid: 3, late: 2, lost: 1, lostFd: 700, lateShare: 3 / 4, daysToPay: (30 + 32 + 34) / 3, sold: 1, open: 2 });
+    expect(f.get(0)).toMatchObject({ loads: 2, payPerMile: 10, spot: 2, paid: 0, lateShare: null, daysToPay: null, open: 0 });
+    expect(f.get(-1)).toMatchObject({ loads: 1, payPerMile: 3, spot: 1 });
+    // A day less, and the paper that came in on day 30 is out; the loads of the last day are out a day earlier too.
+    expect(payerFigures(o, 38, 7).get(9)).toMatchObject({ paid: 2, lost: 1, sold: 1 });
+    expect(payerFigures(o, 37, 7).get(0)!.loads).toBe(1);
+    // Held back at first and made good on the due day itself: late all the same.
+    expect(payerFigures({ loads: [due(2, { owedHeld: 400, paidDay: 32 })] }, 38, 8).get(9)).toMatchObject({ paid: 1, late: 1, daysToPay: 30 });
+    // Paper still open is there whatever the span.
+    expect(payerFigures(o, 300, 7).get(9)).toMatchObject({ loads: 0, payPerMile: null, paid: 0, lateShare: null, open: 2 });
   });
 
   it("the cash line in full, from its first day", () => {

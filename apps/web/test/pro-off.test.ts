@@ -144,6 +144,37 @@ describe("Pro off: nothing of it on any main screen", () => {
       }
     }, 600_000);
 
+  for (const width of [1280, 375])
+    it(`with a record behind the company, Staff, Intel's front and another carrier's page, ${width} px`, async () => {
+      const p = (past ??= pastWorld(7_442));
+      const game = S.game;
+      const intel = S.intel;
+      try {
+        S.game = p.g as never;
+        const other = p.w.companies.find((c) => c.role === "carrier" && c.id !== p.c.id)!;
+        for (const s of ["paid", "lapsed"] as const) {
+          stand(p, s);
+          for (const [what, screen, card] of [["staff", "staff", null], ["intel", "intel", null], ["a carrier's page", "intel", other.id]] as const) {
+            const view = (strip = false) => ((S.intel = { ...intel, card, back: null }), drawScreen(screen, { width, strip }));
+            setSwitch(p.w, false);
+            await view();
+            const off = await view();
+            if (card !== null) expect(off.text).toContain(other.name);
+            expect(off.html, what).not.toMatch(PRO_TAG);
+            // The economy report on Intel names a tractor, the Highway Pro.
+            expect(off.text.replace(/Highway Pro/g, ""), what).not.toMatch(/\bPro\b|Trucks and people|Who pays you|Loads you lost/);
+            setSwitch(p.w, true);
+            expect((await view(true)).html, what).toBe(off.html);
+            expect((await view()).html, what).toMatch(PRO_TAG);
+          }
+        }
+      } finally {
+        setSwitch(p.w, false);
+        S.game = game;
+        S.intel = intel;
+      }
+    }, 600_000);
+
   it("the Pro page can't be opened, and its own pieces draw nothing", async () => {
     setSwitch(x.w, false);
     S.tab = "fleet";

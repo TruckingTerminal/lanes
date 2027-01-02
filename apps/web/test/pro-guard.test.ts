@@ -21,7 +21,10 @@ import { DispatcherDid } from "../src/ui/LimitsUI.js";
 import { MonthReports } from "../src/ui/MonthReport.js";
 import { CashKept, cashKept } from "../src/ui/pro/CashKept.js";
 import { BidsPro } from "../src/ui/pro/BidsPro.js";
+import { HaulsPro } from "../src/ui/pro/HaulsPro.js";
 import { MarketsPro } from "../src/ui/pro/MarketsPro.js";
+import { PayersPro } from "../src/ui/pro/PayersPro.js";
+import { RivalPro } from "../src/ui/pro/RivalPro.js";
 import { ProPage } from "../src/ui/pro/ProPage.js";
 import { TrialLast } from "../src/ui/pro/TrialLast.js";
 import { openPro, proPageOpen } from "../src/ui/pro/route.js";
@@ -58,10 +61,11 @@ function imports(f: string): string[] {
 /**
  * The screens that carry something of Pro today: the panel that draws the Pro page, its two doors, and the three screens
  * that are shorter without Pro (the closed months, on Money and on the brokerage's; the dispatcher's log; the cash line on
- * Money), and the two with a fold of Pro's at their foot: Rates, and Loads, whose board and table each host "Your bids".
- * Board.tsx and Loads.tsx are hosts with lines that must stay free; the drawn layer below holds those. A round that puts a part of Pro on a screen adds it.
+ * Money), and the four with a fold of Pro's at their foot: Rates; Loads, whose board and table each host "Your bids"; Staff;
+ * and Intel, its front and another carrier's page each.
+ * Board.tsx, Loads.tsx and Intel.tsx are hosts with lines that must stay free; the drawn layer below holds those. A round that puts a part of Pro on a screen adds it.
  */
-const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx", "ui/panels/Rates.tsx", "ui/panels/Loads.tsx", "ui/panels/Board.tsx"];
+const HOSTS = ["ui/Rack.tsx", "ui/TopBar.tsx", "ui/More.tsx", "ui/MonthReport.tsx", "ui/LimitsUI.tsx", "ui/panels/Money.tsx", "ui/panels/Rates.tsx", "ui/panels/Loads.tsx", "ui/panels/Board.tsx", "ui/panels/Staff.tsx", "ui/panels/Intel.tsx"];
 
 /**
  * Never behind Pro: what it is, the files that show it (a name ending in / is a whole folder), those of them a later part of
@@ -211,6 +215,40 @@ describe("the board's and the table's own lines with a round behind them", () =>
           setSwitch(x.w, on);
           stand(x, s);
           expect(held((await say(true)).html), `${what}, ${width} px, ${s}, ${on}`).toBe(held(plain.html));
+        }
+      }
+  }, 600_000);
+});
+
+describe("Intel's own lines with a record behind them", () => {
+  const was = { game: S.game, tab: S.tab, intel: S.intel };
+  afterAll(() => {
+    putAway();
+    Object.assign(S, was);
+  });
+  it("the three rivals, the week's race, a carrier's page with its public figures, and Staff read the same with Pro on, ended, switched off by hand, and where Pro isn't shown", async () => {
+    browserBits();
+    const x = pastWorld(7_449, 20);
+    S.game = x.g as never;
+    const theirs = x.w.companies.find((c) => c.role === "carrier" && !c.human)!;
+    const states = [["paid", true], ["trial", true], ["handOn", true], ["lapsed", true], ["handOff", true], ["never", true], ["lapsed", false]] as const;
+    for (const width of [1280, 375])
+      for (const [screen, card] of [["intel", null], ["intel", theirs.id], ["staff", null], ["ranks", null]] as const) {
+        // A rival's stamp lands for a moment of the real clock when it is first seen: waiting, landing or landed, it is the same stamp.
+        const say = async (strip: boolean) => {
+          S.intel = { ...was.intel, card, back: null };
+          const { html, text } = await drawScreen(screen, { width, strip });
+          return { text, html: html.replace(/( ink-\w+) (?:waiting|landing) /g, "$1 landed ") };
+        };
+        setSwitch(x.w, false);
+        stand(x, "never");
+        await say(false);
+        const plain = await say(false);
+        if (card !== null) expect(plain.text).toContain(theirs.name);
+        for (const [s, on] of states) {
+          setSwitch(x.w, on);
+          stand(x, s);
+          expect((await say(true)).html, `${screen} ${card}, ${width} px, ${s}, ${on}`).toBe(plain.html);
         }
       }
   }, 600_000);
@@ -410,6 +448,60 @@ describe("drawing the Pro page and the screens shorter without it changes no wor
         });
       else await hours(null);
       S.selHub = null;
+      return { days, opened };
+    };
+    const alone = await run(false);
+    const drawn = await run(true);
+    expect(new Set(alone.days).size).toBeGreaterThanOrEqual(3);
+    expect(drawn.days).toEqual(alone.days);
+    expect(drawn.opened).toBe(60);
+  }, 600_000);
+
+  it("two copies of a world with forty days behind it, one drawing Staff's fold, Intel's and another carrier's open every hour, a span and a view changed each time, have the same digest at every day's end", async () => {
+    browserBits();
+    const run = async (draws: boolean) => {
+      const x = pastWorld(7_441, 40);
+      const { g, w, c } = x;
+      S.game = g as never;
+      stand(x, "paid");
+      const rival = w.companies.find((q) => q.role === "carrier" && !q.human)!;
+      const days: string[] = [await digest(w)];
+      let opened = 0;
+      const hours = async (root: MiniEl | null) => {
+        for (let hour = 0; hour < 60; hour++) {
+          if (root) {
+            const again = async () => (draw(root, h("div", null, h(HaulsPro, null), h(PayersPro, null), h(RivalPro, { c: rival }))), await settle());
+            await again();
+            for (const d of all(root).filter((e) => e.localName === "details")) {
+              if (d.open) continue;
+              d.open = true;
+              press(d, "toggle");
+            }
+            await settle();
+            const key = (k: string) => all(root).filter((e) => e.getAttribute("data-help") === k);
+            press(key("pro.by")[hour % 3]!);
+            await settle();
+            press(key("pro.days")[hour % 3]!);
+            press(key("pro.days")[3 + (hour % 3)]!);
+            await again();
+            for (const t of [PRO.allLoads, PRO.allTrucks].filter((_, i) => (hour % 3 === 2) === (i === 0))) expect(root.textContent).toContain(t);
+            expect(root.textContent).toContain(PRO.shippers);
+            expect(root.textContent).toContain(rival.name);
+            opened++;
+          }
+          g.stepHour();
+          if (w.t % 1440 === 0) days.push(await digest(w));
+        }
+      };
+      if (draws)
+        await withMiniDom(async (root) => {
+          paperCanvas();
+          (document as unknown as { body: MiniEl }).body = root;
+          S.tab = "staff";
+          await hours(root);
+        });
+      else await hours(null);
+      expect(c.delivered).toBeGreaterThan(10);
       return { days, opened };
     };
     const alone = await run(false);

@@ -3,7 +3,7 @@ import type { HelpEntry } from "../helplines.js";
 /**
  * Julia's help lines for LANES Pro: its doors in the menu and on More, the Pro page (ui/pro/ProPage.tsx), and what Pro has on
  * other screens: the fold and the row (ui/pro/ProFold.tsx, LockedRow.tsx), the log's pick of a truck, the cash line, and the
- * two folds' pickers and figures (MarketsPro.tsx, BidsPro.tsx). How a line is written: helplines.ts. A press
+ * folds' pickers and figures (MarketsPro.tsx, BidsPro.tsx, HaulsPro.tsx, PayersPro.tsx, RivalPro.tsx). How a line is written: helplines.ts. A press
  * that pays is said plainly, with no aside; a figure comes in as the line's word.
  */
 export const HELP_PRO = {
@@ -23,5 +23,20 @@ export const HELP_PRO = {
   "pro.newer": "Goes back toward your newest rounds.",
   "pro.span": (n) => `Counts your bids over the last ${n} game days.`,
   "pro.win": "How often a bid won when its truck was still free to take the load. Tap to see what counts.",
+  "pro.days": (n) => `Counts the last ${n} full game days.`,
+  "pro.by": (what) => `Shows the figures for ${what}.`,
+  "pro.next": "Shows the next rows of this list.",
+  "pro.before": "Goes back up the list.",
+  "pro.haulProfit": "What these loads made after their own costs. Tap to see what isn't in it.",
+  "pro.haulEmpty": "Miles driven empty to reach a pickup, as a share of all the miles. Tap to see how it's counted.",
+  "pro.haulIdle": "Time spent standing without a load, added up in days. Tap to see what counts.",
+  "pro.haulCost": "The cost per mile, and what the money went to. Tap to see what each part is.",
+  "pro.payRate": "What their loads paid per loaded mile. Tap to see what's in it.",
+  "pro.payDays": "How long they took to pay, on average. Tap to see which invoices count.",
+  "pro.payLate": "How many of their invoices came in late. Tap to see what counts as late.",
+  "pro.payLost": "Money they owed you and will never pay. Tap to see how that happens.",
+  "pro.lostLoads": "Loads you could have won on this lane that went to them. Tap to see which ones count.",
+  "pro.lostRate": "The average rate per mile they won those loads at. Tap to see where it comes from.",
+  "pro.lostBid": "What you bid on those same loads, on average. Tap to see which bid counts.",
   "pro.fold": (title: string) => `Opens or closes ${title}. This one comes with Pro, and looking at it never changes anything in the game.`,
 } satisfies Record<string, HelpEntry>;

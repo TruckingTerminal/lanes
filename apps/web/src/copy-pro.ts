@@ -12,8 +12,6 @@ export interface ProPart {
   name: string;
   what: string;
   ready: boolean;
-  /** Once Pro has ended: what of this part went quiet and what of it stays free, in whole sentences. Without them, its name is listed. */
-  ended?: readonly string[];
 }
 
 /**
@@ -26,10 +24,6 @@ export const PRO_PARTS: readonly ProPart[] = [
     name: "Your full history",
     what: "Your closed months (the last 24), up to 14 days of your dispatcher's notes, truck by truck, and your cash as far back as the record goes.",
     ready: true,
-    ended: [
-      "Your older months, your dispatcher's older notes and cash from more than 30 days back are all in Pro.",
-      "Your last closed month, your dispatcher's latest notes and your last 30 days of cash are always on their screens, for free.",
-    ],
   },
   { id: "report", name: "My regular report", what: "A letter from me on your last few days: money in and out, your best and worst loads, and what's due next.", ready: false },
   {
@@ -37,26 +31,36 @@ export const PRO_PARTS: readonly ProPart[] = [
     name: "Markets over time",
     what: "Each city's average rate and loads per truck over the last 7, 30 and 90 game days, next to today's. It's on Rates.",
     ready: true,
-    ended: ["Past rates and loads per truck are all in Pro. Today's are always on Rates, for free."],
   },
   {
     id: "bids",
     name: "Your bids, round by round",
     what: "Your bids from the last 90 game days, what came of each one, and how often you win. It's at the bottom of Loads.",
     ready: true,
-    ended: ["Your bid history is all in Pro. Seeing how your bids did at the last round is always free, on Loads and Truck."],
   },
-  { id: "people", name: "Trucks and people", what: "What each truck and each person on your team brought in and cost, mile by mile.", ready: false },
-  { id: "payers", name: "Who pays you, and how", what: "Each broker's pay per mile, how long they take to pay, and how often they pay late.", ready: false },
-  { id: "rivals", name: "Loads you lost, and to whom", what: "The loads another company took from your bids, lane by lane.", ready: false },
+  {
+    id: "people",
+    name: "Trucks and people",
+    what: "Profit, empty miles, idle time and the cost of a mile for each truck and driver, and who booked your loads. It's at the bottom of Staff.",
+    ready: true,
+  },
+  {
+    id: "payers",
+    name: "Who pays you, and how",
+    what: "What each broker and shipper pays per mile, how long they take to pay, and how often they're late. It's at the bottom of Intel.",
+    ready: true,
+  },
+  {
+    id: "rivals",
+    name: "Loads you lost, and to whom",
+    what: "The loads another carrier won over your bids in the last 90 game days, lane by lane. It's on that carrier's page in Intel.",
+    ready: true,
+  },
   { id: "ahead", name: "Your money, further ahead", what: "The bills you can already see coming, on one longer picture, with the low point marked.", ready: false },
   { id: "lot", name: "The used lot's history", what: "Which trucks left the lot and their last asking price, plus one search I'll watch for you.", ready: false },
   { id: "export", name: "Your records as files", what: "Your loads, truck days, bids and cash, saved as files you can open in a spreadsheet.", ready: false },
   { id: "plate", name: "A Pro plate on Ranks", what: "A small plate next to your company's name. It doesn't change your place.", ready: false },
 ];
-
-/** Several names as a sentence lists them: "a", "a and b", "a, b and c". */
-const listed = (names: string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 export const PRO = {
   name: "LANES Pro",
@@ -84,8 +88,10 @@ export const PRO = {
   lapsed: (end: string, again = true) => `Your Pro ended at ${end}.${again ? " You can start it again any week you like." : ""}`,
   offByHand: "You don't have Pro right now, because it was switched off by hand in this test world.",
   never: "This company hasn't had Pro yet.",
-  quiet: (names: string[]) => (names.length > 3 ? `${names.length} things went quiet: everything listed under What's in Pro.` : `What went quiet: ${listed(names)}.`),
+  /** Once it has ended, whatever the parts are: the record goes on without Pro (pro/recorder.ts), and each screen's row says what stays free there. */
+  ended: `Everything under "What's in Pro" below is in Pro. Your company's record keeps being written in the meantime.`,
   free: "Seeing your bills, every price, the public numbers and your three rivals is always free, and so is my help.",
+  freeRows: "Every screen keeps its free part, and the quiet row on it says what that is.",
 
   // --- What it costs, and paying for a week --------------------------------------------------------------------------
   costHead: "What it costs",
@@ -140,11 +146,18 @@ export const PRO = {
   lockedCash: (days: number) => `The last ${days} days are always free. Your whole cash history lives in Pro.`,
 
   /** At the foot of Rates (ui/pro/MarketsPro.tsx). */
-  lockedMarkets: "Past rates and loads per truck live in Pro. Today's are always right here on Rates, for free.",
+  lockedMarkets: "Past rates and loads per truck live in Pro. What the board pays right now is always here on Rates, for free.",
   /** At the foot of the board and of its table (ui/pro/BidsPro.tsx). */
   lockedBids: "Your bid history lives in Pro. Seeing how your bids did at the last round is always free, on Loads and Truck.",
 
-  // --- A record's reach, in both folds (ui/pro/Reach.tsx) --------------------------------------------------------------
+  /** At the foot of Staff (ui/pro/HaulsPro.tsx). */
+  lockedPeople: "Figures by truck and by driver live in Pro. Your pay cards and each person's own page are always free.",
+  /** At the foot of Intel (ui/pro/PayersPro.tsx). */
+  lockedPayers: "The history of who pays you lives in Pro. What you're owed and when it's due is always free, on Money.",
+  /** At the foot of another carrier's page in Intel (ui/pro/RivalPro.tsx). */
+  lockedRivals: "The record of loads this carrier won over your bids lives in Pro. Who won at the last round is always free, on Loads and Truck.",
+
+  // --- A record's reach, in every fold (ui/pro/Reach.tsx) --------------------------------------------------------------
   reachNone: "There are no past days on record yet. Today goes in at midnight.",
   /** `n`: the days on record, where that is less than the longest span. */
   reach: (day: string, n: number) => `The record starts on ${day}, so it holds ${n === 1 ? "1 day" : `${n} days`} so far.`,
@@ -189,6 +202,8 @@ export const PRO = {
   /** A carrier whose name isn't on record: inside a sentence, and at the head of one. */
   otherCarrier: "another carrier",
   otherCarrierHead: "Another carrier",
+  /** A payer whose name isn't on record. */
+  otherCompany: "A company whose name isn't on record",
   bidTruck: (no: string | number) => `Truck ${no}`,
   /** `who`: whose bid it was; `book`: the load's Book now, or null where it isn't on record. */
   bidAt: (who: "you" | "dispatcher", rate: string, book: string | null) => `${who === "you" ? "You" : "Your dispatcher"} bid ${rate}/mi${book === null ? "" : `, with Book now at ${book}/mi`}.`,
@@ -217,6 +232,87 @@ export const PRO = {
   /** A band of the bid's share of Book now: its lower edge and the next one's, in whole per cent; the first has no lower edge, the last no upper. */
   band: (lo: number, hi: number | null) => (hi === null ? "At Book now or over" : lo === 0 ? `Under ${hi}% of Book now` : `${lo}% to ${hi}% of Book now`),
   bandNone: "Book now isn't on record",
+
+  // --- Lists longer than a page of rows, in the folds on Staff and Intel -----------------------------------------------
+  nextRows: "Show the next ones",
+  lastRows: "Show the ones before",
+  /** Under the figures of the folds on Staff and Intel, which count full game days. */
+  fullDays: "These figures count full game days, so today joins them tomorrow.",
+
+  // --- Trucks and people (ui/pro/HaulsPro.tsx) -------------------------------------------------------------------------
+  peopleTitle: "Trucks and people",
+  byWhat: "Show the figures by",
+  byTruck: "Trucks",
+  byDriver: "Drivers",
+  byBooked: "Dispatch",
+  haulNone: (n: number) => `There's nothing on record for the last ${n} full ${n === 1 ? "day" : "days"}.`,
+  allTrucks: "All trucks",
+  allLoads: "All loads",
+  colProfit: "Profit",
+  colEmpty: "Empty",
+  colIdle: "Idle",
+  colCost: "Cost per mile",
+  haulFrom: (fd: string, loads: number) => `${fd} FD from ${loads === 1 ? "1 load" : `${loads} loads`}`,
+  noLoads: "No loads delivered",
+  /** `of`: the days the record has of the truck, or of every truck together. */
+  idleOf: (days: string, of: number) => `${days} of ${of} ${of === 1 ? "day" : "days"}`,
+  idleOfTrucks: (days: string, of: number) => `${days} of ${of} truck ${of === 1 ? "day" : "days"}`,
+  costAll: (fd: string) => `${fd} FD`,
+  costPart: { driver: "driver", fuel: "fuel", tolls: "tolls", upkeep: "upkeep", lessor: "lessor", settlement: "settlement fee" },
+  truckGone: "no longer in your fleet",
+  truckOut: "leased out",
+  /** A truck that left before it had a number in the company's fleet; on Your bids too. */
+  truckNoNumber: "A truck whose number isn't on record",
+  personGone: "no longer on your team",
+  you: "You",
+  nobodyIn: "Nobody in the seat",
+  someone: "A driver whose name isn't on record",
+  bookedHand: "Booked by you",
+  bookedDispatcher: "Booked by your dispatcher",
+  bookedNone: (n: number) => `No loads were delivered in the last ${n === 1 ? "1 full day" : `${n} full days`}.`,
+  /** Under the two rows, and with a dispatcher on the payroll the line after it. */
+  bookedWhat: "Yours are the loads you bid on or booked by hand. The rest were booked by your standing orders.",
+  bookedTeam: "A load your standing orders book is credited to your whole dispatch desk, so there's no figure for each dispatcher.",
+  /** Under the drivers, where a load of these days had two people in the truck. */
+  twoSeated: "A load with two people in the truck is counted for the main driver.",
+
+  // --- Who pays you, and how (ui/pro/PayersPro.tsx) --------------------------------------------------------------------
+  /** First in each of Intel's folds with the brokerage in view: Pro's figures are its carrier's. */
+  figuresOf: (name: string) => `These are ${name}'s figures.`,
+  payersTitle: "Who pays you, and how",
+  payersNone: "You don't have a delivered load on record yet. Once you do, you'll see here who pays you and how long they take.",
+  payersEmpty: (n: number) => `No load was delivered and no invoice was paid in the last ${n} full ${n === 1 ? "day" : "days"}.`,
+  shippers: "Shippers",
+  quickPaid: "Loads on quick pay",
+  colPays: "Pays",
+  colTakes: "Pays in",
+  colLate: "Late",
+  colLost: "Never paid",
+  paysRate: (rate: string, loads: number) => `${rate}/mi over ${loads === 1 ? "1 load" : `${loads} loads`}`,
+  takesDays: (days: string, n: number) => `${days} ${days === "1" ? "day" : "days"} over ${n === 1 ? "1 invoice" : `${n} invoices`}`,
+  lateOf: (late: number, n: number, pct: string) => `${late} of ${n} · ${pct}`,
+  lostFd: (fd: string) => `${fd} FD`,
+  noneDelivered: "No loads in these days",
+  paidOnDelivery: "Paid on delivery",
+  noneSettled: "No invoice paid in these days",
+  quickWho: "With quick pay your money comes on delivery, and your pay card doesn't say who paid. That's why those loads are in one row.",
+  openLeft: (n: number) => (n === 1 ? "1 invoice hasn't been paid in full yet, so it isn't counted in the days or the late ones." : `${n} invoices haven't been paid in full yet, so they aren't counted in the days or the late ones.`),
+  spotLeft: (n: number) => (n === 1 ? "1 load was paid on delivery, by your lessor, your factor or quick pay, so there was no invoice to wait for." : `${n} loads were paid on delivery, by your lessor, your factor or quick pay, so there was no invoice to wait for.`),
+  soldLeft: (n: number) => (n === 1 ? "1 invoice went to a factor before it was paid, so it isn't counted in the days or the late ones." : `${n} invoices went to a factor before they were paid, so they aren't counted in the days or the late ones.`),
+
+  // --- Loads you lost, and to whom (ui/pro/RivalPro.tsx), on another carrier's page -------------------------------------
+  rivalTitle: "Loads you lost to them",
+  lostNone: (who: string) => `${who} hasn't won a load on record that one of your bids could have won.`,
+  lostAll: (who: string, n: number) => `${who} won ${n === 1 ? "1 load" : `${n} loads`} on record that you bid on and could have won.`,
+  /** The loads where the company's own trucks had won others at that round. */
+  lostBusyLoads: (n: number) => `They won ${n === 1 ? "1 load" : `${n} loads`} you bid on while your truck was winning another one at the same round. I don't count ${n === 1 ? "that" : "those"} as lost.`,
+  lostWhere: "You can read every one of your bids in Your bids, at the bottom of Loads.",
+  lostKept: "The record keeps your bids for 90 game days. If a load was gone before its round, your bid never ran, so it isn't here.",
+  lostMost: (n: number) => `The ${n} lanes where it happened most`,
+  colWon: "Lost",
+  colTheirs: "Their rate",
+  colYours: "Your bid",
+  lostLoads: (n: number) => (n === 1 ? "1 load" : `${n} loads`),
 
   // --- The dispatcher's log with Pro (ui/pro/DidLog.tsx) ---------------------------------------------------------------
   didShow: "Show",
